@@ -13,3 +13,5 @@ ADRs record choices, alternatives, and consequences. Current mechanics belong in
 - [0008 — Project-owned persistent story interviews](0008-project-interviews.md)
 
 - [0009 — KCL replaces CUE as model source](0009-kcl-model-source.md)
+
+- [0010 — Event-modeling swimlanes](0010-event-modeling-projections.md)

@@ -4,7 +4,7 @@ schema Text:
     [str]: str
 
 schema DomainNode:
-    kind: "principal" | "intent" | "command" | "event" | "service" | "aggregate" | "entity" | "api" | "view" | "policy"
+    kind: "principal" | "intent" | "command" | "event" | "service" | "aggregate" | "entity" | "api" | "view" | "policy" | "read_model"
     name: Text
     description: Text
     context: str

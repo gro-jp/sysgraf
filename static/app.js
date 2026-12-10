@@ -21,6 +21,7 @@ export const state = {
   proposal: null,
   drafts: {},
   offline: false,
+  view: "graph",
 };
 export function storageGet(key, fallback = null) {
   try {
@@ -38,6 +39,7 @@ export function storageSet(key, value) {
   }
 }
 let graph,
+  swimlanes,
   graphModule,
   editor,
   interviews,
@@ -117,6 +119,7 @@ export function setSnapshot(snapshot) {
     "new-module",
     "graph-tab",
     "list-tab",
+    "swimlane-tab",
   ])
     $("#" + id).disabled = false;
 }
@@ -156,7 +159,7 @@ function changeContext(id) {
   if (id !== "all" && state.snapshot.files[`${id}.k`])
     state.file = `${id}.k`;
   render();
-  graph.fit();
+  fitView();
 }
 export function render() {
   if (!state.model) return;
@@ -209,7 +212,7 @@ export function render() {
       () => {
         state.intent = state.intent === id ? "" : id;
         render();
-        graph.fit();
+        fitView();
       },
       "",
       "",
@@ -236,16 +239,15 @@ export function render() {
   const diff = state.proposal
     ? graphModule.diffModels(state.snapshot.model, state.model)
     : null;
-  const count = graph.render(
-    state.model,
-    { context: state.context, intent: state.intent, search: state.search },
-    diff,
-  );
-  $("#model-count").textContent = t("elements", {
-    n: count.nodes,
-    l: count.links,
-  });
-  renderOutline();
+  updateViewVisibility();
+  const visible=graphModule.visibleNodes(state.model,{context:state.context,intent:state.intent,search:state.search});
+  const ids=new Set(visible.map(([id])=>id));
+  const count={nodes:visible.length,links:Object.values(state.model.links).filter(link=>ids.has(link.from)&&ids.has(link.to)).length};
+  const filters={context:state.context,intent:state.intent,search:state.search};
+  if(state.view==='graph')graph.render(state.model,filters,diff);else graph.clear();
+  if(state.view==='swimlane')swimlanes.render(state.model,filters,diff,state.selected);else swimlanes.clear();
+  if(state.view==='list')renderOutline();else $('#outline').replaceChildren();
+  $("#model-count").textContent=t("elements",{n:count.nodes,l:count.links});
   renderDetails();
   $("#proposal-banner").hidden = !state.proposal;
   if (diff) {
@@ -267,6 +269,22 @@ export function render() {
   }
   document.body.classList.toggle("offline", state.offline);
   if (state.offline) $("#connection").textContent = t("offline");
+}
+function updateViewVisibility() {
+  document.body.classList.toggle('swimlane-active',state.view==='swimlane');
+  $('#fit').textContent=t(state.view==='swimlane'?'timeline_start':'fit');
+  $('#canvas').hidden=state.view!=='graph';
+  $('#outline').hidden=state.view!=='list';
+  $('#swimlanes').hidden=state.view!=='swimlane';
+  $('#fit').hidden=state.view==='list';
+  for(const mode of ['graph','list','swimlane']) {
+    const button=$(`#${mode}-tab`);
+    button.classList.toggle('active',mode===state.view);
+    button.setAttribute('aria-pressed',String(mode===state.view));
+  }
+}
+function fitView() {
+  if(state.view==='swimlane')swimlanes.reset();else graph.fit();
 }
 function renderOutline() {
   const { element } = graphModule;
@@ -314,10 +332,12 @@ function renderOutline() {
 function select(id) {
   state.selected = id;
   graph.select(id);
+  swimlanes.select(id);
   renderDetails();
   $("#detail-panel").classList.add("open");
 }
 function renderDetails() {
+  document.body.classList.toggle("element-selected",Boolean(state.model.nodes[state.selected]));
   const { element } = graphModule;
   const root = $("#detail-content"),
     n = state.model.nodes[state.selected];
@@ -397,7 +417,7 @@ function renderDetails() {
       state.context = n.context;
       state.intent = n.intent;
       render();
-      graph.fit();
+      fitView();
     });
     actions.append(b);
   }
@@ -408,7 +428,7 @@ export function preview(model, proposal) {
   state.model = model;
   state.proposal = proposal;
   render();
-  graph.fit();
+  fitView();
 }
 function openChat() {
   if ((state.file === "schema.k" || state.file === "workspace.k") && state.snapshot.files["identity.k"])
@@ -507,8 +527,12 @@ async function start() {
   setLocale(savedLocale || "en");
   translate();
   state.drafts = storageGet("sysgraf.drafts", {});
+  const savedView=storageGet("sysgraf.view","graph");
+  state.view=['graph','list','swimlane'].includes(savedView)?savedView:'graph';
   graphModule = await import("./graph.js");
   graph = graphModule.createGraph({ onSelect: select });
+  const swimlaneModule=await import("./swimlanes.js");
+  swimlanes=swimlaneModule.createSwimlanes({onSelect:select});
   $("#locale").value = locale;
   $("#locale").addEventListener("change", (e) => {
     setLocale(e.target.value);
@@ -525,7 +549,7 @@ async function start() {
     editor?.localize();
     interviews?.localize();
     decisions?.localize();
-    graph.fit();
+    fitView();
   });
   $("#connection").setAttribute(
     "hx-get",
@@ -535,25 +559,18 @@ async function start() {
   $("#search").addEventListener("input", (e) => {
     state.search = e.target.value;
     render();
-    graph.fit();
+    fitView();
   });
-  $("#fit").addEventListener("click", () => graph.fit());
+  $("#fit").addEventListener("click", () => fitView());
   $("#show-labels").addEventListener("change", () => render());
-  for (const mode of ["graph", "list"])
-    $(`#${mode}-tab`).addEventListener("click", () => {
-      const list = mode === "list";
-      $("#canvas").hidden = list;
-      $("#outline").hidden = !list;
-      for (const m of ["graph", "list"]) {
-        $(`#${m}-tab`).classList.toggle("active", m === mode);
-        $(`#${m}-tab`).setAttribute("aria-pressed", String(m === mode));
-      }
-      if (!list) graph.fit();
-    });
+  for(const mode of ['graph','list','swimlane']) $(`#${mode}-tab`).addEventListener('click',()=>{
+    state.view=mode;storageSet('sysgraf.view',mode);render();fitView();
+  });
   $("#close-details").addEventListener("click", () => {
     $("#detail-panel").classList.remove("open");
     state.selected = null;
     graph.select(null);
+    swimlanes.select(null);
     renderDetails();
   });
   $("#open-source").addEventListener("click", () => openSource());
@@ -572,7 +589,7 @@ async function start() {
     state.model = state.snapshot.model;
     state.proposal = null;
     render();
-    graph.fit();
+    fitView();
     toast(t("discarded"));
   });
   $("#apply-proposal").addEventListener("click", async () => {
@@ -587,7 +604,7 @@ async function start() {
       state.file = file;
       setSnapshot(s);
       await interviews?.applied();
-      graph.fit();
+      fitView();
       toast(t("applied"));
     } catch (e) {
       toast(e.message);
@@ -626,7 +643,7 @@ async function start() {
     }
     toast(error.message);
   }
-  graph.fit();
+  fitView();
   let connecting;
   const connectFeatures = () => {
     if (!state.snapshot || state.offline) return;
@@ -687,20 +704,20 @@ export async function control(args) {
     case 'decisions_close': requireValue(Boolean(decisions));decisions.close();break;
     case 'new_story': requireValue(Boolean(interviews));interviews.newStory();break;
     case 'story_open': requireValue(Boolean(interviews));await interviews.open(args.id);break;
-    case 'refresh': setSnapshot(await api('/api/workspace')); graph.fit(); break;
+    case 'refresh': setSnapshot(await api('/api/workspace')); fitView(); break;
     case 'locale':
       requireValue(['en','ja','en-ja','ja-en'].includes(value));
       $('#locale').value=value; $('#locale').dispatchEvent(new Event('change')); break;
     case 'context': requireValue(value==='all'||Object.hasOwn(state.model.contexts,value));changeContext(value);break;
-    case 'intent': requireValue(value===''||state.model.nodes[value]?.kind==='intent');state.intent=value;render();graph.fit();break;
+    case 'intent': requireValue(value===''||state.model.nodes[value]?.kind==='intent');state.intent=value;render();fitView();break;
     case 'search': requireValue(typeof value==='string');$('#search').value=value;$('#search').dispatchEvent(new Event('input'));break;
     case 'select': requireValue(Object.hasOwn(state.model.nodes,value));select(value);break;
     case 'details_close': $('#close-details').click();break;
-    case 'view': requireValue(['graph','list'].includes(value));$(`#${value}-tab`).click();break;
+    case 'view': requireValue(['graph','list','swimlane'].includes(value));$(`#${value}-tab`).click();break;
     case 'labels': requireValue(['true','false'].includes(value));$('#show-labels').checked=value==='true';render();break;
-    case 'fit': graph.fit();break;
-    case 'zoom': requireValue(['in','out'].includes(value));$(`#zoom-${value}`).click();break;
-    case 'pan': requireValue(Number.isFinite(args.x)&&Number.isFinite(args.y));graph.pan(args.x,args.y);break;
+    case 'fit': fitView();break;
+    case 'zoom': requireValue(state.view==='graph'&&['in','out'].includes(value));$(`#zoom-${value}`).click();break;
+    case 'pan': requireValue(Number.isFinite(args.x)&&Number.isFinite(args.y));if(state.view==='swimlane')swimlanes.pan(args.x,args.y);else graph.pan(args.x,args.y);break;
     case 'source_open': requireValue(Object.hasOwn({...state.snapshot.files,...state.drafts},value||file));await openSource(value||file);break;
     case 'source_close': $('#source-dialog').close();$('#small-dialog').close();break;
     case 'draft_get': requireValue(Object.hasOwn({...state.snapshot.files,...state.drafts},file));return edit(file);
@@ -714,7 +731,7 @@ export async function control(args) {
       return edit(file);
     case 'draft_discard': delete state.drafts[file];saveDrafts();render();if($('#source-dialog').open)await openSource();break;
     case 'draft_validate': {const result=await api('/api/preview',edit(file));preview(result.model,{id:null});return result;}
-    case 'draft_save': {const result=await api('/api/save',edit(file));delete state.drafts[file];saveDrafts();setSnapshot(result);graph.fit();if($('#source-dialog').open)await openSource(file);return result;}
+    case 'draft_save': {const result=await api('/api/save',edit(file));delete state.drafts[file];saveDrafts();setSnapshot(result);fitView();if($('#source-dialog').open)await openSource(file);return result;}
     case 'history_open': await openSource(file);await editor.showHistory();break;
     case 'history_restore': {const files=await api(`/api/history/${encodeURIComponent(args.revision)}`);requireValue(Object.hasOwn(files,file));saveDraft(file,files[file]);await openSource(file);return edit(file);}
     case 'chat_open': openChat();break;
@@ -728,5 +745,5 @@ export async function control(args) {
   return viewState();
 }
 export function viewState() {
-  return {project:projectId,locale,context:state.context,intent:state.intent,search:state.search,selected:state.selected,file:state.file,revision:state.snapshot?.revision,proposal:state.proposal?.id??null,view:$('#outline').hidden?'graph':'list',offline:state.offline,sourceOpen:$('#source-dialog').open,chatOpen:!$('#chat-panel').hidden};
+  return {project:projectId,locale,context:state.context,intent:state.intent,search:state.search,selected:state.selected,file:state.file,revision:state.snapshot?.revision,proposal:state.proposal?.id??null,view:state.view,offline:state.offline,sourceOpen:$('#source-dialog').open,chatOpen:!$('#chat-panel').hidden};
 }

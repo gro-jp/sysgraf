@@ -24,7 +24,7 @@ model: Project {
 }
 ```
 
-Allowed kinds: `principal`, `intent`, `command`, `event`, `service`, `aggregate`, `entity`, `api`, `view`, and `policy`. Each node has a stable map key, context, intent reference (or empty string), coordinates, localized name/description, and string-valued properties.
+Allowed kinds: `principal`, `intent`, `command`, `event`, `service`, `aggregate`, `entity`, `api`, `view`, `read_model`, and `policy`. Each node has a stable map key, context, intent reference (or empty string), coordinates, localized name/description, and string-valued properties.
 
 Relationships live under `model.links`, keyed by stable ID, with `from`, `to`, and localized `label`. Both endpoints must exist. The first version checks referential integrity, not a comprehensive DDD relationship grammar.
 
@@ -39,3 +39,11 @@ The application edits one complete file at a time. It preserves all other files 
 ## Scaling direction
 
 The [technical specification](technical-spec.md#scale-up-design) defines planned context packages, dependency indexing, separate view layout, and focused validation. Do not assume that file modularity alone guarantees large-model performance. This release compiles the complete workspace and renders the selected view as DOM/SVG.
+
+## Event-modeling timelines
+
+Choose **Swimlanes** to group elements by type vertically and follow logical flow steps left to right. Commands are blue, events orange, and read models green; UI cards identify screens. Branches and loop connections remain visible. Use horizontal/vertical scrolling to follow the timeline; switching views preserves the same model and selected element.
+
+`view` represents a UI screen. `read_model` represents a query projection populated from events and used to inform a screen. See the [task-lifecycle example](examples/event-modeling.k): create an empty project, replace its editable `workspace.k` with that source, validate/save, and choose Swimlanes.
+
+The horizontal axis shows dependency order, not elapsed duration. Loop members share a step. Explicit repeated scenario occurrences and generated interactive wireframes are not implemented yet. See [ADR 0010](adr/0010-event-modeling-projections.md).

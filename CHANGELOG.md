@@ -2,6 +2,20 @@
 
 Versions are sequential release numbers, not semantic-version compatibility promises. Each entry describes what users can do differently and what still needs work.
 
+## v0.0.3 — 2026-12-10
+
+### Added
+
+- Explore the same model as an event-modeling swimlane timeline: element types vertically, logical flow sequence horizontally, with branch and loop connections.
+- Distinguish read models from UI screens in KCL, Codex prompts and diagram colors.
+- Keep selection and use-case filters across views, remember the view per project, and scroll timelines with touch or keyboard controls.
+- Use bilingual cards, offline viewing and `browser_view` automation in Swimlanes.
+- A public task-lifecycle example demonstrates UI → command → event → read model → UI.
+
+### Known limitations
+
+- Timeline steps are derived from dependencies rather than recorded timestamps. Repeated scenario occurrences, interactive wireframes and manual sequence editing remain future work.
+
 ## v0.0.2 — 2026-12-10
 
 ### Added

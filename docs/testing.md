@@ -41,3 +41,5 @@ CI generates Rust coverage as an artifact and retains Playwright reports/traces.
 ## Manual review
 
 Before a UI release: inspect the screenshot at desktop and narrow widths, navigate with a keyboard, use a screen reader, check browser zoom/reduced motion, review translations, and try a real Codex request. Record any unverified areas rather than replacing them with a blanket accessibility claim.
+
+Swimlane projection tests cover type grouping, branches, strongly connected loops, empty/disconnected models, non-overlapping bilingual geometry and a 10,000-element deep flow. Browser tests cover view/selection persistence, touch dimensions, bilingual cards, automation, read-model data previews, visible self-links, accessibility and offline reload. The deep-flow unit test validates layout algorithms, not complete browser performance at that scale.
