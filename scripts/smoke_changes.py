@@ -22,7 +22,10 @@ assert preview['model'] == before['model']
 assert call('workspace_get', {'project': project})['revision'] == before['revision']
 saved = call('model_changes_save', args)
 assert all(saved['files'][name] == source for name, source in changes.items())
+scope = call('scope_preview', {'project': project, 'kind': 'module', 'id': 'one.k', 'revision': saved['revision']})
+assert scope['scope']['editable'] == ['one.k']
+assert 'schema.k' in scope['scope']['read_only']
 assert call('history_get', {'project': project, 'revision': before['revision']}) == before['files']
 restored = call('model_changes_save', {'project': project, 'revision': saved['revision'], 'changes': {'one.k': None, 'two.k': None}})
 assert restored['files'] == before['files']
-print('Packaged CLI: coordinated preview, atomic save, history, and deletion passed.')
+print('Packaged CLI: coordinated preview, atomic save, history, deletion, and isolated scope indexing passed.')

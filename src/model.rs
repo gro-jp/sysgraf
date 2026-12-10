@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 
 const CONTRACT: &str = include_str!("../models/schema.k");
-static EVALUATOR: Mutex<()> = Mutex::new(());
+pub(crate) static EVALUATOR: Mutex<()> = Mutex::new(());
 
 fn execute(
     files: &BTreeMap<String, String>,

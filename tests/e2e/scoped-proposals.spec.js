@@ -1,0 +1,72 @@
+import {test,expect} from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
+
+test('scoped refinement exposes included modules and reviews every proposed file without replacing drafts',async({page,request})=>{
+  test.setTimeout(60000);
+  const seed=await (await request.get('/api/workspace')).json();
+  const project=await (await request.post('/api/projects',{data:{name:'Scoped refinement'}})).json();
+  const base=`/api/projects/${project.id}`;
+  const empty=await (await request.get(base+'/workspace')).json();
+  const changes=Object.fromEntries(Object.entries(seed.files).filter(([file])=>file!=='schema.k'));
+  expect((await request.post(base+'/changes/save',{data:{revision:empty.revision,changes}})).ok()).toBe(true);
+  await page.goto(`/projects/${project.id}`);
+  await page.waitForFunction(()=>Boolean(window.sysgraf));
+  await page.locator('#open-chat').click();
+  await page.locator('#refine-mode').click();
+  await page.locator('#refine-scope-kind').selectOption('intent');
+  await page.locator('#refine-scope-target').selectOption('sign_in');
+  await expect(page.locator('#scope-manifest')).toContainText('identity.k');
+  await expect(page.locator('#scope-manifest')).toContainText('scheduling.k');
+  const original=await (await request.get(base+'/workspace')).json();
+  await page.evaluate(source=>window.sysgraf.call('browser_draft_set',{file:'identity.k',source}),original.files['identity.k']+'\n# local draft');
+  await page.locator('#chat-input').fill('Add a multi-file passkey verifier');
+  await page.locator('#send-chat').click();
+  await expect(page.locator('#proposal-banner')).toBeVisible({timeout:25000});
+  await page.getByRole('button',{name:'Review proposed source',exact:true}).click();
+  await expect(page.locator('#proposal-source-dialog')).toBeVisible();
+  await page.locator('#proposal-source-file').selectOption('passkeys.k');
+  await expect(page.locator('#proposal-after')).toHaveValue(/passkey/);
+  await expect(page.locator('#proposal-after')).toHaveJSProperty('readOnly',true);
+  expect((await (await request.get(base+'/workspace')).json()).revision).toBe(original.revision);
+  await page.locator('#close-proposal-source').click();
+  const newer=original.files['identity.k']+'\n# newer edit';
+  await page.evaluate(source=>window.sysgraf.call('browser_draft_set',{file:'identity.k',source}),newer);
+  await page.locator('#close-chat').click();
+  await page.locator('#apply-proposal').click();
+  await expect(page.locator('#proposal-banner')).toBeHidden();
+  const saved=await (await request.get(base+'/workspace')).json();
+  expect(saved.files['passkeys.k']).toContain('passkey');
+  expect(saved.files['identity.k']).toContain('local draft');
+  expect(saved.files['identity.k']).not.toContain('newer edit');
+  const draft=await page.evaluate(()=>window.sysgraf.call('browser_draft_get',{file:'identity.k'}));
+  expect(draft.source).toBe(newer);
+  await page.locator('#open-chat').click();
+  for(const locale of ['en','ja','en-ja','ja-en']){
+    await page.evaluate(locale=>window.sysgraf.call('browser_locale',{value:locale}),locale);
+    expect((await page.locator('#refine-scope-kind').boundingBox()).height).toBeGreaterThanOrEqual(44);
+  }
+  expect((await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21aa']).analyze()).violations).toEqual([]);
+});
+
+test('scope and source review are discoverable through browser automation and native tool schemas',async({page,request})=>{
+  test.setTimeout(60000);
+  await page.goto('/projects/demo');
+  await page.waitForFunction(()=>Boolean(window.sysgraf));
+  await page.evaluate(()=>window.sysgraf.call('browser_scope',{value:'intent',id:'sign_in'}));
+  await expect(page.locator('#refine-scope-kind')).toHaveValue('intent');
+  const before=await (await request.get('/api/workspace')).json();
+  const scope=await page.evaluate(revision=>window.sysgraf.call('scope_preview',{kind:'intent',id:'sign_in',revision}),before.revision);
+  expect(scope.scope.editable).toEqual(['identity.k']);
+  await expect(page.evaluate(()=>window.sysgraf.call('browser_scope',{value:'unknown',id:'sign_in'}))).rejects.toThrow();
+  expect((await page.evaluate(()=>window.sysgraf.call('browser_state'))).scope).toEqual({kind:'intent',id:'sign_in'});
+  const job=await page.evaluate(revision=>window.sysgraf.call('proposal_create_scoped',{scope:{kind:'intent',id:'sign_in'},revision,prompt:'Add a passkey verifier',locale:'en'}),before.revision);
+  await expect.poll(async()=>await page.evaluate(async id=>(await window.sysgraf.call('proposal_get',{id})).status,job.id),{timeout:25000}).toBe('ready');
+  await page.evaluate(id=>window.sysgraf.call('browser_proposal_review',{id}),job.id);
+  await expect(page.locator('#proposal-source-dialog')).toBeVisible();
+  await page.evaluate(()=>window.sysgraf.call('browser_proposal_file',{file:'identity.k'}));
+  await expect(page.locator('#proposal-before')).toHaveValue(before.files['identity.k']);
+  await expect(page.locator('#proposal-after')).toHaveValue(/passkey/);
+  await page.evaluate(()=>window.sysgraf.call('browser_proposal_review_close'));
+  await expect(page.locator('#proposal-source-dialog')).toBeHidden();
+  expect((await (await request.get('/api/workspace')).json()).revision).toBe(before.revision);
+});

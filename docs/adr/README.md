@@ -19,3 +19,5 @@ ADRs record choices, alternatives, and consequences. Current mechanics belong in
 - [0011 — Tree and card projections](0011-tree-and-card-projections.md)
 
 - [0012 — Atomic model changes](0012-atomic-model-changes.md)
+
+- [0013 — Scoped modeling proposals](0013-scoped-modeling-proposals.md)

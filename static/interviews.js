@@ -7,6 +7,7 @@ export async function create(ctx){
   function mode(){
     $('#story-mode').setAttribute('aria-pressed',String(active));$('#refine-mode').setAttribute('aria-pressed',String(!active));
     $('#suggestions').hidden=active;
+    $('#refine-scope-controls').hidden=active;
     $('.assistant-intro p').textContent=ctx.t(active?'interview_intro':'assistant_intro');
     $('label[for="chat-input"]').textContent=ctx.t(active?(session?.status==='question'?'your_answer':'your_story'):'your_change');
     $('#send-chat').textContent=ctx.t(active?(session?.status==='question'?'send_answer':'start_interview'):'generate');

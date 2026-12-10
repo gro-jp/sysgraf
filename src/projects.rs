@@ -334,6 +334,7 @@ mod tests {
                 source: String::new(),
                 revision: String::new(),
                 model: None,
+                ..Default::default()
             },
         );
         for endpoint in ["workspace", "jobs/job-one"] {

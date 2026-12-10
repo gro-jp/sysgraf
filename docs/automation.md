@@ -112,3 +112,11 @@ Call `interview_start`, then poll `interview_get` until it asks a question or re
 `browser_view` accepts `graph`, `list`, `swimlane`, `tree`, or `cards`. In Swimlanes, `browser_pan` scrolls the timeline and `browser_fit` returns to its start. Zoom controls apply to the graph view.
 
 Tree and Cards also support `browser_pan` scrolling. In Tree, `browser_state.treeGroups` reports stable group IDs and their open state. Call `browser_tree_expand` with `value: "true"` or `"false"` and optional `id`; omitting `id` expands/collapses all rendered groups. Selecting a tree element opens its ancestors. The same operation is registered with CLI, MCP and native WebMCP.
+
+## Scoped model refinement
+
+Call `scope_preview` with `kind` (`project`, `context`, `intent`, `node`, or `module`), target `id` (empty for project), and saved `revision`. Optional `drafts` maps module filenames to complete source or `null` for deletion. The response identifies editable, read-only and omitted source files; dynamic KCL may require full context without widening editing permissions.
+
+Call `proposal_create_scoped` with `scope: {kind, id}`, `revision`, `prompt`, `locale` and optional `drafts`. Poll `proposal_get`; a ready job includes `changes`, saved `originals`, and its scope manifest. Inspect every changed module before `proposal_apply`. Generation validates the complete candidate and rejects changes outside the selected semantic focus. Applying publishes the coordinated changes atomically and checks the captured revision.
+
+In a browser, `browser_scope` selects the kind in `value` and optional target `id`. `browser_state.scope` reports the selection. `browser_proposal_review` opens a ready job by `id`; `browser_proposal_file` selects a `file`, and `browser_proposal_review_close` closes the review. Source review is read-only and leaves browser drafts intact. These operations share the CLI, MCP and WebMCP catalog.
