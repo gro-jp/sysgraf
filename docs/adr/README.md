@@ -21,3 +21,5 @@ ADRs record choices, alternatives, and consequences. Current mechanics belong in
 - [0012 — Atomic model changes](0012-atomic-model-changes.md)
 
 - [0013 — Scoped modeling proposals](0013-scoped-modeling-proposals.md)
+
+- [0014 — Authored scenario occurrences](0014-authored-scenario-occurrences.md)

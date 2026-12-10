@@ -1,4 +1,10 @@
 export const messages = {
+  scenario_changes: ["Scenarios: +{added} · ~{changed} · −{removed}", "シナリオ: +{added} ・ ~{changed} ・ −{removed}"],
+  scenario: ["Scenario", "シナリオ"],
+  dependency_timeline: ["Dependency flow", "依存関係の流れ"],
+  scenario_timeline_help: ["Authored logical steps. Repeated cards reference the same domain concept; equal steps are parallel.", "定義された論理的な順序です。同じ概念を複数回表示でき、同じ番号のステップは並行です。"],
+  scenario_elements: ["{n} occurrences · {l} transitions", "{n} ステップ ・ {l} 遷移"],
+  invalid_scenario: ["Check the scenario intent, step references, order and transitions.", "シナリオの意図、ステップの参照、順序、遷移を確認してください。"],
   scope_kind: ["Change scope", "変更範囲"],
   scope_target_label: ["Focus", "対象"],
   scope_kind_project: ["Whole project", "プロジェクト全体"],

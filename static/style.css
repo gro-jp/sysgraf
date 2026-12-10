@@ -1571,3 +1571,11 @@ dialog::backdrop {
 .proposal-source-grid label { font-size: 12px; font-weight: 600; margin-bottom: 8px; }
 .proposal-source-grid textarea { flex: 1; width: 100%; min-height: 200px; resize: vertical; font: 12px/1.6 ui-monospace,monospace; white-space: pre; overflow: auto; }
 @media (max-width: 700px) { .proposal-source-grid { grid-template-columns: 1fr; } }
+
+#scenario-controls {display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:10px 24px;border-top:1px solid var(--line);min-width:0;}
+#scenario-controls label {font-weight:600;}
+#scenario {min-height:44px;max-width:100%;min-width:0;flex:0 1 320px;}
+#scenario-help {font-size:12px;color:var(--muted);flex:1 1 250px;margin:0;}
+@media(max-width:700px){#scenario-controls {padding:8px 14px;} #scenario {flex:1 1 200px;}}
+
+.model-toolbar, #scenario-controls {flex-shrink:0;}

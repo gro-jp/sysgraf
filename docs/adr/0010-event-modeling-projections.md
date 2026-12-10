@@ -23,3 +23,5 @@ The displayed read-only KCL contract comes from the application version, matchin
 ## Reference
 
 [Event Modeling: What is it?](https://eventmodeling.org/posts/what-is-event-modeling/) describes UI, commands, events and read models in an information-flow timeline.
+
+Authored repeated occurrences are now covered by [ADR 0014](0014-authored-scenario-occurrences.md); this dependency projection remains available alongside them.

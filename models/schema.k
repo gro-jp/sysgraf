@@ -21,6 +21,20 @@ schema DomainLink:
     to: str
     label: Text
 
+schema ScenarioStep:
+    node: str
+    order: int
+    description: Text = {en: "", ja: ""}
+    check:
+        1 <= order <= 100000
+
+schema Scenario:
+    name: Text
+    description: Text
+    intent: str
+    steps: {str:ScenarioStep}
+    transitions: {str:DomainLink}
+
 schema Project:
     version: 1
     name: Text
@@ -28,3 +42,4 @@ schema Project:
     contexts: {str:Text}
     nodes: {str:DomainNode}
     links: {str:DomainLink}
+    scenarios: {str:Scenario} = {}

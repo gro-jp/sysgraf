@@ -263,3 +263,83 @@ fn intent_scope_can_refine_its_own_intent_without_self_membership() {
     after["nodes"]["order"]["intent"] = json!("");
     assert!(sysgraf::scope::check_proposal(&files, &before, &after, &scope, &changes).is_err());
 }
+
+#[test]
+fn intent_scope_owns_its_scenarios_and_reads_reused_concepts_without_owning_them() {
+    let mut files = files();
+    files.insert(
+        "flows.k".into(),
+        "model: Project {scenarios: {checkout: {intent: \"buy\"}}}".into(),
+    );
+    files.insert(
+        "unrelated_flows.k".into(),
+        "model: Project {scenarios: {stocktake: {intent: \"stocktake\"}}}".into(),
+    );
+    let mut before = model();
+    before["nodes"]["stocktake"] = json!({"kind":"intent","context":"stock","intent":""});
+    before["scenarios"] = json!({"checkout":{"intent":"buy","steps":{"one":{"node":"order","order":1},"two":{"node":"inventory","order":2}},"transitions":{}},"stocktake":{"intent":"stocktake","steps":{},"transitions":{}}});
+    let scope = plan(
+        &files,
+        &before,
+        &index(&files).unwrap(),
+        Request {
+            kind: "intent".into(),
+            id: "buy".into(),
+        },
+    )
+    .unwrap();
+    assert_eq!(scope.editable, vec!["flows.k", "sales.k"]);
+    assert!(scope.read_only.contains(&"stock.k".into()));
+    assert!(scope.omitted.contains(&"unrelated_flows.k".into()));
+    let changes = BTreeMap::from([("flows.k".into(), Some("replacement".into()))]);
+    let mut after = before.clone();
+    after["scenarios"]["checkout"]["steps"]["two"]["order"] = json!(3);
+    assert!(sysgraf::scope::check_proposal(&files, &before, &after, &scope, &changes).is_ok());
+    after["scenarios"]["stocktake"]["description"] = json!({"en":"Unrelated"});
+    assert!(sysgraf::scope::check_proposal(&files, &before, &after, &scope, &changes).is_err());
+    after = before.clone();
+    after["scenarios"]["checkout"]["intent"] = json!("stocktake");
+    assert!(sysgraf::scope::check_proposal(&files, &before, &after, &scope, &changes).is_err());
+    after = before.clone();
+    after["nodes"]["inventory"]["description"] = json!({"en":"Shared change"});
+    assert!(sysgraf::scope::check_proposal(&files, &before, &after, &scope, &changes).is_err());
+    let module = plan(
+        &files,
+        &before,
+        &index(&files).unwrap(),
+        Request {
+            kind: "module".into(),
+            id: "flows.k".into(),
+        },
+    )
+    .unwrap();
+    assert_eq!(module.editable, vec!["flows.k"]);
+    assert!(module.read_only.contains(&"sales.k".into()));
+    assert!(module.read_only.contains(&"stock.k".into()));
+    after = before.clone();
+    after["scenarios"]["checkout"]["steps"]["two"]["order"] = json!(3);
+    assert!(sysgraf::scope::check_proposal(&files, &before, &after, &module, &changes).is_ok());
+}
+
+#[test]
+fn scoped_scenario_creation_preserves_workflow_ownership() {
+    let files = files();
+    let mut before = model();
+    before["scenarios"] = json!({});
+    let scope = plan(
+        &files,
+        &before,
+        &index(&files).unwrap(),
+        Request {
+            kind: "intent".into(),
+            id: "buy".into(),
+        },
+    )
+    .unwrap();
+    let changes = BTreeMap::from([("new_flow.k".into(), Some("replacement".into()))]);
+    let mut after = before.clone();
+    after["scenarios"] = json!({"checkout":{"intent":"buy","steps":{},"transitions":{}}});
+    assert!(sysgraf::scope::check_proposal(&files, &before, &after, &scope, &changes).is_ok());
+    after["scenarios"]["checkout"]["intent"] = json!("other");
+    assert!(sysgraf::scope::check_proposal(&files, &before, &after, &scope, &changes).is_err());
+}

@@ -89,3 +89,7 @@ Tree groups the same elements by bounded context and intent. Cards offers a resp
 ![Context and intent hierarchy](docs/screenshots/tree.png)
 
 ![Bilingual card overview](docs/screenshots/cards-bilingual.png)
+
+Authored scenarios can show the same screen, command or read model at several points in time without copying the domain concept. In the bundled demo, choose **Swimlanes → Scenario → Sign-in journey**. See the [task scenario example](docs/examples/task-scenario.k) and [getting-started guide](docs/getting-started.md).
+
+![Repeated occurrences in an authored scenario](docs/screenshots/scenarios.png)

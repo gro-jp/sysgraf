@@ -4,6 +4,7 @@ mod interviews;
 pub mod model;
 mod projects;
 mod proposals;
+mod scenarios;
 pub mod scope;
 mod transactions;
 mod ui;
@@ -222,7 +223,7 @@ fn validate_model(model: &Value) -> Result<()> {
             }
         }
     }
-    Ok(())
+    scenarios::validate(model)
 }
 async fn snapshot(app: &App) -> Result<Snapshot> {
     let files = read_files(app).await?;

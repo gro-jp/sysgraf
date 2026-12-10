@@ -55,8 +55,11 @@ export function flowRanks(nodes,links) {
   return new Map(ids.map(id=>[id,rank[component.get(id)]]));
 }
 
-export function swimlaneLayout(model,nodes,mode='en') {
-  const card=cardMetrics(mode),ranks=flowRanks(nodes,model.links),axisWidth=140,headerHeight=44,columnWidth=card.width+48,columnInset=20;
+export function swimlaneLayout(model,nodes,mode='en',axisWidth=140) {
+  return rankedLayout(nodes,mode,flowRanks(nodes,model.links),axisWidth);
+}
+function rankedLayout(nodes,mode,ranks,axisWidth=140) {
+  const card=cardMetrics(mode),headerHeight=44,columnWidth=card.width+48,columnInset=20;
   let y=headerHeight,maxRank=0;
   const placed=[],lanes=[];
   for(const lane of typeLanes(nodes)) {
@@ -90,4 +93,18 @@ export function contextTree(model, nodes) {
       name: model.nodes[intent]?.name || {en:intent}, nodes: entries,
     })),
   }));
+}
+
+// Occurrence IDs identify timeline positions; concept IDs keep shared selection.
+export function scenarioLayout(model,visible,scenarioId,mode='en',axisWidth=140) {
+  const scenario=Object.hasOwn(model.scenarios||{},scenarioId)?model.scenarios[scenarioId]:null;
+  if(!scenario)throw new Error('invalid_scenario');
+  const allowed=new Set(visible.map(([id])=>id));
+  const nodes=Object.entries(scenario.steps).filter(([,step])=>allowed.has(step.node)).sort(([a,x],[b,y])=>x.order-y.order||a.localeCompare(b)).map(([id,step])=>[id,{...model.nodes[step.node],concept:step.node,order:step.order,description:Object.values(step.description||{}).some(Boolean)?step.description:model.nodes[step.node].description}]);
+  const columnLabels=[...new Set(nodes.map(([,node])=>node.order))].sort((a,b)=>a-b);
+  const columns=new Map(columnLabels.map((order,index)=>[order,index]));
+  const ranks=new Map(nodes.map(([id,node])=>[id,columns.get(node.order)]));
+  const ids=new Set(nodes.map(([id])=>id));
+  const links=Object.fromEntries(Object.entries(scenario.transitions).filter(([,link])=>ids.has(link.from)&&ids.has(link.to)));
+  return {...rankedLayout(nodes,mode,ranks,axisWidth),columnLabels,links};
 }
