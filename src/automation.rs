@@ -36,6 +36,10 @@ pub const ACTIONS: &[&str] = &[
     "chat_open",
     "chat_close",
     "chat_prompt",
+    "scope",
+    "proposal_review",
+    "proposal_file",
+    "proposal_review_close",
     "proposal_preview",
     "proposal_discard",
     "export",
@@ -58,7 +62,7 @@ pub fn catalog() -> Vec<Value> {
         if !name.starts_with("project_") {
             props["project"] = json!({"type":"string","description":"Project ID from project_list. Defaults to current scoped project or the example project."});
         }
-        tools.push(json!({"name":name,"description":description,"inputSchema":{"type":"object","properties":props,"required":required,"additionalProperties":false},"annotations":{"readOnlyHint":read,"destructiveHint":!read,"openWorldHint":matches!(name,"proposal_create"|"interview_start"|"interview_answer"|"interview_retry")}}));
+        tools.push(json!({"name":name,"description":description,"inputSchema":{"type":"object","properties":props,"required":required,"additionalProperties":false},"annotations":{"readOnlyHint":read,"destructiveHint":!read,"openWorldHint":matches!(name,"proposal_create"|"proposal_create_scoped"|"interview_start"|"interview_answer"|"interview_retry")}}));
     };
     add(
         "project_list",
@@ -114,6 +118,23 @@ pub fn catalog() -> Vec<Value> {
             read,
         );
     }
+    let scope_kind = json!({"type":"string","enum":["project","context","intent","node","module"]});
+    let scope_input = json!({"type":"object","properties":{"kind":scope_kind,"id":string},"required":["kind","id"],"additionalProperties":false});
+    let drafts = json!({"type":"object","additionalProperties":{"type":["string","null"]}});
+    add(
+        "scope_preview",
+        "Inspect editable, read-only and omitted modules for a revision-checked modeling focus, including optional browser drafts.",
+        json!({"kind":scope_kind,"id":string,"revision":string,"drafts":drafts}),
+        vec!["kind", "id", "revision"],
+        true,
+    );
+    add(
+        "proposal_create_scoped",
+        "Ask Codex for a multi-module proposal inside an explicit modeling scope; includes permitted drafts and requires explicit proposal_apply.",
+        json!({"scope":scope_input,"revision":string,"prompt":string,"locale":{"type":"string","enum":["en","ja","en-ja","ja-en"]},"drafts":drafts}),
+        vec!["scope", "revision", "prompt", "locale"],
+        false,
+    );
     add(
         "proposal_create",
         "Ask local Codex for a validated KCL proposal. Does not apply it. Poll proposal_get.",
@@ -290,6 +311,19 @@ pub fn catalog() -> Vec<Value> {
                 "Load file from revision into a browser draft without saving.",
                 vec!["revision"],
             ),
+            "scope" => (
+                "Select refinement scope in value and optional target id; open the assistant without submitting.",
+                vec!["value"],
+            ),
+            "proposal_review" => (
+                "Review every changed source file in a ready proposal without modifying drafts.",
+                vec!["id"],
+            ),
+            "proposal_file" => (
+                "Select file in the open read-only proposal review.",
+                vec!["file"],
+            ),
+            "proposal_review_close" => ("Close the read-only proposal review.", vec![]),
             "proposal_preview" => (
                 "Display the validated ready proposal identified by id.",
                 vec!["id"],
@@ -367,6 +401,7 @@ pub fn catalog() -> Vec<Value> {
             _ => unreachable!(),
         };
         let values = match *action {
+            "scope" => Some(json!(["project", "context", "intent", "node", "module"])),
             "locale" => Some(json!(["en", "ja", "en-ja", "ja-en"])),
             "view" => Some(json!(["graph", "list", "swimlane", "tree", "cards"])),
             "labels" | "tree_expand" => Some(json!(["true", "false"])),
@@ -545,6 +580,18 @@ async fn dispatch(app: &App, name: &str, mut args: Value) -> Result<Value> {
             persist_changes(app, serde_json::from_value(args).map_err(io)?).await?,
         )
         .map_err(io),
+        "scope_preview" => Ok(scope_preview(
+            State(app.clone()),
+            Json(serde_json::from_value(args).map_err(io)?),
+        )
+        .await?
+        .0),
+        "proposal_create_scoped" => Ok(proposals::create(
+            State(app.clone()),
+            Json(serde_json::from_value(args).map_err(io)?),
+        )
+        .await?
+        .0),
         "proposal_create" => Ok(chat(
             State(app.clone()),
             Json(serde_json::from_value(args).map_err(io)?),
@@ -978,6 +1025,30 @@ mod tests {
         app.bridge.lock().await.clients.get_mut(&a).unwrap().seen =
             Instant::now() - Duration::from_secs(31);
         assert!(poll(State(app), Path(a), Json(json!({}))).await.is_err());
+    }
+    #[test]
+    fn scoped_tool_catalog_validates_focus_and_optional_drafts() {
+        assert!(
+            validate(
+                "scope_preview",
+                &json!({"kind":"intent","id":"sign_in","revision":"base"})
+            )
+            .is_ok()
+        );
+        assert!(validate("proposal_create_scoped",&json!({"scope":{"kind":"intent","id":"sign_in"},"revision":"base","prompt":"Refine","locale":"ja-en","drafts":{"new.k":"model: Project {}","old.k":null}})).is_ok());
+        for scope in [
+            json!({"kind":"unknown","id":"x"}),
+            json!({"kind":"intent"}),
+            json!({"kind":"node","id":"x","typo":true}),
+        ] {
+            assert!(
+                validate(
+                    "proposal_create_scoped",
+                    &json!({"scope":scope,"revision":"base","prompt":"Refine","locale":"en"})
+                )
+                .is_err()
+            );
+        }
     }
     #[test]
     fn batch_tool_arguments_validate_nullable_source_maps() {

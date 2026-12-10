@@ -2,6 +2,14 @@
 
 Versions are sequential release numbers, not semantic-version compatibility promises. Each entry describes what users can do differently and what still needs work.
 
+## v0.0.6 — 2026-12-10
+
+- Choose a project, bounded context, intent, element or module as the assistant's editing scope; inspect included and omitted source before sending.
+- Review and apply validated multi-module Codex proposals, including browser drafts, while preserving newer local edits.
+- Inspect before/after source without replacing editor drafts; use scope selection and review through CLI, MCP and WebMCP.
+- Make the scrollable user-story list keyboard accessible.
+- Limits: dynamic KCL can require full source context, the 2 MB prompt cap still applies, and scope preparation still compiles the whole project. Initial interviews retain their existing protocol.
+
 ## v0.0.5 — 2026-12-10
 
 ### Added

@@ -3,6 +3,8 @@ mod decisions;
 mod interviews;
 pub mod model;
 mod projects;
+mod proposals;
+pub mod scope;
 mod transactions;
 mod ui;
 use axum::{
@@ -53,7 +55,7 @@ struct Snapshot {
     model: Value,
     revision: String,
 }
-#[derive(Clone, Serialize)]
+#[derive(Clone, Serialize, Default)]
 struct Job {
     id: String,
     status: String,
@@ -63,6 +65,12 @@ struct Job {
     source: String,
     revision: String,
     model: Option<Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    changes: Option<transactions::Changes>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    scope: Option<scope::Plan>,
+    drafts: transactions::Changes,
+    originals: Files,
 }
 #[derive(Deserialize)]
 struct Edit {
@@ -126,6 +134,11 @@ fn check_revision(files: &Files, rev: &str) -> Result<()> {
     }
 }
 async fn compile(app: &App, files: &Files) -> Result<Value> {
+    let model = model_worker_result(app, files, false).await?;
+    validate_model(&model)?;
+    Ok(model)
+}
+async fn model_worker_result(app: &App, files: &Files, index: bool) -> Result<Value> {
     for name in files.keys() {
         if name != "schema.k" && !valid_file(name) {
             return Err(fail("filename", name));
@@ -133,7 +146,11 @@ async fn compile(app: &App, files: &Files) -> Result<Value> {
     }
     let input = serde_json::to_vec(files).map_err(io)?;
     let evaluation = async {
-        let mut child = Command::new(&app.model_worker)
+        let mut command = Command::new(&app.model_worker);
+        if index {
+            command.arg("--index");
+        }
+        let mut child = command
             .stdin(std::process::Stdio::piped())
             .stdout(std::process::Stdio::piped())
             .stderr(std::process::Stdio::piped())
@@ -157,8 +174,24 @@ async fn compile(app: &App, files: &Files) -> Result<Value> {
     }
     let model: Value =
         serde_json::from_slice(&output.stdout).map_err(|e| fail("invalid_kcl", e))?;
-    validate_model(&model)?;
     Ok(model)
+}
+#[derive(Deserialize)]
+struct ScopeInput {
+    #[serde(flatten)]
+    target: scope::Request,
+    revision: String,
+    #[serde(default)]
+    drafts: transactions::Changes,
+}
+async fn scope_preview(
+    State(app): State<App>,
+    Json(input): Json<ScopeInput>,
+) -> Result<Json<Value>> {
+    let prepared = proposals::prepare(&app, input.target, &input.revision, &input.drafts).await?;
+    Ok(Json(
+        json!({"scope":prepared.plan,"revision":input.revision}),
+    ))
 }
 fn validate_model(model: &Value) -> Result<()> {
     let nodes = model["nodes"]
@@ -338,6 +371,24 @@ async fn save_changes(
 async fn save(State(app): State<App>, Json(edit): Json<Edit>) -> Result<Json<Snapshot>> {
     Ok(Json(persist(&app, edit).await?))
 }
+async fn reserve_job(app: &App, job: Job) -> Result<()> {
+    let mut jobs = app.jobs.lock().await;
+    if jobs.values().any(|j| j.status == "running") {
+        return Err(ApiError(StatusCode::CONFLICT, "busy", String::new()));
+    }
+    if jobs.len() >= 20 {
+        let done = jobs
+            .iter()
+            .find(|(_, j)| j.status != "running")
+            .map(|(k, _)| k.clone());
+        if let Some(k) = done {
+            jobs.remove(&k);
+        }
+    }
+    jobs.insert(job.id.clone(), job);
+
+    Ok(())
+}
 async fn chat(State(app): State<App>, Json(input): Json<Chat>) -> Result<Json<Value>> {
     if !valid_file(&input.file) {
         return Err(fail("filename", &input.file));
@@ -347,6 +398,11 @@ async fn chat(State(app): State<App>, Json(input): Json<Chat>) -> Result<Json<Va
     }
     let mut files = read_files(&app).await?;
     check_revision(&files, &input.revision)?;
+    let originals = files
+        .get(&input.file)
+        .map(|source| (input.file.clone(), source.clone()))
+        .into_iter()
+        .collect();
     files.insert(input.file.clone(), input.source.clone());
     compile(&app, &files).await?;
     if files.values().map(String::len).sum::<usize>() > 2_000_000 {
@@ -362,23 +418,11 @@ async fn chat(State(app): State<App>, Json(input): Json<Chat>) -> Result<Json<Va
         source: String::new(),
         revision: input.revision.clone(),
         model: None,
+        drafts: BTreeMap::from([(input.file.clone(), Some(input.source.clone()))]),
+        originals,
+        ..Default::default()
     };
-    {
-        let mut jobs = app.jobs.lock().await;
-        if jobs.values().any(|j| j.status == "running") {
-            return Err(ApiError(StatusCode::CONFLICT, "busy", String::new()));
-        }
-        if jobs.len() >= 20 {
-            let done = jobs
-                .iter()
-                .find(|(_, j)| j.status != "running")
-                .map(|(k, _)| k.clone());
-            if let Some(k) = done {
-                jobs.remove(&k);
-            }
-        }
-        jobs.insert(id.clone(), job);
-    }
+    reserve_job(&app, job).await?;
     let job_id = id.clone();
     tokio::spawn(async move {
         let result = run_codex(&app, &input, &files).await;
@@ -495,15 +539,26 @@ async fn accept(State(app): State<App>, Path(id): Path<String>) -> Result<Json<S
     if job.status != "ready" {
         return Err(fail("not_ready", ""));
     }
-    let saved = persist(
-        &app,
-        Edit {
-            file: job.file,
-            source: job.source,
-            revision: job.revision,
-        },
-    )
-    .await?;
+    let saved = if let Some(changes) = job.changes {
+        persist_changes(
+            &app,
+            BatchEdit {
+                changes,
+                revision: job.revision,
+            },
+        )
+        .await?
+    } else {
+        persist(
+            &app,
+            Edit {
+                file: job.file,
+                source: job.source,
+                revision: job.revision,
+            },
+        )
+        .await?
+    };
     if let Some(j) = app.jobs.lock().await.get_mut(&id) {
         j.status = "applied".into();
     }
@@ -590,11 +645,13 @@ fn router(app: App) -> Router {
         .route("/api/browser/{id}/poll", post(automation::poll))
         .route("/api/browser/{id}/ack", post(automation::ack))
         .route("/api/workspace", get(workspace))
+        .route("/api/scope", post(scope_preview))
         .route("/api/preview", post(preview))
         .route("/api/save", post(save))
         .route("/api/changes/preview", post(preview_changes))
         .route("/api/changes/save", post(save_changes))
         .route("/api/chat", post(chat))
+        .route("/api/proposals/scoped", post(proposals::create))
         .route(
             "/api/interviews",
             get(interviews::index).post(interviews::new),
@@ -815,6 +872,46 @@ mod contract_tests {
             serde_json::from_slice(&bytes).unwrap_or(Value::Null),
         )
     }
+    #[tokio::test]
+    async fn scope_manifest_selects_authored_context_without_mutation_and_checks_revision() {
+        let (_dir, app) = fixture().await;
+        let before = snapshot(&app).await.unwrap();
+        let (status, result) = request(
+            app.clone(),
+            "POST",
+            "/api/scope",
+            json!({"kind":"intent","id":"sign_in","revision":before.revision}),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{result}");
+        assert_eq!(result["scope"]["editable"], json!(["identity.k"]));
+        assert_eq!(result["scope"]["omitted"], json!(["scheduling.k"]));
+        assert_eq!(result["revision"], before.revision);
+        assert_eq!(read_files(&app).await.unwrap(), before.files);
+        assert_eq!(
+            request(
+                app.clone(),
+                "POST",
+                "/api/scope",
+                json!({"kind":"intent","id":"sign_in","revision":"stale"})
+            )
+            .await
+            .0,
+            StatusCode::CONFLICT
+        );
+        assert_eq!(
+            request(
+                app,
+                "POST",
+                "/api/scope",
+                json!({"kind":"intent","id":"missing","revision":before.revision})
+            )
+            .await
+            .0,
+            StatusCode::UNPROCESSABLE_ENTITY
+        );
+    }
+
     #[tokio::test]
     async fn batch_edits_validate_together_save_atomically_and_retain_history() {
         let (_dir, app) = fixture().await;
@@ -1071,6 +1168,171 @@ mod contract_tests {
             .unwrap();
         app.codex = path;
     }
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn scoped_codex_uses_bounded_source_and_applies_multiple_files_with_drafts() {
+        let (_dir, mut app) = fixture().await;
+        let mut before = snapshot(&app).await.unwrap();
+        before
+            .files
+            .get_mut("scheduling.k")
+            .unwrap()
+            .push_str("\n# DO_NOT_SEND_UNRELATED_SOURCE");
+        tokio::fs::write(
+            app.root.join("models/scheduling.k"),
+            &before.files["scheduling.k"],
+        )
+        .await
+        .unwrap();
+        before = snapshot(&app).await.unwrap();
+        let draft = format!("{}\n# current unsaved edit", before.files["identity.k"]);
+        let mut identity: Value = serde_json::from_str(
+            before.files["identity.k"]
+                .strip_prefix("model: Project ")
+                .unwrap(),
+        )
+        .unwrap();
+        let event = identity["nodes"]
+            .as_object_mut()
+            .unwrap()
+            .remove("signed_in")
+            .unwrap();
+        let source = format!("{}\n# current unsaved edit", model::source(&identity));
+        let response = json!({"changes":[{"file":"identity.k","source":source},{"file":"events.k","source":model::source(&json!({"nodes":{"signed_in":event}}))}],"summary":"Extracted event module"});
+        fake_codex(&mut app,&format!("grep -q 'SYSGRAF_SCOPED_PROPOSAL' prompt.txt || exit 3\nif grep -q 'DO_NOT_SEND_UNRELATED_SOURCE' prompt.txt; then exit 4; fi\ngrep -q 'current unsaved edit' prompt.txt || exit 5\ncat > response.json <<'RESULT'\n{response}\nRESULT")).await;
+        let (status, created)=request(app.clone(),"POST","/api/proposals/scoped",json!({"scope":{"kind":"intent","id":"sign_in"},"revision":before.revision,"prompt":"Move the sign-in event into its own module","locale":"en","drafts":{"identity.k":draft}})).await;
+        assert_eq!(status, StatusCode::OK, "{created}");
+        let id = created["id"].as_str().unwrap();
+        let ready = loop {
+            let (_, job) =
+                request(app.clone(), "GET", &format!("/api/jobs/{id}"), Value::Null).await;
+            if job["status"] != "running" {
+                break job;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        };
+        assert_eq!(ready["status"], "ready", "{ready}");
+        assert_eq!(ready["scope"]["omitted"], json!(["scheduling.k"]));
+        assert_eq!(ready["changes"]["identity.k"], source);
+        assert_eq!(ready["drafts"]["identity.k"], draft);
+        assert_eq!(ready["originals"]["identity.k"], before.files["identity.k"]);
+        assert_eq!(read_files(&app).await.unwrap(), before.files);
+        let (status, saved) = request(
+            app.clone(),
+            "POST",
+            &format!("/api/jobs/{id}/accept"),
+            json!({}),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{saved}");
+        assert_eq!(saved["model"], before.model);
+        assert_eq!(saved["files"]["identity.k"], source);
+        assert!(saved["files"]["events.k"].is_string());
+        assert_eq!(saved["files"]["scheduling.k"], before.files["scheduling.k"]);
+        let (_, history) = request(
+            app,
+            "GET",
+            &format!("/api/history/{}", before.revision),
+            Value::Null,
+        )
+        .await;
+        assert_eq!(history, json!(before.files));
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn scoped_codex_keeps_a_valid_draft_deletion_when_other_modules_are_refined() {
+        let (_dir, mut app) = fixture().await;
+        let initial = snapshot(&app).await.unwrap();
+        let mut identity: Value = serde_json::from_str(
+            initial.files["identity.k"]
+                .strip_prefix("model: Project ")
+                .unwrap(),
+        )
+        .unwrap();
+        let event = identity["nodes"]
+            .as_object_mut()
+            .unwrap()
+            .remove("signed_in")
+            .unwrap();
+        tokio::fs::write(app.root.join("models/identity.k"), model::source(&identity))
+            .await
+            .unwrap();
+        tokio::fs::write(
+            app.root.join("models/events.k"),
+            model::source(&json!({"nodes":{"signed_in":event}})),
+        )
+        .await
+        .unwrap();
+        let before = snapshot(&app).await.unwrap();
+        let source = format!(
+            "{}\n# refined after draft deletion",
+            initial.files["identity.k"]
+        );
+        let response = json!({"changes":[{"file":"identity.k","source":source}],"summary":"Consolidated event module"});
+        fake_codex(
+            &mut app,
+            &format!("cat > response.json <<'RESULT'\n{response}\nRESULT"),
+        )
+        .await;
+        let (status,created)=request(app.clone(),"POST","/api/proposals/scoped",json!({"scope":{"kind":"intent","id":"sign_in"},"revision":before.revision,"prompt":"Refine the consolidated module","locale":"en","drafts":{"events.k":null,"identity.k":initial.files["identity.k"]}})).await;
+        assert_eq!(status, StatusCode::OK, "{created}");
+        let id = created["id"].as_str().unwrap();
+        let completed = tokio::time::timeout(Duration::from_secs(20), async {
+            loop {
+                let (_, job) =
+                    request(app.clone(), "GET", &format!("/api/jobs/{id}"), Value::Null).await;
+                if job["status"] != "running" {
+                    break job;
+                }
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        })
+        .await
+        .unwrap();
+        assert_eq!(completed["status"], "ready", "{completed}");
+        assert_eq!(completed["changes"]["events.k"], Value::Null);
+        let (status, saved) =
+            request(app, "POST", &format!("/api/jobs/{id}/accept"), json!({})).await;
+        assert_eq!(status, StatusCode::OK, "{saved}");
+        assert!(saved["files"]["events.k"].is_null());
+        assert_eq!(saved["model"], initial.model);
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn scoped_codex_rejects_read_only_output_and_out_of_scope_drafts() {
+        let (_dir, mut app) = fixture().await;
+        let before = snapshot(&app).await.unwrap();
+        let response = json!({"changes":[{"file":"scheduling.k","source":before.files["scheduling.k"]}],"summary":"Unrelated write"});
+        fake_codex(
+            &mut app,
+            &format!("cat > response.json <<'RESULT'\n{response}\nRESULT"),
+        )
+        .await;
+        let input = json!({"scope":{"kind":"intent","id":"sign_in"},"revision":before.revision,"prompt":"Refine sign in","locale":"en"});
+        let mut invalid = input.clone();
+        invalid["drafts"] =
+            json!({"scheduling.k":format!("{}\n# unrelated draft",before.files["scheduling.k"])});
+        let (status, error) = request(app.clone(), "POST", "/api/proposals/scoped", invalid).await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{error}");
+        assert_eq!(error["error"], "scope_escape");
+        let (status, created) = request(app.clone(), "POST", "/api/proposals/scoped", input).await;
+        assert_eq!(status, StatusCode::OK, "{created}");
+        let id = created["id"].as_str().unwrap();
+        let failed = loop {
+            let (_, job) =
+                request(app.clone(), "GET", &format!("/api/jobs/{id}"), Value::Null).await;
+            if job["status"] != "running" {
+                break job;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        };
+        assert_eq!(failed["status"], "failed");
+        assert_eq!(failed["summary"], "scope_escape");
+        assert_eq!(read_files(&app).await.unwrap(), before.files);
+    }
+
     fn input(files: &Files) -> Chat {
         Chat {
             file: "identity.k".into(),

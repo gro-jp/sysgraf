@@ -34,7 +34,7 @@ pub async fn index() -> Markup {
        div .workspace-card {div .project-icon {"✳"} div {strong #project-name-label {"…"} small {(t("intent_driven","Intent-driven architecture"))}}}
        label .search-box {span aria-hidden="true" {"⌕"} input #search disabled type="search" data-i18n-placeholder="search" placeholder="Find in this model…" aria-label="Find in this model" data-i18n-aria="search"; kbd {"/"}}
        nav aria-label="Bounded contexts" data-i18n-aria="contexts" {div .nav-heading {(t("contexts","BOUNDED CONTEXTS"))} div #contexts {}}
-       div .nav-heading {(t("use_cases","USE CASES"))} div #use-cases {} button #new-story disabled type="button" .text-button {"+ " (t("new_story","New user story"))}
+       div .nav-heading {(t("use_cases","USE CASES"))} div #use-cases tabindex="0" {} button #new-story disabled type="button" .text-button {"+ " (t("new_story","New user story"))}
        div .nav-heading {(t("intents","INTENTS"))} div #intents {}
        div .sidebar-bottom {
         div .nav-heading {(t("source_files","SOURCE FILES"))} div #files {}
@@ -64,10 +64,20 @@ pub async fn index() -> Markup {
       div .assistant-intro {div .assistant-symbol {"✧"} h3 {(t("think_together","Think it through, together."))} p {(t("assistant_intro","Describe a change. Codex will propose a validated KCL model and redraw your architecture."))}}
       div .chat-mode role="group" aria-label="Conversation mode" data-i18n-aria="conversation_mode" {button #story-mode type="button" aria-pressed="false" {(t("story_mode","User story"))} button #refine-mode type="button" aria-pressed="true" {(t("refine_mode","Refine model"))}}
       div .context-chip {span .status-dot {} span #chat-context {} }
+      div #refine-scope-controls .scope-controls hidden {
+       div .scope-selectors {div {label for="refine-scope-kind" {(t("scope_kind","Change scope"))} select #refine-scope-kind {}} div {label for="refine-scope-target" {(t("scope_target_label","Focus"))} select #refine-scope-target {}}}
+       div #scope-manifest role="status" aria-live="polite" {}
+      }
       div #chat-messages role="log" aria-live="polite" {}
       div #suggestions {button type="button" data-prompt="webauthn" {(t("suggest_webauthn","Add passkeys to the sign-in flow"))} button type="button" data-prompt="audit" {(t("suggest_audit","Add an audit trail for authentication"))}}
       form #chat-form {label for="chat-input" {(t("your_change","What would you like to change?"))} textarea #chat-input rows="4" required maxlength="16000" data-i18n-placeholder="chat_placeholder" placeholder="Change the login flow to add WebAuthn…" {} div .chat-form-footer {small {(t("preview_first","Preview first. You decide what to keep."))} button #send-chat .primary type="submit" {(t("generate","Generate proposal"))}}}
-      p .privacy-note {(t("codex_note","Uses your local Codex CLI and its authenticated model provider. The current KCL workspace is included in the request."))}
+      p .privacy-note {(t("codex_note","Uses your local Codex CLI and its authenticated model provider. Included model context is sent with your request."))}
+     }
+     dialog #proposal-source-dialog aria-labelledby="proposal-source-title" {
+      div .panel-title {h2 #proposal-source-title {(t("review_proposed_source","Review proposed source"))} button #close-proposal-source .icon-button type="button" aria-label="Close proposal source" data-i18n-aria="close_proposal_source" {"×"}}
+      div .source-toolbar {label for="proposal-source-file" {(t("module","Module"))} select #proposal-source-file {} span #proposal-source-status {}}
+      p #proposal-source-revision .proposal-base {}
+      div .proposal-source-grid {div {label for="proposal-before" {(t("proposal_before","Saved source at proposal start"))} textarea #proposal-before readonly spellcheck="false" {}} div {label for="proposal-after" {(t("proposal_after","Proposed source"))} textarea #proposal-after readonly spellcheck="false" {}}}
      }
      dialog #source-dialog aria-labelledby="source-title" {div .panel-title {div {span .eyebrow {(t("source_of_truth","SOURCE OF TRUTH"))} h2 id="source-title" {(t("kcl_workspace","KCL workspace"))}} button #close-source .icon-button aria-label="Close source" data-i18n-aria="close_source" {"×"}}
       div .source-toolbar {label for="source-file" {(t("module","Module"))} select #source-file {} span #draft-state {} (button("delete-module","delete_module","Mark for deletion")) button #restore-module type="button" hidden {(t("restore_module","Restore module"))}}

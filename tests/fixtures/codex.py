@@ -6,8 +6,9 @@ if prompt.startswith('SYSGRAF_INTERVIEW'):
     from interview_codex import respond
     respond(prompt)
     sys.exit(0)
-files = json.loads(prompt.split('CURRENT KCL FILES:\n', 1)[1])
-source = files['identity.k'] + '''
+scoped = prompt.startswith('SYSGRAF_SCOPED_PROPOSAL')
+files = json.loads(prompt.split('SCOPED KCL CONTEXT:\n', 1)[1])['files'] if scoped else json.loads(prompt.split('CURRENT KCL FILES:\n', 1)[1])
+addition = '''
 model: Project {
     nodes: {passkey: {
         kind: "command"
@@ -23,5 +24,14 @@ model: Project {
     links: {verify_passkey: {from: "identity_service", to: "passkey", label: {en: "verifies", ja: "検証"}}}
 }
 '''
+source = files['identity.k'] + addition
+summary = 'Adds a passkey-verification command and its relationship.'
+if scoped:
+    changes = [{'file': 'identity.k', 'source': source}]
+    if 'multi-file passkey' in prompt:
+        changes = [{'file': 'identity.k', 'source': files['identity.k'] + '\n# coordinated passkey flow'}, {'file': 'passkeys.k', 'source': addition}]
+    response = {'changes': changes, 'summary': summary}
+else:
+    response = {'kcl': source, 'summary': summary}
 with open('response.json', 'w') as f:
-    json.dump({'kcl': source, 'summary': 'Adds a passkey-verification command and its relationship.'}, f)
+    json.dump(response, f)

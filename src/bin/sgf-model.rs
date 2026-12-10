@@ -14,7 +14,11 @@ fn run() -> Result<(), String> {
     }
     let files: BTreeMap<String, String> =
         serde_json::from_slice(&input).map_err(|e| e.to_string())?;
-    let model = sysgraf::model::evaluate(&files)?;
+    let model = if std::env::args().nth(1).as_deref() == Some("--index") {
+        serde_json::to_value(sysgraf::scope::index(&files)?).map_err(|error| error.to_string())?
+    } else {
+        sysgraf::model::evaluate(&files)?
+    };
     let output = serde_json::to_vec(&model).map_err(|e| e.to_string())?;
     std::io::stdout()
         .write_all(&output)

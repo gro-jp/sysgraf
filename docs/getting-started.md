@@ -70,3 +70,11 @@ For this release, authoring is through KCL and Codex. Drag-to-create elements, d
 ## Choose a perspective
 
 The view buttons show the same model: **Map** for spatial relationships, **Outline** for a table, **Swimlanes** for type-by-flow sequence, **Tree** for context/intent ownership, and **Cards** for a responsive overview. Filters and selection carry across views. Tree groups can be expanded with touch or the keyboard. English/Japanese meeting modes work on every card; changes to the view never rewrite your KCL.
+
+## Refine a focused part of a project
+
+Open **Ask Codex → Refine model**. Choose a context, intent/use case, element, module or the whole project. Expand **Included and omitted modules** to see what the assistant receives and may edit. Describe the change, then review the proposed model and **Review proposed source** for each affected module. Applying validates and saves the complete change set together.
+
+![Read-only review of a multi-module proposal](screenshots/scoped-proposal.png)
+
+Reviewing source does not replace your drafts. If you edited a draft after sending the request, that newer draft remains after acceptance. A stale revision requires refreshing and reconciling your changes; the assistant cannot silently overwrite a newer saved project. If a request needs a wider scope, select it explicitly and try again.

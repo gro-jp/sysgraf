@@ -1,3 +1,4 @@
+import {clearProposalDrafts} from './changes.js';
 import {
   t,
   label,
@@ -441,13 +442,19 @@ export function preview(model, proposal) {
   render();
   fitView();
 }
-function openChat() {
+let refinement,refinementReady;
+async function ensureRefinement(){
+  refinementReady??=import('./refinement.js').then(module=>refinement=module.create({state,api,t,label}));
+  return refinementReady;
+}
+async function openChat() {
   if ((state.file === "schema.k" || state.file === "workspace.k") && state.snapshot.files["identity.k"])
     state.file =
       state.context === "scheduling" ? "scheduling.k" : "identity.k";
   $("#chat-context").textContent = t("context_included", { file: state.file });
   $("#chat-panel").hidden = false;
   $("#chat-input").focus();
+  if(!interviews?.active){try{await (await ensureRefinement()).open();}catch(error){$('#scope-manifest').textContent=error.message;}}
 }
 function closeChat() {
   $("#chat-panel").hidden = true;
@@ -471,11 +478,8 @@ async function poll(id, bubble) {
       throw new Error(t(job.summary) + (job.detail ? "\n\n" + job.detail : ""));
     if (job.status !== "ready") throw new Error(t("not_ready"));
     bubble.textContent = job.summary;
-    const b = graphModule.element("button", "text-button", t("preview_source"));
-    b.addEventListener("click", () => {
-      saveDraft(job.file, job.source);
-      openSource(job.file);
-    });
+    const b = graphModule.element("button", "text-button", t("review_proposed_source"));
+    b.addEventListener("click", async () => (await ensureRefinement()).review(job));
     bubble.append(document.createElement("br"), b);
     preview(job.model, job);
     const diff = graphModule.diffModels(state.snapshot.model, job.model);
@@ -516,8 +520,9 @@ async function sendChat(event) {
   $("#chat-input").value = "";
   const bubble = message(t("generating"), "pending");
   try {
-    const result = await api("/api/chat", {
-      ...edit(),
+    const input=await (await ensureRefinement()).input();
+    const result = await api("/api/proposals/scoped", {
+      ...input,
       prompt,
       locale: primaryLocale(),
     });
@@ -565,6 +570,7 @@ async function start() {
     editor?.localize();
     interviews?.localize();
     decisions?.localize();
+    refinement?.localize();
     fitView();
   });
   $("#connection").setAttribute(
@@ -602,6 +608,7 @@ async function start() {
     );
     $("#chat-input").focus();
   });
+  $('#refine-mode').addEventListener('click',()=>ensureRefinement().then(instance=>instance.open()).catch(error=>{$('#scope-manifest').textContent=error.message;}));
   $("#discard-proposal").addEventListener("click", () => {
     state.model = state.snapshot.model;
     state.proposal = null;
@@ -614,9 +621,11 @@ async function start() {
     const b = $("#apply-proposal");
     b.disabled = true;
     try {
-      const file = state.proposal.file,
-        s = await api(state.proposal.kind === "interview" ? `/api/interviews/${state.proposal.id}/apply` : `/api/jobs/${state.proposal.id}/accept`, {});
-      delete state.drafts[file];
+      const proposal=state.proposal;
+      const file = proposal.file,
+        s = await api(proposal.kind === "interview" ? `/api/interviews/${proposal.id}/apply` : `/api/jobs/${proposal.id}/accept`, {});
+      if(proposal.kind==='interview')delete state.drafts[file];
+      else clearProposalDrafts(state.drafts,proposal);
       storageSet("sysgraf.drafts", state.drafts);
       state.file = file;
       setSnapshot(s);
@@ -759,6 +768,10 @@ export async function control(args) {
     case 'chat_open': openChat();break;
     case 'chat_close': closeChat();break;
     case 'chat_prompt': requireValue(typeof value==='string');openChat();$('#chat-input').value=value;break;
+    case 'scope': {const instance=await ensureRefinement();await instance.select(value,args.id);$('#refine-mode').click();await openChat();break;}
+    case 'proposal_review': {const job=await api(`/api/jobs/${encodeURIComponent(args.id)}`);requireValue(job.status==='ready');(await ensureRefinement()).review(job);break;}
+    case 'proposal_file': requireValue($('#proposal-source-dialog').open);(await ensureRefinement()).reviewFile(file);break;
+    case 'proposal_review_close': $('#proposal-source-dialog').close();break;
     case 'proposal_preview': {const job=await api(`/api/jobs/${encodeURIComponent(args.id)}`);requireValue(job.status==='ready');preview(job.model,job);break;}
     case 'proposal_discard': $('#discard-proposal').click();break;
     case 'export': return {file,source:draft(file),model:state.model};
@@ -767,5 +780,5 @@ export async function control(args) {
   return viewState();
 }
 export function viewState() {
-  return {project:projectId,locale,context:state.context,intent:state.intent,search:state.search,selected:state.selected,file:state.file,revision:state.snapshot?.revision,proposal:state.proposal?.id??null,view:state.view,treeGroups:state.view==='tree'?collections.groups():[],offline:state.offline,sourceOpen:$('#source-dialog').open,chatOpen:!$('#chat-panel').hidden};
+  return {project:projectId,scope:refinement?.scope??null,locale,context:state.context,intent:state.intent,search:state.search,selected:state.selected,file:state.file,revision:state.snapshot?.revision,proposal:state.proposal?.id??null,view:state.view,treeGroups:state.view==='tree'?collections.groups():[],offline:state.offline,sourceOpen:$('#source-dialog').open,chatOpen:!$('#chat-panel').hidden};
 }

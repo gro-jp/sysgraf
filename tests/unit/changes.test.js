@@ -15,3 +15,16 @@ test('save completion never drops newer draft edits or an added draft',()=>{
  assert.deepEqual(Object.keys(current),['one.k','three.k']);
  assert.equal(current['one.k'].source,'newer');
 });
+
+test('proposal acceptance clears only matching submitted or accepted drafts from its base revision',async()=>{
+ const {clearProposalDrafts}=await import('../../static/changes.js');
+ const drafts={
+  'same.k':{source:'submitted',revision:'base'},
+  'reviewed.k':{source:'accepted',revision:'base'},
+  'newer.k':{source:'newer',revision:'base'},
+  'revision.k':{source:'submitted',revision:'new-base'},
+  'deleted.k':{source:'old',deleted:true,revision:'base'},
+ };
+ clearProposalDrafts(drafts,{revision:'base',drafts:{'same.k':'submitted','newer.k':'old','revision.k':'submitted','deleted.k':null},changes:{'reviewed.k':'accepted','deleted.k':null}});
+ assert.deepEqual(Object.keys(drafts),['newer.k','revision.k']);
+});

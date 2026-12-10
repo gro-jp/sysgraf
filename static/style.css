@@ -1553,3 +1553,21 @@ dialog::backdrop {
 #batch-actions { border-top: 1px solid var(--border); }
 .source-toolbar { flex-wrap: wrap; }
 #source-dialog button { min-height: 44px; }
+.scope-controls { margin: 0 26px 12px; padding: 12px 0; border-top: 1px solid var(--line); font-size: 11px; }
+.scope-selectors { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.scope-selectors > div { min-width: 0; }
+.scope-selectors label { display: block; margin-bottom: 6px; font-weight: 600; }
+.scope-selectors select { min-height: 44px; width: 100%; font-size: 12px; }
+#scope-manifest { margin-top: 10px; max-height: 180px; overflow: auto; line-height: 1.6; }
+#scope-manifest summary { min-height: 44px; padding: 10px 0; cursor: pointer; }
+#scope-manifest ul { padding-left: 20px; margin: 4px 0 10px; }
+#scope-manifest p { margin: 4px 0; }
+#proposal-source-dialog { width: min(1100px,94vw); height: min(800px,92dvh); }
+#proposal-source-dialog[open] { display: flex; flex-direction: column; }
+#proposal-source-dialog button, #proposal-source-file { min-height: 44px; }
+.proposal-base { margin: 0; padding: 0 22px 16px; font-size: 12px; color: var(--muted); }
+.proposal-source-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 0 22px 22px; flex: 1; min-height: 0; overflow: auto; }
+.proposal-source-grid > div { display: flex; flex-direction: column; min-width: 0; }
+.proposal-source-grid label { font-size: 12px; font-weight: 600; margin-bottom: 8px; }
+.proposal-source-grid textarea { flex: 1; width: 100%; min-height: 200px; resize: vertical; font: 12px/1.6 ui-monospace,monospace; white-space: pre; overflow: auto; }
+@media (max-width: 700px) { .proposal-source-grid { grid-template-columns: 1fr; } }

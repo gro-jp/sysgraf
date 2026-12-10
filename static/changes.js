@@ -13,3 +13,11 @@ export function clearSavedDrafts(current,sent) {
     if(JSON.stringify(current[file])===JSON.stringify(draft))delete current[file];
   }
 }
+export function clearProposalDrafts(drafts,proposal) {
+  const accepted=proposal.changes||{[proposal.file]:proposal.source};
+  for(const [file,draft] of Object.entries(drafts)){
+    if(draft.revision!==proposal.revision)continue;
+    const source=draft.deleted?null:draft.source;
+    if((Object.hasOwn(proposal.drafts||{},file)&&proposal.drafts[file]===source)||(Object.hasOwn(accepted,file)&&accepted[file]===source))delete drafts[file];
+  }
+}
