@@ -1,2 +1,63 @@
-# sysgraf
-domain modeling tool
+# SysGraf
+
+**Architecture, with intent.** Model what people want to do, then connect the commands, events, APIs, services, and data that make it happen.
+
+[Planned online demo: sysgraf.com](https://sysgraf.com) · [Download](https://github.com/gro-jp/sysgraf/releases/latest) · [Getting started](docs/getting-started.md) · [Documentation](docs/README.md) · [Changelog](CHANGELOG.md)
+
+![SysGraf's local architecture workspace, showing a patient sign-in flow](docs/screenshots/workspace.png)
+
+SysGraf is an open-source domain modeling workspace for distributed systems. Your model lives in readable, composable **CUE files**, rather than a proprietary diagram format. One model connects human intent to implementation concepts; focused views help you explore it without losing the bigger picture.
+
+This is an early local preview. The hosted experience at **[sysgraf.com](https://sysgraf.com)** is planned; this repository does not yet deploy that service.
+
+## Try it
+
+1. Download the archive for your computer from [Releases](https://github.com/gro-jp/sysgraf/releases).
+2. Extract it to a folder you can write to.
+3. On macOS, open `Start SysGraf.command`. On Linux, run `./start.sh` in the extracted folder.
+4. Your browser opens **http://127.0.0.1:3000**. Keep the terminal window open while using the app.
+
+The archive includes the server, CUE validator, interface, and example models. No Rust, Node.js, account, or Codex is required to explore and edit models. macOS builds are currently unsigned; see [installation](docs/installation.md) for the normal first-launch process. Windows packages are not provided yet.
+
+## What you can do today
+
+- Explore an intent-led clinical platform, with sign-in and appointment flows.
+- Filter bounded contexts and intents; search elements; pan and zoom the map.
+- Inspect properties and relationships, or use the keyboard-accessible outline.
+- Edit modular CUE, validate a proposal, and save it with a revision backup.
+- Ask your **local Codex CLI** to change an architecture, preview the proposed graph, and explicitly apply it.
+- Switch between English and Japanese. Model labels support locale maps.
+- Recover browser drafts and view the last loaded model when the server is offline.
+
+All application JavaScript is vanilla ES modules, loaded dynamically where useful. Server-rendered HTML uses **Rust + Axum + Maud + HTMX**. No React, JSX, frontend framework, or JavaScript build step is used by the app.
+
+## Ask Codex
+
+Install and sign in to the [Codex CLI](https://developers.openai.com/codex/cli/), then start SysGraf. Open **Ask Codex** and try:
+
+> Change the login flow to add WebAuthn passkeys. Show credential storage and verification.
+
+SysGraf sends the current CUE workspace and your request through the locally installed CLI to its authenticated model provider. It validates the generated CUE and previews the changes. Nothing is saved until you select **Apply proposal**. This integration is not an entirely offline AI model and is not available merely by visiting a hosted website.
+
+## Build from source
+
+Install [Rust](https://rustup.rs/) and [Go](https://go.dev/doc/install), then:
+
+```sh
+git clone https://github.com/gro-jp/sysgraf.git
+cd sysgraf
+./scripts/setup.sh
+cargo run
+```
+
+The repository pins Rust 1.100.1 and CUE 0.18.0. `setup.sh` installs CUE into `.tools`, without changing your system CUE installation. See [installation](docs/installation.md) for dependencies and configuration.
+
+## Project direction
+
+CUE provides composition and validation; SysGraf provides modeling semantics and usable views. The first build combines files in a single CUE package. Versioned context packages, incremental indexing, richer typed API/data contracts, and large-graph virtualization remain planned work. There is no claim yet that this preview supports enterprise-sized models efficiently.
+
+Read the [product requirements](docs/prd.md), [technical specification](docs/technical-spec.md), and [architecture decisions](docs/adr/README.md). [Contributions](CONTRIBUTING.md) use test-first development and short-lived pull requests. Every merge to `main` gets a sequential release (`v0.0.1`, `v0.0.2`, …), after checks pass.
+
+## License
+
+Licensed under **MIT OR Apache-2.0**, at your option. See [LICENSE-MIT](LICENSE-MIT), [LICENSE-APACHE](LICENSE-APACHE), and [third-party notices](THIRD_PARTY_NOTICES.md).

@@ -1,0 +1,607 @@
+import { t, label, locale, setLocale, translate } from "./i18n.js";
+const $ = (s) => document.querySelector(s);
+export const state = {
+  snapshot: null,
+  model: null,
+  context: "identity",
+  intent: "",
+  search: "",
+  selected: null,
+  file: "identity.cue",
+  proposal: null,
+  drafts: {},
+  offline: false,
+};
+export function storageGet(key, fallback = null) {
+  try {
+    return JSON.parse(localStorage.getItem(key)) ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
+export function storageSet(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+    return true;
+  } catch {
+    return false;
+  }
+}
+let graph,
+  graphModule,
+  editor,
+  toastTimer,
+  running = false;
+export function toast(message) {
+  $("#toast").textContent = message;
+  $("#toast").hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => ($("#toast").hidden = true), 6500);
+}
+export async function api(path, body) {
+  let response;
+  try {
+    response = await fetch(path, {
+      method: body ? "POST" : "GET",
+      headers: body ? { "Content-Type": "application/json" } : {},
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  } catch {
+    throw new Error(t("network"));
+  }
+  let data;
+  try {
+    data = await response.json();
+  } catch {
+    throw new Error(t("failed"));
+  }
+  if (!response.ok) {
+    const error = new Error(
+      t(data.error || "failed") + (data.detail ? "\n\n" + data.detail : ""),
+    );
+    error.code = data.error;
+    throw error;
+  }
+  return data;
+}
+export function draft(file = state.file) {
+  return (
+    state.drafts[file]?.source ??
+    state.snapshot.files[file] ??
+    "package architecture\n\nmodel: {}\n"
+  );
+}
+export function edit(file = state.file) {
+  return {
+    file,
+    source: draft(file),
+    revision: state.drafts[file]?.revision ?? state.snapshot.revision,
+  };
+}
+export function saveDraft(file, source) {
+  if (source === state.snapshot.files[file]) delete state.drafts[file];
+  else
+    state.drafts[file] = {
+      source,
+      revision: state.drafts[file]?.revision ?? state.snapshot.revision,
+    };
+  storageSet("sysgraf.drafts", state.drafts);
+}
+export function setSnapshot(snapshot) {
+  state.snapshot = snapshot;
+  state.model = snapshot.model;
+  state.proposal = null;
+  storageSet("sysgraf.snapshot", snapshot);
+  render();
+}
+export async function openSource(file = state.file) {
+  state.file = file;
+  editor ??= await import("./editor.js");
+  editor.open({
+    state,
+    api,
+    t,
+    label,
+    toast,
+    draft,
+    edit,
+    saveDraft,
+    setSnapshot,
+    preview,
+    render,
+    element: graphModule.element,
+  });
+}
+function navButton(text, active, action, extra = "", symbol = "◇") {
+  const { element } = graphModule;
+  const b = element("button", `nav-item ${active ? "active" : ""}`);
+  b.type = "button";
+  b.append(element("span", "nav-symbol", symbol), element("span", "", text));
+  if (extra !== "") b.append(element("span", "count", extra));
+  b.setAttribute("aria-pressed", String(active));
+  b.addEventListener("click", action);
+  return b;
+}
+function changeContext(id) {
+  state.context = id;
+  state.intent = "";
+  state.selected = null;
+  if (id !== "all" && state.snapshot.files[`${id}.cue`])
+    state.file = `${id}.cue`;
+  render();
+  graph.fit();
+}
+export function render() {
+  if (!state.model) return;
+  translate();
+  $("#locale").value = locale;
+  $("#workspace-name").textContent = label(state.model.name);
+  $("#context-title").textContent =
+    state.context === "all"
+      ? t("all_contexts")
+      : label(state.model.contexts[state.context]);
+  $("#context-description").textContent = state.intent
+    ? label(state.model.nodes[state.intent]?.description)
+    : t("map_description");
+  $("#chat-context").textContent = t("context_included", { file: state.file });
+  $("#revision").textContent = t("revision", {
+    rev: state.snapshot.revision.slice(0, 7),
+  });
+  const contexts = $("#contexts");
+  contexts.replaceChildren(
+    navButton(
+      t("all_contexts"),
+      state.context === "all",
+      () => changeContext("all"),
+      Object.keys(state.model.nodes).length,
+      "▧",
+    ),
+  );
+  for (const [id, name] of Object.entries(state.model.contexts))
+    contexts.append(
+      navButton(
+        label(name),
+        state.context === id,
+        () => changeContext(id),
+        Object.values(state.model.nodes).filter((n) => n.context === id).length,
+        id === "identity" ? "◈" : "▦",
+      ),
+    );
+  const intents = $("#intents");
+  intents.replaceChildren();
+  for (const [id, n] of Object.entries(state.model.nodes).filter(
+    ([, n]) =>
+      n.kind === "intent" &&
+      (state.context === "all" || n.context === state.context),
+  )) {
+    const b = navButton(
+      label(n.name),
+      state.intent === id,
+      () => {
+        state.intent = state.intent === id ? "" : id;
+        render();
+        graph.fit();
+      },
+      "",
+      "",
+    );
+    b.classList.add("intent-item");
+    intents.append(b);
+  }
+  const files = $("#files");
+  files.replaceChildren();
+  for (const file of Object.keys({
+    ...state.snapshot.files,
+    ...state.drafts,
+  }).sort()) {
+    const b = navButton(
+      file,
+      state.file === file,
+      () => openSource(file),
+      "",
+      "⌑",
+    );
+    b.classList.add("file-item");
+    files.append(b);
+  }
+  const diff = state.proposal
+    ? graphModule.diffModels(state.snapshot.model, state.model)
+    : null;
+  const count = graph.render(
+    state.model,
+    { context: state.context, intent: state.intent, search: state.search },
+    diff,
+  );
+  $("#model-count").textContent = t("elements", {
+    n: count.nodes,
+    l: count.links,
+  });
+  renderOutline();
+  renderDetails();
+  $("#proposal-banner").hidden = !state.proposal;
+  if (diff) {
+    $("#proposal-count").textContent =
+      t(
+        "proposal_changes",
+        Object.fromEntries(
+          Object.entries(diff.nodes).map(([k, v]) => [k, v.length]),
+        ),
+      ) +
+      " · " +
+      t(
+        "link_changes",
+        Object.fromEntries(
+          Object.entries(diff.links).map(([k, v]) => [k, v.length]),
+        ),
+      );
+    $("#apply-proposal").disabled = !state.proposal.id;
+  }
+  document.body.classList.toggle("offline", state.offline);
+  if (state.offline) $("#connection").textContent = t("offline");
+}
+function renderOutline() {
+  const { element } = graphModule;
+  const root = $("#outline");
+  root.replaceChildren();
+  const table = element("table"),
+    head = element("thead"),
+    row = element("tr");
+  for (const key of ["name", "kind", "description", "relationships"]) {
+    const th = element("th", "", t(key));
+    th.scope = "col";
+    row.append(th);
+  }
+  head.append(row);
+  table.append(head);
+  const body = element("tbody");
+  for (const [id, n] of graphModule.visibleNodes(state.model, {
+    context: state.context,
+    intent: state.intent,
+    search: state.search,
+  })) {
+    const tr = element("tr"),
+      name = element("td"),
+      b = element("button", "", label(n.name));
+    b.addEventListener("click", () => select(id));
+    name.append(b);
+    const rel = Object.values(state.model.links)
+      .filter((l) => l.from === id || l.to === id)
+      .map(
+        (l) =>
+          `${label(l.label)} → ${label(state.model.nodes[l.from === id ? l.to : l.from]?.name)}`,
+      )
+      .join(" · ");
+    tr.append(
+      name,
+      element("td", "", t(n.kind)),
+      element("td", "", label(n.description)),
+      element("td", "", rel),
+    );
+    body.append(tr);
+  }
+  table.append(body);
+  root.append(table);
+}
+function select(id) {
+  state.selected = id;
+  graph.select(id);
+  renderDetails();
+  $("#detail-panel").classList.add("open");
+}
+function renderDetails() {
+  const { element } = graphModule;
+  const root = $("#detail-content"),
+    n = state.model.nodes[state.selected];
+  if (!n) {
+    if (state.selected) {
+      state.selected = null;
+    }
+    root.replaceChildren();
+    const empty = element("div", "detail-empty");
+    empty.append(
+      element("span", "empty-glyph", "⌘"),
+      element("h3", "", t("see_connections")),
+      element("p", "", t("select_element")),
+    );
+    root.append(empty);
+    return;
+  }
+  root.replaceChildren();
+  const body = element("div", "detail-body");
+  body.append(
+    element("span", `type-pill ${n.kind}`, t(n.kind)),
+    element("h3", "", label(n.name)),
+    element("p", "", label(n.description)),
+  );
+  const metadata = element("div", "detail-section"),
+    dl = element("dl");
+  for (const [key, value] of [
+    ["context", label(state.model.contexts[n.context])],
+    ["identifier", state.selected],
+  ])
+    dl.append(element("dt", "", t(key)), element("dd", "", value));
+  metadata.append(dl);
+  body.append(metadata);
+  const props = element("div", "detail-section");
+  props.append(element("h4", "", t("properties")));
+  const pd = element("dl");
+  for (const [k, v] of Object.entries(n.properties || {}))
+    pd.append(element("dt", "", k), element("dd", "", v));
+  props.append(
+    Object.keys(n.properties || {}).length
+      ? pd
+      : element("p", "", t("no_properties")),
+  );
+  body.append(props);
+  const links = element("div", "detail-section");
+  links.append(element("h4", "", t("relationships")));
+  for (const l of Object.values(state.model.links).filter(
+    (l) => l.from === state.selected || l.to === state.selected,
+  )) {
+    const outgoing = l.from === state.selected,
+      other = outgoing ? l.to : l.from,
+      b = element("button", "relationship-button");
+    b.append(
+      element(
+        "small",
+        "",
+        `${t(outgoing ? "outgoing" : "incoming")} · ${label(l.label)}`,
+      ),
+      element("span", "", label(state.model.nodes[other]?.name)),
+    );
+    b.addEventListener("click", () => select(other));
+    links.append(b);
+  }
+  if (links.children.length === 1)
+    links.append(element("p", "", t("no_links")));
+  body.append(links);
+  const actions = element("div", "detail-section"),
+    file = graphModule.moduleForNode(state.selected, state.snapshot.files);
+  if (file) {
+    const b = element("button", "", t("edit_source"));
+    b.addEventListener("click", () => openSource(file));
+    actions.append(b);
+  }
+  if (n.intent) {
+    const b = element("button", "text-button", t("focus_intent"));
+    b.addEventListener("click", () => {
+      state.context = n.context;
+      state.intent = n.intent;
+      render();
+      graph.fit();
+    });
+    actions.append(b);
+  }
+  body.append(actions);
+  root.append(body);
+}
+export function preview(model, proposal) {
+  state.model = model;
+  state.proposal = proposal;
+  render();
+  graph.fit();
+}
+function openChat() {
+  if (state.file === "schema.cue" || state.file === "workspace.cue")
+    state.file =
+      state.context === "scheduling" ? "scheduling.cue" : "identity.cue";
+  $("#chat-context").textContent = t("context_included", { file: state.file });
+  $("#chat-panel").hidden = false;
+  $("#chat-input").focus();
+}
+function closeChat() {
+  $("#chat-panel").hidden = true;
+  $("#open-chat").focus();
+}
+function message(text, kind = "") {
+  const el = graphModule.element("div", `message ${kind}`, text);
+  $("#chat-messages").append(el);
+  el.scrollIntoView({ block: "nearest" });
+  return el;
+}
+async function poll(id, bubble) {
+  try {
+    let job;
+    do {
+      await new Promise((resolve) => setTimeout(resolve, 1400));
+      job = await api(`/api/jobs/${id}`);
+    } while (job.status === "running");
+    bubble.classList.remove("pending");
+    if (job.status === "failed")
+      throw new Error(t(job.summary) + (job.detail ? "\n\n" + job.detail : ""));
+    if (job.status !== "ready") throw new Error(t("not_ready"));
+    bubble.textContent = job.summary;
+    const b = graphModule.element("button", "text-button", t("preview_source"));
+    b.addEventListener("click", () => {
+      saveDraft(job.file, job.source);
+      openSource(job.file);
+    });
+    bubble.append(document.createElement("br"), b);
+    preview(job.model, job);
+    const diff = graphModule.diffModels(state.snapshot.model, job.model);
+    if (diff.nodes.removed.length)
+      bubble.append(
+        graphModule.element(
+          "p",
+          "",
+          t("removed_elements") +
+            ": " +
+            diff.nodes.removed
+              .map((id) => label(state.snapshot.model.nodes[id].name))
+              .join(", "),
+        ),
+      );
+  } catch (error) {
+    bubble.classList.remove("pending");
+    bubble.classList.add("error");
+    bubble.textContent = error.message;
+  } finally {
+    running = false;
+    $("#send-chat").disabled = false;
+    storageSet("sysgraf.job", null);
+  }
+}
+async function sendChat(event) {
+  event.preventDefault();
+  if (running) return;
+  if (state.offline) return toast(t("offline_write"));
+  if (state.proposal) return toast(t("pending_proposal"));
+  const prompt = $("#chat-input").value.trim();
+  if (!prompt) return;
+  running = true;
+  $("#send-chat").disabled = true;
+  $("#suggestions").hidden = true;
+  message(prompt, "user");
+  $("#chat-input").value = "";
+  const bubble = message(t("generating"), "pending");
+  try {
+    const result = await api("/api/chat", { ...edit(), prompt, locale });
+    storageSet("sysgraf.job", result.id);
+    await poll(result.id, bubble);
+  } catch (error) {
+    bubble.className = "message error";
+    bubble.textContent = error.message;
+    running = false;
+    $("#send-chat").disabled = false;
+  }
+}
+async function start() {
+  let savedLocale;
+  try {
+    savedLocale = localStorage.getItem("sysgraf.locale");
+  } catch {}
+  setLocale(savedLocale || "en");
+  translate();
+  state.drafts = storageGet("sysgraf.drafts", {});
+  graphModule = await import("./graph.js");
+  graph = graphModule.createGraph({ onSelect: select });
+  $("#locale").value = locale;
+  $("#locale").addEventListener("change", (e) => {
+    setLocale(e.target.value);
+    $("#connection").setAttribute("hx-get", `/fragments/status?lang=${locale}`);
+    window.htmx?.process($("#connection"));
+    window.htmx?.ajax("GET", `/fragments/status?lang=${locale}`, {
+      target: "#connection",
+      swap: "innerHTML",
+    });
+    render();
+    editor?.localize();
+  });
+  $("#connection").setAttribute("hx-get", `/fragments/status?lang=${locale}`);
+  window.htmx?.process($("#connection"));
+  $("#search").addEventListener("input", (e) => {
+    state.search = e.target.value;
+    render();
+    graph.fit();
+  });
+  $("#fit").addEventListener("click", () => graph.fit());
+  $("#show-labels").addEventListener("change", () => render());
+  for (const mode of ["graph", "list"])
+    $(`#${mode}-tab`).addEventListener("click", () => {
+      const list = mode === "list";
+      $("#canvas").hidden = list;
+      $("#outline").hidden = !list;
+      for (const m of ["graph", "list"]) {
+        $(`#${m}-tab`).classList.toggle("active", m === mode);
+        $(`#${m}-tab`).setAttribute("aria-pressed", String(m === mode));
+      }
+      if (!list) graph.fit();
+    });
+  $("#close-details").addEventListener("click", () => {
+    $("#detail-panel").classList.remove("open");
+    state.selected = null;
+    graph.select(null);
+    renderDetails();
+  });
+  $("#open-source").addEventListener("click", () => openSource());
+  $("#open-chat").addEventListener("click", openChat);
+  $("#close-chat").addEventListener("click", closeChat);
+  $("#chat-form").addEventListener("submit", sendChat);
+  $("#suggestions").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-prompt]");
+    if (!b) return;
+    $("#chat-input").value = t(
+      b.dataset.prompt === "webauthn" ? "suggest_webauthn" : "suggest_audit",
+    );
+    $("#chat-input").focus();
+  });
+  $("#discard-proposal").addEventListener("click", () => {
+    state.model = state.snapshot.model;
+    state.proposal = null;
+    render();
+    graph.fit();
+    toast(t("discarded"));
+  });
+  $("#apply-proposal").addEventListener("click", async () => {
+    if (!state.proposal?.id) return;
+    const b = $("#apply-proposal");
+    b.disabled = true;
+    try {
+      const file = state.proposal.file,
+        s = await api(`/api/jobs/${state.proposal.id}/accept`, {});
+      delete state.drafts[file];
+      storageSet("sysgraf.drafts", state.drafts);
+      setSnapshot(s);
+      graph.fit();
+      toast(t("applied"));
+    } catch (e) {
+      toast(e.message);
+      b.disabled = false;
+    }
+  });
+  $("#export").addEventListener("click", () => {
+    const blob = new Blob([draft()], { type: "text/plain;charset=utf-8" }),
+      url = URL.createObjectURL(blob),
+      a = document.createElement("a");
+    a.href = url;
+    a.download = state.file;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    toast(t("export_done"));
+  });
+  $("#new-module").addEventListener("click", async () => {
+    editor ??= await import("./editor.js");
+    editor.newModule({ state, t, toast, saveDraft, openSource });
+  });
+  document.addEventListener("keydown", (e) => {
+    const editing = e.target.matches("input,textarea,select");
+    if (e.key === "Escape" && !$("#chat-panel").hidden) closeChat();
+    if (e.key === "/" && !editing && !$("dialog[open]")) {
+      e.preventDefault();
+      $("#search").focus();
+    }
+  });
+  try {
+    setSnapshot(await api("/api/workspace"));
+  } catch (error) {
+    const saved = storageGet("sysgraf.snapshot");
+    if (saved) {
+      state.offline = true;
+      setSnapshot(saved);
+    }
+    toast(error.message);
+  }
+  graph.fit();
+  if ("serviceWorker" in navigator)
+    navigator.serviceWorker.register("/sw.js").catch(() => {});
+  window.addEventListener("offline", () => {
+    state.offline = true;
+    render();
+  });
+  window.addEventListener("online", async () => {
+    try {
+      const snap = await api("/api/workspace");
+      state.offline = false;
+      if (!state.proposal) setSnapshot(snap);
+      else render();
+    } catch {}
+  });
+  const job = storageGet("sysgraf.job");
+  if (job) {
+    openChat();
+    running = true;
+    $("#send-chat").disabled = true;
+    poll(job, message(t("generating"), "pending"));
+  }
+}
+start().catch((e) => toast(e.message));

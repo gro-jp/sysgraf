@@ -1,0 +1,26 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/.."
+project_root="$(pwd)"
+test_root="$(mktemp -d)"
+server_pid=''
+cleanup() { if [ -n "$server_pid" ]; then kill "$server_pid" 2>/dev/null || true; wait "$server_pid" 2>/dev/null || true; fi; rm -rf "$test_root"; }
+trap cleanup EXIT INT TERM
+cp -R models static "$test_root/"
+export SYSGRAF_TEST_CODEX=1
+export SYSGRAF_CODEX="$project_root/tests/fixtures/codex.py"
+export SYSGRAF_CUE="$project_root/.tools/cue"
+export SYSGRAF_ROOT="$test_root"
+export PORT="${SYSGRAF_TEST_PORT:-3197}"
+export BASE_URL="http://127.0.0.1:$PORT"
+cargo build --locked
+"$project_root/target/debug/sysgraf" > "$test_root/server.log" 2>&1 &
+server_pid=$!
+ready=0
+for i in $(seq 1 60); do
+  if curl -fsS "$BASE_URL/api/workspace" >/dev/null; then ready=1; break; fi
+  if ! kill -0 "$server_pid" 2>/dev/null; then cat "$test_root/server.log"; exit 1; fi
+  sleep 1
+done
+if [ "$ready" -ne 1 ]; then cat "$test_root/server.log"; exit 1; fi
+npm run test:e2e
