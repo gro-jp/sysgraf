@@ -9,3 +9,7 @@ ADRs record choices, alternatives, and consequences. Current mechanics belong in
 - [0005 — Accessibility and localization as product contracts](0005-accessibility.md)
 - [0006 — Main-only history, tested PRs, sequential releases](0006-delivery.md)
 - [0007 — Shared CLI, MCP and WebMCP operations](0007-automation-interfaces.md)
+
+- [0008 — Project-owned persistent story interviews](0008-project-interviews.md)
+
+- [0009 — KCL replaces CUE as model source](0009-kcl-model-source.md)

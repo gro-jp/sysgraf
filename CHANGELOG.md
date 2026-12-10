@@ -2,6 +2,27 @@
 
 Versions are sequential release numbers, not semantic-version compatibility promises. Each entry describes what users can do differently and what still needs work.
 
+## v0.0.2 — 2026-12-10
+
+### Added
+
+- Native KCL model source and an isolated Rust evaluator replace the CUE runtime; no Go installation is needed.
+
+- Create and open projects from the first screen. Each project keeps its own KCL, revision history, interview records, jobs and browser drafts.
+- Start a use case with a user story. Codex asks one question at a time, offers choices with one explained recommendation, and accepts a free-text answer.
+- Resume interviews after reload, retry interrupted runs, and review validated KCL and the proposed graph before applying.
+- Review every answered interview question as a project ADR, retaining all alternatives, recommendation reasons and the actual choice. Export Markdown/JSON with stable decision IDs and behavior-specification seeds.
+- Browser-agent registrations are released on navigation, preventing rapid browsing from exhausting the tab limit.
+- Project and interview operations across `sgf`, MCP and WebMCP, including browser-agent project creation and navigation.
+- Project-scoped offline snapshots and recovery of chat/automation after reconnecting.
+
+### Known limitations
+
+- This increment implements project ownership and interviews. Swimlane/tree/card projections, typed design artifacts, dependency-selected context, specification export and code generation are still planned.
+- Interviews currently add one flat KCL module and send the complete project source, with a 2 MB context limit. Large-project performance is not yet established.
+- Interview answers persist locally; the older single-module refinement jobs remain in memory and are lost on server restart.
+- Hosting, Windows packaging, signing, manual screen-reader review and measured complete coverage remain outstanding.
+
 ## v0.0.1 — 2026-12-10
 
 ### Added

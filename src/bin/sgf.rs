@@ -18,10 +18,18 @@ async fn run() -> Result<(), String> {
         url = args.remove(index + 1);
         args.remove(index);
     }
+    let mut project = std::env::var("SYSGRAF_PROJECT").ok();
+    if let Some(index) = args.iter().position(|s| s == "--project") {
+        if index + 1 >= args.len() {
+            return Err("--project requires a project ID".into());
+        }
+        project = Some(args.remove(index + 1));
+        args.remove(index);
+    }
     let command = args.first().map(String::as_str).unwrap_or("help");
     if matches!(command, "help" | "--help" | "-h") {
         println!(
-            "sgf — SysGraf local domain modeling\n\nsgf serve                          Start the local app (PORT, SYSGRAF_ROOT)\nsgf tools                          List every tool and its JSON input schema\nsgf <tool> [--json JSON | --file PATH | --stdin]\nsgf call <tool> [--json JSON | --file PATH | --stdin]\nsgf mcp                            Serve MCP over stdio\n\n--url http://127.0.0.1:3000          Server URL (or SYSGRAF_URL)\n\nRead workspace_get before editing. Writes require its revision.\nBrowser tools require an open tab; use browser_list to find its client ID."
+            "sgf — SysGraf local domain modeling\n\nsgf serve                          Start the local app (PORT, SYSGRAF_ROOT)\nsgf tools                          List every tool and its JSON input schema\nsgf <tool> [--json JSON | --file PATH | --stdin]\nsgf call <tool> [--json JSON | --file PATH | --stdin]\nsgf mcp                            Serve MCP over stdio\n\n--url http://127.0.0.1:3000          Server URL (or SYSGRAF_URL)\n--project PROJECT_ID               Project scope (or SYSGRAF_PROJECT)\n\nRead workspace_get before editing. Writes require its revision.\nBrowser tools require an open tab; use browser_list to find its client ID."
         );
         return Ok(());
     }
@@ -31,7 +39,9 @@ async fn run() -> Result<(), String> {
             Ok(())
         }
         "tools" if args.len() == 1 => print(json!({"tools":catalog()})),
-        "mcp" if args.len() == 1 => serve_mcp(Client::new(&url)?).await,
+        "mcp" if args.len() == 1 => {
+            serve_mcp(Client::new(&url)?.with_project(project.clone())).await
+        }
         _ => {
             let offset = if command == "call" { 1 } else { 0 };
             let name = args.get(offset).ok_or("Missing tool name")?;
@@ -57,7 +67,12 @@ async fn run() -> Result<(), String> {
                 return Err("Input exceeds 16 MiB".into());
             }
             let args = serde_json::from_str(&input).map_err(|e| e.to_string())?;
-            print(Client::new(&url)?.call(name, args).await?)
+            print(
+                Client::new(&url)?
+                    .with_project(project.clone())
+                    .call(name, args)
+                    .await?,
+            )
         }
     }
 }

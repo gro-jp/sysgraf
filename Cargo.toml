@@ -1,12 +1,12 @@
 [package]
 name = "sysgraf"
-version = "0.0.1"
+version = "0.0.2"
 edition = "2024"
 default-run = "sysgraf"
 rust-version = "1.100"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/gro-jp/sysgraf"
-description = "Intent-driven domain modeling with CUE and local Codex proposals"
+description = "Intent-driven domain modeling with KCL and local Codex proposals"
 
 [dependencies]
 axum = "0.8"
@@ -22,5 +22,8 @@ sha2 = "0.10"
 rmcp = { version = "3.13", default-features = false, features = ["server", "transport-io"] }
 reqwest = { version = "0.12", default-features = false, features = ["json"] }
 
-[dev-dependencies]
 tower = { version = "0.5", features = ["util"] }
+
+kcl-runner = { git = "https://github.com/kcl-lang/kcl", rev = "ebd6893bc8bdb00fe367f010320db01c01238746" }
+kcl-parser = { git = "https://github.com/kcl-lang/kcl", rev = "ebd6893bc8bdb00fe367f010320db01c01238746" }
+kcl-ast = { git = "https://github.com/kcl-lang/kcl", rev = "ebd6893bc8bdb00fe367f010320db01c01238746" }

@@ -71,10 +71,10 @@ export function layoutNodes(nodes, context, mode = "en") {
 }
 export function moduleForNode(id, files) {
   const escaped = id.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const re = new RegExp(`(?:"${escaped}"|\\b${escaped})\\s*:\\s*\\{`);
+  const re = new RegExp(`(?:"${escaped}"|\\b${escaped})\\s*[:=]\\s*\\{`);
   return (
     Object.keys(files).find(
-      (file) => file !== "schema.cue" && re.test(files[file]),
+      (file) => file !== "schema.k" && re.test(files[file]),
     ) ?? null
   );
 }

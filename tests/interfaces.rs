@@ -23,7 +23,7 @@ fn catalog_is_unique_and_validates_inputs() {
     }
     assert!(sysgraf::automation::validate("workspace_get", &json!({})).is_ok());
     assert!(sysgraf::automation::validate("workspace_get", &json!({"typo":1})).is_err());
-    assert!(sysgraf::automation::validate("model_save", &json!({"file":"x.cue"})).is_err());
+    assert!(sysgraf::automation::validate("model_save", &json!({"file":"x.k"})).is_err());
     assert!(sysgraf::automation::validate("missing", &json!({})).is_err());
     assert!(
         sysgraf::automation::validate(
@@ -155,4 +155,66 @@ fn browser_actions_publish_and_enforce_specific_arguments() {
     );
     assert!(sysgraf::automation::validate("browser_locale", &json!({"value":"ja-en"})).is_ok());
     assert!(sysgraf::automation::validate("browser_pan", &json!({"x":10,"y":-20})).is_ok());
+}
+
+#[test]
+fn projects_are_discoverable_and_model_tools_accept_explicit_project_scope() {
+    let names = sysgraf::automation::catalog()
+        .iter()
+        .map(|tool| tool["name"].as_str().unwrap().to_string())
+        .collect::<Vec<_>>();
+    assert!(names.contains(&"project_list".into()));
+    assert!(names.contains(&"project_create".into()));
+    assert!(sysgraf::automation::validate("workspace_get", &json!({"project":"demo"})).is_ok());
+    assert!(
+        sysgraf::automation::validate(
+            "project_create",
+            &json!({"name":"Bookings","description":"Appointments"})
+        )
+        .is_ok()
+    );
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_sgf"))
+        .args(["--project", "demo", "tools"])
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
+#[test]
+fn interview_lifecycle_is_discoverable_through_every_automation_transport() {
+    let tools = sysgraf::automation::catalog();
+    for name in [
+        "interview_list",
+        "interview_start",
+        "interview_get",
+        "interview_answer",
+        "interview_retry",
+        "interview_apply",
+        "browser_story_open",
+        "browser_new_story",
+    ] {
+        assert!(
+            tools.iter().any(|tool| tool["name"] == name),
+            "missing {name}"
+        );
+    }
+    assert!(
+        sysgraf::automation::validate(
+            "interview_start",
+            &json!({"project":"demo","story":"Book care","locale":"ja-en"})
+        )
+        .is_ok()
+    );
+    assert!(
+        sysgraf::automation::validate(
+            "interview_answer",
+            &json!({"id":"session","version":2,"option":"patients"})
+        )
+        .is_ok()
+    );
+    assert!(sysgraf::automation::validate("interview_answer", &json!({"id":"session"})).is_err());
 }

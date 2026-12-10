@@ -3,14 +3,14 @@ let ctx,
   initialized = false;
 const $ = (s) => document.querySelector(s);
 function editorChanged() {
-  ctx.saveDraft(ctx.state.file, $("#cue-editor").value);
+  ctx.saveDraft(ctx.state.file, $("#kcl-editor").value);
   localize();
 }
 export function localize() {
   if (!ctx) return;
   translate($("#source-dialog"));
   $("#draft-state").textContent = ctx.t(
-    ctx.state.file === "schema.cue"
+    ctx.state.file === "schema.k"
       ? "readonly"
       : ctx.state.drafts[ctx.state.file]
         ? "draft"
@@ -19,10 +19,10 @@ export function localize() {
 }
 function loadFile() {
   const { state } = ctx;
-  $("#cue-editor").value = ctx.draft();
-  $("#cue-editor").readOnly = state.file === "schema.cue";
-  $("#save-source").disabled = state.file === "schema.cue" || state.offline;
-  $("#validate-source").disabled = state.file === "schema.cue" || state.offline;
+  $("#kcl-editor").value = ctx.draft();
+  $("#kcl-editor").readOnly = state.file === "schema.k";
+  $("#save-source").disabled = state.file === "schema.k" || state.offline;
+  $("#validate-source").disabled = state.file === "schema.k" || state.offline;
   $("#source-file").value = state.file;
   $("#validation-result").textContent = "";
   localize();
@@ -34,7 +34,7 @@ export function open(context) {
     $("#close-source").addEventListener("click", () =>
       $("#source-dialog").close(),
     );
-    $("#cue-editor").addEventListener("input", editorChanged);
+    $("#kcl-editor").addEventListener("input", editorChanged);
     $("#source-file").addEventListener("change", (e) => {
       ctx.state.file = e.target.value;
       loadFile();
@@ -56,7 +56,7 @@ export function open(context) {
   }
   loadFile();
   if (!$("#source-dialog").open) $("#source-dialog").showModal();
-  $("#cue-editor").focus();
+  $("#kcl-editor").focus();
 }
 async function perform(save) {
   const buttons = [$("#validate-source"), $("#save-source")];
@@ -67,10 +67,7 @@ async function perform(save) {
     if (save) {
       delete ctx.state.drafts[ctx.state.file];
       try {
-        localStorage.setItem(
-          "sysgraf.drafts",
-          JSON.stringify(ctx.state.drafts),
-        );
+        ctx.storageSet("sysgraf.drafts", ctx.state.drafts);
       } catch {}
       ctx.setSnapshot(data);
       $("#validation-result").textContent = ctx.t("saved");
@@ -95,7 +92,7 @@ export function newModule({ state, t, toast, saveDraft, openSource }) {
   $("#small-input").hidden = false;
   $("#small-input").value = "";
   $("#small-input").required = true;
-  $("#small-input").pattern = "[a-zA-Z0-9][a-zA-Z0-9_-]*\\.cue";
+  $("#small-input").pattern = "[a-zA-Z0-9][a-zA-Z0-9_-]*\\.k";
   $("#small-content").replaceChildren();
   $("#small-submit").hidden = false;
   $("#small-submit").textContent = t("create");
@@ -106,7 +103,7 @@ export function newModule({ state, t, toast, saveDraft, openSource }) {
     const file = $("#small-input").value;
     if (state.snapshot.files[file] || state.drafts[file])
       return toast(t("module_exists"));
-    saveDraft(file, "package architecture\n\nmodel: {}\n");
+    saveDraft(file, "model: Project {}\n");
     dialog.close();
     toast(t("module_created"));
     openSource(file);

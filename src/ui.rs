@@ -25,27 +25,28 @@ pub async fn index() -> Markup {
       div .breadcrumb {span {"◈"} span id="workspace-name" {"Care, connected"} span .crumb-separator {"/"} span {(t("architecture","Architecture"))}}
       div .top-actions {span #connection hx-get="/fragments/status" hx-trigger="load, every 30s" {"…"}
        label .sr-only for="locale" {(t("language","Language"))} select #locale disabled aria-label="Language" {option value="en" {"English"} option value="ja" {"日本語"} option value="en-ja" {"English → 日本語"} option value="ja-en" {"日本語 → English"}}
-       (button("export","export","Export CUE"))
+       (button("export","export","Export KCL"))
       }
      }
      main .workspace aria-busy="true" {
       aside .sidebar aria-label="Workspace navigation" data-i18n-aria="navigation" {
        div .sidebar-heading {span .eyebrow {(t("workspace","WORKSPACE"))} span .small-mono {"01"}}
-       div .workspace-card {div .project-icon {"✳"} div {strong {(t("care_platform","Care platform"))} small {(t("intent_driven","Intent-driven architecture"))}}}
+       div .workspace-card {div .project-icon {"✳"} div {strong #project-name-label {"…"} small {(t("intent_driven","Intent-driven architecture"))}}}
        label .search-box {span aria-hidden="true" {"⌕"} input #search disabled type="search" data-i18n-placeholder="search" placeholder="Find in this model…" aria-label="Find in this model" data-i18n-aria="search"; kbd {"/"}}
        nav aria-label="Bounded contexts" data-i18n-aria="contexts" {div .nav-heading {(t("contexts","BOUNDED CONTEXTS"))} div #contexts {}}
+       div .nav-heading {(t("use_cases","USE CASES"))} div #use-cases {} button #new-story disabled type="button" .text-button {"+ " (t("new_story","New user story"))}
        div .nav-heading {(t("intents","INTENTS"))} div #intents {}
        div .sidebar-bottom {
         div .nav-heading {(t("source_files","SOURCE FILES"))} div #files {}
         button #new-module disabled type="button" .text-button {"+ " (t("new_module","New module"))}
-        div .source-note {span .cue-badge {"CUE"} p {(t("source_truth","One model. Every perspective."))}}
+        div .source-note {span .k-badge {"KCL"} p {(t("source_truth","One model. Every perspective."))}}
        }
       }
       section .model-area {
-       div .model-heading {div {div .eyebrow {(t("architecture_map","ARCHITECTURE MAP"))} h1 #context-title {"Identity & access"} p #context-description {(t("map_description","Follow the intent. Understand the system."))}} div .heading-actions {(button("open-source","source","〈 〉 CUE source")) button #open-chat .primary disabled type="button" {"✧ " (t("ask_codex","Ask Codex"))}}}
+       div .model-heading {div {div .eyebrow {(t("architecture_map","ARCHITECTURE MAP"))} h1 #context-title {"Identity & access"} p #context-description {(t("map_description","Follow the intent. Understand the system."))}} div .heading-actions {button #open-decisions disabled type="button" {(t("decisions","Decisions"))} (button("open-source","source","〈 〉 KCL source")) button #open-chat .primary disabled type="button" {"✧ " (t("ask_codex","Ask Codex"))}}}
        div .model-toolbar {div .segmented role="group" aria-label="Model presentation" data-i18n-aria="presentation" {button #graph-tab .active disabled type="button" aria-pressed="true" {(t("map","Map"))} button #list-tab disabled type="button" aria-pressed="false" {(t("outline","Outline"))}} span #model-count .small-mono {} div .toolbar-spacer {} label .compact-toggle {input #show-labels type="checkbox" checked; (t("relationships","Relationships"))} (button("fit","fit","Fit to view"))}
        div #proposal-banner hidden {div {strong {(t("proposal_preview","Proposed architecture"))} span #proposal-count {}} div {(button("discard-proposal","discard","Discard")) button #apply-proposal .primary type="button" {(t("apply","Apply proposal"))}}}
-       div #canvas tabindex="0" role="region" aria-label="Architecture map. Tab to nodes; use arrow keys to pan." data-i18n-aria="canvas_label" {div #graph-world {} div #empty-state hidden {(t("empty","No matching elements. Try another search or context."))} div .canvas-note {span .status-dot {} (t("canvas_hint","Explore an element to see its story"))} div .zoom-controls {(button("zoom-out","zoom_out","−"))} }
+       div #canvas tabindex="0" role="region" aria-label="Architecture map. Tab to nodes; use arrow keys to pan." data-i18n-aria="canvas_label" {div #empty-project hidden {span .project-glyph aria-hidden="true" {"✧"} h2 {(t("start_story","Start with a user story"))} p {(t("empty_project_intro","Describe who needs to do what. Build your domain model through a guided conversation."))} button #start-story .primary disabled type="button" {(t("start_story","Start with a user story"))}} div #graph-world {} div #empty-state hidden {(t("empty","No matching elements. Try another search or context."))} div .canvas-note {span .status-dot {} (t("canvas_hint","Explore an element to see its story"))} div .zoom-controls {(button("zoom-out","zoom_out","−"))} }
        div #outline hidden {}
        div .canvas-footer {div .legend {span .legend-item {i .principal {} (t("principal","Principal"))} span .legend-item {i .intent {} (t("intent","Intent"))} span .legend-item {i .command {} (t("command","Command"))} span .legend-item {i .event {} (t("event","Event"))} span .legend-item {i .service {} (t("service","Service"))} span .legend-item {i .aggregate {} (t("data","Data"))}} span #revision .small-mono {}}
       }
@@ -56,23 +57,83 @@ pub async fn index() -> Markup {
      }
      aside #chat-panel .drawer hidden aria-label="Architecture assistant" data-i18n-aria="assistant" {
       div .panel-title {div {span .eyebrow {"CODEX"} h2 {(t("assistant","Architecture assistant"))}} button #close-chat .icon-button aria-label="Close assistant" data-i18n-aria="close_chat" {"×"}}
-      div .assistant-intro {div .assistant-symbol {"✧"} h3 {(t("think_together","Think it through, together."))} p {(t("assistant_intro","Describe a change. Codex will propose a validated CUE model and redraw your architecture."))}}
+      div .assistant-intro {div .assistant-symbol {"✧"} h3 {(t("think_together","Think it through, together."))} p {(t("assistant_intro","Describe a change. Codex will propose a validated KCL model and redraw your architecture."))}}
+      div .chat-mode role="group" aria-label="Conversation mode" data-i18n-aria="conversation_mode" {button #story-mode type="button" aria-pressed="false" {(t("story_mode","User story"))} button #refine-mode type="button" aria-pressed="true" {(t("refine_mode","Refine model"))}}
       div .context-chip {span .status-dot {} span #chat-context {} }
       div #chat-messages role="log" aria-live="polite" {}
       div #suggestions {button type="button" data-prompt="webauthn" {(t("suggest_webauthn","Add passkeys to the sign-in flow"))} button type="button" data-prompt="audit" {(t("suggest_audit","Add an audit trail for authentication"))}}
       form #chat-form {label for="chat-input" {(t("your_change","What would you like to change?"))} textarea #chat-input rows="4" required maxlength="16000" data-i18n-placeholder="chat_placeholder" placeholder="Change the login flow to add WebAuthn…" {} div .chat-form-footer {small {(t("preview_first","Preview first. You decide what to keep."))} button #send-chat .primary type="submit" {(t("generate","Generate proposal"))}}}
-      p .privacy-note {(t("codex_note","Uses your local Codex CLI and its authenticated model provider. The current CUE workspace is included in the request."))}
+      p .privacy-note {(t("codex_note","Uses your local Codex CLI and its authenticated model provider. The current KCL workspace is included in the request."))}
      }
-     dialog #source-dialog aria-labelledby="source-title" {div .panel-title {div {span .eyebrow {(t("source_of_truth","SOURCE OF TRUTH"))} h2 id="source-title" {(t("cue_workspace","CUE workspace"))}} button #close-source .icon-button aria-label="Close source" data-i18n-aria="close_source" {"×"}}
+     dialog #source-dialog aria-labelledby="source-title" {div .panel-title {div {span .eyebrow {(t("source_of_truth","SOURCE OF TRUTH"))} h2 id="source-title" {(t("kcl_workspace","KCL workspace"))}} button #close-source .icon-button aria-label="Close source" data-i18n-aria="close_source" {"×"}}
       div .source-toolbar {label for="source-file" {(t("module","Module"))} select #source-file {} span #draft-state {}}
-      label for="cue-editor" .sr-only {(t("cue_source","CUE source code"))} textarea #cue-editor spellcheck="false" autocapitalize="off" autocomplete="off" {}
+      label for="kcl-editor" .sr-only {(t("kcl_source","KCL source code"))} textarea #kcl-editor spellcheck="false" autocapitalize="off" autocomplete="off" {}
       pre #validation-result role="status" aria-live="polite" {}
       div .dialog-actions {button #history type="button" {(t("history","Revision history"))} div .toolbar-spacer {} (button("validate-source","validate","Validate & preview")) button #save-source .primary type="button" {(t("save","Save module"))}}
+     }
+     dialog #decisions-dialog aria-labelledby="decisions-title" {
+      div .panel-title {h2 #decisions-title {(t("project_decisions","Project decisions"))} button #close-decisions .icon-button type="button" aria-label="Close decisions" data-i18n-aria="close_decisions" {"×"}}
+      p .decisions-intro {(t("decisions_intro","Every interview answer preserves the alternatives and actual choice as a project ADR."))}
+      div #decision-list {}
+      div .dialog-actions {button #export-decisions type="button" {(t("export_decisions","Export ADRs"))}}
      }
      dialog #small-dialog aria-labelledby="small-title" {form #small-form {h2 #small-title {} label #small-label for="small-input" {} input #small-input required; div #small-content {} div .dialog-actions {button #small-cancel type="button" {(t("cancel","Cancel"))} button #small-submit .primary type="submit" {(t("create","Create"))}}}}
      div #toast role="status" aria-live="polite" hidden {}
      noscript {p {"JavaScript modules are required for the interactive architecture canvas. / インタラクティブな図には JavaScript が必要です。"}}
     }
     }
+    }
+}
+
+pub async fn projects() -> Markup {
+    html! {
+        (DOCTYPE)
+        html lang="en" {
+            head {
+                meta charset="utf-8"; meta name="viewport" content="width=device-width, initial-scale=1";
+                meta name="theme-color" content="#f5f4ef";
+                title {"SysGraf · Projects"}
+                link rel="stylesheet" href="/static/style.css";
+                link rel="icon" href="/static/icon.svg" type="image/svg+xml";
+                script type="module" src="/static/projects.js" {}
+            }
+            body .projects-home {
+                a .skip href="#project-heading" {(t("skip_projects","Skip to projects"))}
+                header .topbar {
+                    a .brand href="/" aria-label="SysGraf" {span .brand-mark aria-hidden="true" {"s"} "sysgraf"}
+                    div .top-actions {
+                        label for="locale" .sr-only {(t("language","Language"))}
+                        select #locale {option value="en" {"English"} option value="ja" {"日本語"} option value="en-ja" {"English → 日本語"} option value="ja-en" {"日本語 → English"}}
+                    }
+                }
+                main .project-home {
+                    section .project-intro {
+                        span .eyebrow {(t("project_eyebrow","FROM A STORY TO A SYSTEM"))}
+                        h1 #project-heading {(t("your_projects","Your projects"))}
+                        p {(t("project_intro","Give your domain a home. Stories, models, decisions and specifications stay together."))}
+                    }
+                    div .project-layout {
+                        section aria-labelledby="existing-projects-title" {
+                            h2 #existing-projects-title {(t("open_project","Open a project"))}
+                            div #project-list .project-grid aria-live="polite" {}
+                        }
+                        section .create-project-card aria-labelledby="create-project-title" {
+                            span .project-glyph aria-hidden="true" {"✳"}
+                            h2 #create-project-title {(t("create_project","Create project"))}
+                            p {(t("project_create_hint","Start with a name. Your first user story comes next."))}
+                            form #project-form {
+                                label for="project-name" {(t("project_name_label","Project name"))}
+                                input #project-name name="name" required maxlength="120" autocomplete="off";
+                                label for="project-description" {(t("project_description","Project description"))}
+                                textarea #project-description name="description" rows="3" maxlength="4000" {}
+                                button #create-project .primary type="submit" {(t("create_project","Create project"))}
+                            }
+                            p #project-error role="alert" {}
+                            p #project-status role="status" aria-live="polite" {}
+                        }
+                    }
+                }
+            }
+        }
     }
 }

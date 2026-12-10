@@ -34,25 +34,51 @@ pub const ACTIONS: &[&str] = &[
     "proposal_preview",
     "proposal_discard",
     "export",
+    "new_story",
+    "story_open",
+    "project_open",
+    "decisions_open",
+    "decisions_close",
 ];
 
 pub fn catalog() -> Vec<Value> {
     let string = json!({"type":"string"});
     let edit = json!({"file":string,"source":string,"revision":string});
     let mut tools = Vec::new();
-    let mut add = |name: &str, description: &str, props: Value, required: Vec<&str>, read: bool| {
-        tools.push(json!({"name":name,"description":description,"inputSchema":{"type":"object","properties":props,"required":required,"additionalProperties":false},"annotations":{"readOnlyHint":read,"destructiveHint":!read,"openWorldHint":name=="proposal_create"}}));
+    let mut add = |name: &str,
+                   description: &str,
+                   mut props: Value,
+                   required: Vec<&str>,
+                   read: bool| {
+        if !name.starts_with("project_") {
+            props["project"] = json!({"type":"string","description":"Project ID from project_list. Defaults to current scoped project or the example project."});
+        }
+        tools.push(json!({"name":name,"description":description,"inputSchema":{"type":"object","properties":props,"required":required,"additionalProperties":false},"annotations":{"readOnlyHint":read,"destructiveHint":!read,"openWorldHint":matches!(name,"proposal_create"|"interview_start"|"interview_answer"|"interview_retry")}}));
     };
     add(
+        "project_list",
+        "List projects and their IDs.",
+        json!({}),
+        vec![],
+        true,
+    );
+    add(
+        "project_create",
+        "Create an isolated empty project. Use its id in subsequent tool arguments.",
+        json!({"name":string,"description":string}),
+        vec!["name"],
+        false,
+    );
+    add(
         "workspace_get",
-        "Read all CUE files, compiled graph and current revision.",
+        "Read all KCL files, compiled graph and current revision.",
         json!({}),
         vec![],
         true,
     );
     add(
         "model_export",
-        "Export the compiled model and authored CUE files without lossy conversion.",
+        "Export the compiled model and authored KCL files without lossy conversion.",
         json!({}),
         vec![],
         true,
@@ -73,7 +99,7 @@ pub fn catalog() -> Vec<Value> {
     );
     add(
         "proposal_create",
-        "Ask local Codex for a validated CUE proposal. Does not apply it. Poll proposal_get.",
+        "Ask local Codex for a validated KCL proposal. Does not apply it. Poll proposal_get.",
         json!({"file":string,"source":string,"revision":string,"prompt":string,"locale":{"type":"string","enum":["en","ja"]}}),
         vec!["file", "source", "revision", "prompt", "locale"],
         false,
@@ -118,6 +144,62 @@ pub fn catalog() -> Vec<Value> {
         vec![],
         true,
     );
+    add(
+        "interview_list",
+        "List this project's persistent story interviews.",
+        json!({}),
+        vec![],
+        true,
+    );
+    add(
+        "interview_start",
+        "Start a guided user-story interview. Codex asks one question with options and one explained recommendation. Poll interview_get.",
+        json!({"story":string,"locale":{"type":"string","enum":["en","ja","en-ja","ja-en"]}}),
+        vec!["story", "locale"],
+        false,
+    );
+    add(
+        "interview_get",
+        "Read interview state, current question, answers and validated model proposal.",
+        json!({"id":string}),
+        vec!["id"],
+        true,
+    );
+    add(
+        "interview_answer",
+        "Answer the current question using option ID or free text (not both). version must match interview_get. Poll for the next question or proposal.",
+        json!({"id":string,"version":{"type":"number"},"answer":string,"option":string}),
+        vec!["id", "version"],
+        false,
+    );
+    add(
+        "interview_retry",
+        "Retry a failed/interrupted interview without losing saved answers. version must match current state.",
+        json!({"id":string,"version":{"type":"number"}}),
+        vec!["id", "version"],
+        false,
+    );
+    add(
+        "interview_apply",
+        "Apply a validated ready interview proposal using its captured revision; creates a source backup.",
+        json!({"id":string}),
+        vec!["id"],
+        false,
+    );
+    add(
+        "decision_list",
+        "Read project ADRs derived from complete saved interview answers, including every alternative and the actual choice.",
+        json!({}),
+        vec![],
+        true,
+    );
+    add(
+        "decision_export",
+        "Export project ADRs as Markdown or JSON with stable IDs and behavior-specification seeds; no model changes.",
+        json!({"id":string,"locale":{"type":"string","enum":["en","ja","en-ja","ja-en"]},"format":{"type":"string","enum":["markdown","json"]}}),
+        vec![],
+        true,
+    );
     let properties = json!({"client":string,"action":{"type":"string","enum":ACTIONS},"value":string,"file":string,"source":string,"revision":string,"id":string,"x":{"type":"number"},"y":{"type":"number"}});
     add(
         "browser_control",
@@ -130,6 +212,18 @@ pub fn catalog() -> Vec<Value> {
         let mut props = properties.clone();
         props.as_object_mut().unwrap().remove("action");
         let (description, required): (&str, Vec<&str>) = match *action {
+            "project_open" => (
+                "Navigate the selected browser tab to project ID in value. Returns an acknowledged navigation request.",
+                vec!["value"],
+            ),
+            "new_story" => (
+                "Open the guided interview form for a new user story.",
+                vec![],
+            ),
+            "story_open" => (
+                "Open a persistent story interview by id, including its question or proposed model.",
+                vec!["id"],
+            ),
             "locale" => (
                 "Set card language/order. value: en, ja, en-ja, ja-en.",
                 vec!["value"],
@@ -165,7 +259,7 @@ pub fn catalog() -> Vec<Value> {
                 vec!["file", "source"],
             ),
             "module_create" => (
-                "Create a new unsaved file; optional source defaults to an empty CUE module.",
+                "Create a new unsaved file; optional source defaults to an empty KCL module.",
                 vec!["file"],
             ),
             "history_restore" => (
@@ -225,6 +319,11 @@ pub fn catalog() -> Vec<Value> {
             "details_close" => ("Close element inspector and clear selection.", vec![]),
             "chat_open" => ("Open assistant panel.", vec![]),
             "chat_close" => ("Close assistant panel.", vec![]),
+            "decisions_open" => (
+                "Open project ADRs with all interview alternatives and decisions.",
+                vec![],
+            ),
+            "decisions_close" => ("Close project decision records.", vec![]),
             _ => unreachable!(),
         };
         let values = match *action {
@@ -306,8 +405,60 @@ pub(crate) async fn call(
 }
 async fn dispatch(app: &App, name: &str, mut args: Value) -> Result<Value> {
     validate(name, &args).map_err(|e| fail("invalid_arguments", e))?;
+    let scoped = if let Some(project) = args.as_object_mut().unwrap().remove("project") {
+        Some(projects::resolve(app, project.as_str().unwrap()).await?)
+    } else {
+        None
+    };
+    let app = scoped.as_ref().unwrap_or(app);
     let string = |key: &str| args[key].as_str().unwrap_or("").to_string();
     match name {
+        "decision_list" => Ok(json!({"decisions":decisions::list(app).await?})),
+        "decision_export" => decisions::export(app, &args).await,
+        "project_list" => Ok(json!({"projects":projects::list(app).await?})),
+        "project_create" => serde_json::to_value(
+            projects::create(app, serde_json::from_value(args).map_err(io)?).await?,
+        )
+        .map_err(io),
+        "interview_list" => Ok(json!({"interviews":interviews::list(app).await?})),
+        "interview_start" => serde_json::to_value(
+            interviews::start(
+                app,
+                serde_json::from_value(args).map_err(|e| fail("invalid_arguments", e))?,
+            )
+            .await?,
+        )
+        .map_err(io),
+        "interview_get" => {
+            serde_json::to_value(interviews::get(app, &string("id")).await?).map_err(io)
+        }
+        "interview_answer" => {
+            let id = string("id");
+            serde_json::to_value(
+                interviews::answer(
+                    app,
+                    &id,
+                    serde_json::from_value(args).map_err(|e| fail("invalid_arguments", e))?,
+                )
+                .await?,
+            )
+            .map_err(io)
+        }
+        "interview_retry" => {
+            let id = string("id");
+            serde_json::to_value(
+                interviews::retry(
+                    app,
+                    &id,
+                    serde_json::from_value(args).map_err(|e| fail("invalid_arguments", e))?,
+                )
+                .await?,
+            )
+            .map_err(io)
+        }
+        "interview_apply" => {
+            serde_json::to_value(interviews::apply(app, &string("id")).await?).map_err(io)
+        }
         "workspace_get" | "model_export" => serde_json::to_value(snapshot(app).await?).map_err(io),
         "model_preview" => Ok(preview(
             State(app.clone()),
@@ -354,7 +505,7 @@ async fn dispatch(app: &App, name: &str, mut args: Value) -> Result<Value> {
             let mut bridge = app.bridge.lock().await;
             bridge.prune();
             Ok(
-                json!({"browsers":bridge.clients.iter().map(|(id,c)|json!({"id":id,"state":c.state})).collect::<Vec<_>>()}),
+                json!({"browsers":bridge.clients.iter().filter(|(_,c)|c.in_project(app)).map(|(id,c)|json!({"id":id,"project":c.project,"state":c.state})).collect::<Vec<_>>()}),
             )
         }
         _ => {
@@ -372,10 +523,16 @@ pub(crate) struct BridgeState {
 }
 pub(crate) type Bridge = Arc<Mutex<BridgeState>>;
 struct Browser {
+    project: Option<String>,
     seen: Instant,
     state: Value,
     queue: VecDeque<Value>,
     pending: BTreeMap<String, oneshot::Sender<Value>>,
+}
+impl Browser {
+    fn in_project(&self, app: &App) -> bool {
+        projects::current_id(app).is_none_or(|id| self.project.as_deref() == Some(id))
+    }
 }
 impl BridgeState {
     fn prune(&mut self) {
@@ -393,6 +550,7 @@ pub(crate) async fn register(State(app): State<App>) -> Result<Json<Value>> {
     bridge.clients.insert(
         id.clone(),
         Browser {
+            project: projects::current_id(&app).map(str::to_owned),
             seen: Instant::now(),
             state: json!({}),
             queue: VecDeque::new(),
@@ -400,6 +558,19 @@ pub(crate) async fn register(State(app): State<App>) -> Result<Json<Value>> {
         },
     );
     Ok(Json(json!({"client":id})))
+}
+pub(crate) async fn unregister(
+    State(app): State<App>,
+    Path(id): Path<String>,
+) -> Result<Json<Value>> {
+    let mut bridge = app.bridge.lock().await;
+    if let Some(browser) = bridge.clients.get(&id)
+        && !browser.in_project(&app)
+    {
+        return Err(fail("browser_unavailable", ""));
+    }
+    bridge.clients.remove(&id);
+    Ok(Json(json!({"ok":true})))
 }
 pub(crate) async fn poll(
     State(app): State<App>,
@@ -412,6 +583,9 @@ pub(crate) async fn poll(
         .clients
         .get_mut(&id)
         .ok_or_else(|| fail("browser_unavailable", "Register this tab again"))?;
+    if !client.in_project(&app) {
+        return Err(fail("browser_unavailable", ""));
+    }
     client.seen = Instant::now();
     client.state = state;
     let commands: Vec<_> = client.queue.drain(..).collect();
@@ -432,6 +606,9 @@ pub(crate) async fn ack(
         .clients
         .get_mut(&client)
         .ok_or_else(|| fail("browser_unavailable", ""))?;
+    if !browser.in_project(&app) {
+        return Err(fail("browser_unavailable", ""));
+    }
     let sender = browser
         .pending
         .remove(&input.id)
@@ -445,26 +622,33 @@ async fn browser_call(app: &App, args: Value) -> Result<Value> {
     let client_id = {
         let mut bridge = app.bridge.lock().await;
         bridge.prune();
+        let matches: Vec<_> = bridge
+            .clients
+            .iter()
+            .filter(|(_, browser)| browser.in_project(app))
+            .map(|(id, _)| id.clone())
+            .collect();
         let client_id = if let Some(client) = args["client"].as_str() {
             client.to_string()
         } else {
-            if bridge.clients.len() > 1 {
+            if matches.len() > 1 {
                 return Err(fail(
                     "browser_ambiguous",
                     "Select a client from browser_list",
                 ));
             }
-            bridge
-                .clients
-                .keys()
-                .next()
+            matches
+                .first()
                 .cloned()
-                .ok_or_else(|| fail("browser_unavailable", "Open the app in a browser"))?
+                .ok_or_else(|| fail("browser_unavailable", "Open this project in a browser"))?
         };
         let browser = bridge
             .clients
             .get_mut(&client_id)
             .ok_or_else(|| fail("browser_unavailable", ""))?;
+        if !browser.in_project(app) {
+            return Err(fail("browser_unavailable", ""));
+        }
         if browser.pending.len() >= 32 {
             return Err(fail("browser_busy", "32 pending commands maximum"));
         }
@@ -498,6 +682,7 @@ async fn browser_call(app: &App, args: Value) -> Result<Value> {
 pub struct Client {
     base: String,
     http: reqwest::Client,
+    project: Option<String>,
 }
 impl Client {
     pub fn new(url: &str) -> std::result::Result<Self, String> {
@@ -520,10 +705,21 @@ impl Client {
             .map_err(|e| e.to_string())?;
         Ok(Self {
             base: url.trim_end_matches('/').into(),
+            project: None,
             http,
         })
     }
-    pub async fn call(&self, name: &str, args: Value) -> std::result::Result<Value, String> {
+    pub fn with_project(mut self, project: Option<String>) -> Self {
+        self.project = project;
+        self
+    }
+    pub async fn call(&self, name: &str, mut args: Value) -> std::result::Result<Value, String> {
+        if !name.starts_with("project_")
+            && let Some(project) = &self.project
+        {
+            let object = args.as_object_mut().ok_or("Arguments must be an object")?;
+            object.entry("project").or_insert(json!(project));
+        }
         validate(name, &args)?;
         let response = self
             .http
@@ -602,13 +798,40 @@ mod tests {
     fn app() -> App {
         let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
         App {
-            cue: root.join(".tools/cue"),
+            model_worker: root.join("target/debug/sgf-model"),
             root,
             codex: PathBuf::from("codex"),
             process_timeout: Duration::from_secs(1),
             jobs: Default::default(),
             writes: Default::default(),
             bridge: Default::default(),
+            projects: Default::default(),
+            project_home: None,
+            interview_jobs: Default::default(),
+        }
+    }
+    #[tokio::test]
+    async fn departing_tabs_release_registration_capacity() {
+        use tower::ServiceExt;
+        let app = app();
+        for _ in 0..40 {
+            let id = register(State(app.clone())).await.unwrap().0["client"]
+                .as_str()
+                .unwrap()
+                .to_owned();
+            let response = crate::router(app.clone())
+                .oneshot(
+                    axum::http::Request::builder()
+                        .method("POST")
+                        .uri(format!("/api/browser/{id}/unregister"))
+                        .header("host", "localhost")
+                        .body(axum::body::Body::empty())
+                        .unwrap(),
+                )
+                .await
+                .unwrap();
+            assert_eq!(response.status(), StatusCode::OK);
+            assert!(!app.bridge.lock().await.clients.contains_key(&id));
         }
     }
     #[tokio::test]
@@ -690,18 +913,18 @@ mod tests {
             dispatch(
                 &app,
                 "model_preview",
-                json!({"file":"identity.cue","source":"invalid","revision":before["revision"]})
+                json!({"file":"identity.k","source":"invalid","revision":before["revision"]})
             )
             .await
             .unwrap_err()
             .1,
-            "invalid_cue"
+            "invalid_kcl"
         );
         assert_eq!(
             dispatch(
                 &app,
                 "model_save",
-                json!({"file":"identity.cue","source":"invalid","revision":"stale"})
+                json!({"file":"identity.k","source":"invalid","revision":"stale"})
             )
             .await
             .unwrap_err()
@@ -727,6 +950,60 @@ mod tests {
         assert_eq!(
             dispatch(&app, "workspace_get", json!({})).await.unwrap()["revision"],
             before["revision"]
+        );
+    }
+    #[tokio::test]
+    async fn project_scoped_browser_commands_cannot_target_another_project() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut app = app();
+        app.root = dir.path().into();
+        let a = projects::create(
+            &app,
+            projects::ProjectInput {
+                name: "A".into(),
+                description: String::new(),
+            },
+        )
+        .await
+        .unwrap();
+        let b = projects::create(
+            &app,
+            projects::ProjectInput {
+                name: "B".into(),
+                description: String::new(),
+            },
+        )
+        .await
+        .unwrap();
+        let first = register(State(projects::resolve(&app, &a.id).await.unwrap()))
+            .await
+            .unwrap()
+            .0["client"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        let second = register(State(projects::resolve(&app, &b.id).await.unwrap()))
+            .await
+            .unwrap()
+            .0["client"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        let listing = dispatch(&app, "browser_list", json!({"project":a.id}))
+            .await
+            .unwrap();
+        assert_eq!(listing["browsers"].as_array().unwrap().len(), 1);
+        assert_eq!(listing["browsers"][0]["id"], first);
+        assert_eq!(
+            dispatch(
+                &app,
+                "browser_state",
+                json!({"project":a.id,"client":second})
+            )
+            .await
+            .unwrap_err()
+            .1,
+            "browser_unavailable"
         );
     }
 }

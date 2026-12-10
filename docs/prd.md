@@ -1,6 +1,6 @@
 # Product requirements
 
-Status: first local preview. Product purpose lives in [`intent.md`](../intent.md). This document owns user needs and acceptance criteria, not implementation choices.
+Status: v0.0.1 shipped foundation; expanded project workflow in development. Product purpose lives in [`intent.md`](../intent.md). This document owns user needs and acceptance criteria, not implementation choices.
 
 ## Users and problems
 
@@ -10,11 +10,11 @@ Software architects and developers need to explain intent, events, APIs, and dat
 
 | ID | Requirement | Acceptance criterion |
 |---|---|---|
-| P01 | One inspectable model | CUE files reproduce the graph, labels, properties, and links. |
+| P01 | One inspectable model | KCL files reproduce the graph, labels, properties, and links. |
 | P02 | Focus without losing context | Users can select a context or intent and search its elements. |
 | P03 | Understand relationships | Every visible element can be inspected and its connections followed; an outline supplies a non-spatial presentation. |
 | P04 | Edit safely | Invalid source never replaces the saved model; accepted edits have backups and reject stale revisions. |
-| P05 | AI-assisted change | A request plus current CUE produces a validated proposal, inspectable before explicit acceptance. Failures remain visible and do not mutate the model. |
+| P05 | AI-assisted change | A request plus current KCL produces a validated proposal, inspectable before explicit acceptance. Failures remain visible and do not mutate the model. |
 | P06 | Accessible interaction | Core flows work with a keyboard, visible focus, semantic labels, reduced motion, and automated WCAG A/AA checks. Manual assistive-technology review remains necessary. |
 | P07 | Localized interface | English and Japanese cover UI labels, error summaries, accessible names, and notifications. Model content uses locale maps with English fallback. Raw external tool diagnostics retain their original language. |
 | P08 | Useful offline behavior | The previously loaded model and drafts remain viewable; server-dependent operations clearly require reconnection. |
@@ -27,7 +27,7 @@ Software architects and developers need to explain intent, events, APIs, and dat
 
 The source editor and AI proposal flow are the authoring interfaces. Visual element creation, edge drawing, persisted drag layout, multi-user collaboration, a hosted AI bridge, Windows packages, and code generation are out of scope for the first preview. Typed API/data schemas and full DDD relationship grammar are future work; first-release properties are string maps.
 
-Very large-scale performance is a goal, not a completed acceptance claim. The current implementation compiles the entire workspace, supports same-package CUE files, and places a 2 MB limit on chat context. The scale-up design is in the technical specification.
+Very large-scale performance is a goal, not a completed acceptance claim. The current implementation compiles the entire workspace, supports same-package KCL files, and places a 2 MB limit on chat context. The scale-up design is in the technical specification.
 
 ## Future outcomes
 
@@ -36,3 +36,20 @@ Define benchmark targets with representative model sizes before claiming large-s
 ## Verification ownership
 
 The [test matrix](testing.md) maps criteria to test suites. Tests must fail before a regression fix or new implementation is added. Green CI is a merge prerequisite, not a proof that every possible regression is impossible.
+
+## Project-workbench requirements
+
+The [product direction](product-direction.md) defines the full workflow and artifact categories. The following supersede the preview's former exclusions of visual mutation and code generation; they are new work, not existing v0.0.1 capabilities.
+
+| ID | Requirement | Acceptance criterion |
+|---|---|---|
+| P13 | Project-first entry | The first screen creates/opens projects; model data, interviews and outputs are isolated between projects. |
+| P14 | Guided story interview | Codex asks one question at a time, lists answer options and one explained recommendation, accepts free text, and preserves answers on reload. Each answer retains all alternatives and the actual choice as a traceable ADR for future behavior specs/tests. |
+| P15 | Shared DDD model | Contexts own reusable concepts; use cases reference them with validated stable IDs. |
+| P16 | Complete design artifacts | Generated KCL captures the requirements, data/UI/API/event contracts, handlers, tests and examples listed in the product direction. |
+| P17 | Multiple projections | Swimlane, node, tree and card views render the same model/revision and preserve selection and use-case focus when switched. |
+| P18 | Efficient refinement | Context selection includes required dependencies and records its scope; changes preserve unrelated source and expose affected artifacts. |
+| P19 | Direct, accessible edits | Values, relationships and sequence can be changed through touch and keyboard controls without mandatory node drawing or drag gestures. |
+| P20 | Specification export | Exported specs identify their source revision and link requirements, concepts, contracts and tests. |
+| P21 | Test-first code generation | Rust/HARM generation produces tests, observes failure, implements, runs checks and exposes its results before outputs are accepted; generators have a plugin boundary. |
+| P22 | Large-project navigation | Project/use-case navigation and dependency selection support agreed benchmark fixtures with hundreds/thousands of use cases; performance claims require measured targets. |

@@ -1,6 +1,10 @@
-const CACHE = "sysgraf-shell-v2";
+const CACHE = "sysgraf-shell-v5";
 const SHELL = [
   "/",
+  "/workspace",
+  "/static/projects.js",
+  "/static/interviews.js",
+  "/static/decisions.js",
   "/static/style.css",
   "/static/fonts.css",
   "/static/app.js",
@@ -39,7 +43,8 @@ self.addEventListener("fetch", (event) => {
     url.pathname.startsWith("/fragments/")
   )
     return;
-  if (!SHELL.includes(url.pathname)) return;
+  const projectPage = /^\/projects\/[a-z0-9-]+$/.test(url.pathname);
+  if (!SHELL.includes(url.pathname) && !projectPage) return;
   event.respondWith(
     fetch(event.request)
       .then((response) => {
@@ -49,6 +54,6 @@ self.addEventListener("fetch", (event) => {
         }
         return response;
       })
-      .catch(() => caches.match(event.request)),
+      .catch(async () => (await caches.match(event.request)) || (projectPage ? caches.match("/workspace") : undefined)),
   );
 });

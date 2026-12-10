@@ -22,4 +22,4 @@ If release creation fails before publishing, inspect the failed step and rerun o
 
 ## Packaging
 
-Archives contain the executable, CUE executable, static interface, seed models, documentation, launchers, licenses and dependency notices. Personal `.sysgraf` state and credentials are excluded. Binaries are currently unsigned/not notarized; release notes and installation docs state this. The hosted sysgraf.com service has a separate deployment lifecycle and is not deployed by this workflow.
+Archives contain the server, `sgf` CLI, native `sgf-model` worker, static interface, seed models, documentation, launchers, licenses and dependency notices. Personal `.sysgraf` state and credentials are excluded. Binaries are currently unsigned/not notarized; release notes and installation docs state this. The hosted sysgraf.com service has a separate deployment lifecycle and is not deployed by this workflow.

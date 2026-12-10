@@ -1,0 +1,36 @@
+//! Single-request native KCL evaluator. Keep evaluator state outside the server.
+use std::collections::BTreeMap;
+use std::io::{Read, Write};
+
+fn run() -> Result<(), String> {
+    const LIMIT: u64 = 16 * 1024 * 1024;
+    let mut input = Vec::new();
+    std::io::stdin()
+        .take(LIMIT + 1)
+        .read_to_end(&mut input)
+        .map_err(|e| e.to_string())?;
+    if input.len() as u64 > LIMIT {
+        return Err("Model source exceeds 16 MiB".into());
+    }
+    let files: BTreeMap<String, String> =
+        serde_json::from_slice(&input).map_err(|e| e.to_string())?;
+    let model = sysgraf::model::evaluate(&files)?;
+    let output = serde_json::to_vec(&model).map_err(|e| e.to_string())?;
+    std::io::stdout()
+        .write_all(&output)
+        .map_err(|e| e.to_string())
+}
+
+fn main() {
+    match std::panic::catch_unwind(run) {
+        Ok(Ok(())) => {}
+        Ok(Err(error)) => {
+            eprintln!("{error}");
+            std::process::exit(1);
+        }
+        Err(_) => {
+            eprintln!("KCL evaluation failed");
+            std::process::exit(1);
+        }
+    }
+}

@@ -83,7 +83,7 @@ test('bilingual entries preserve absent translations explicitly', () => {
 });
 
 test('all application error codes have localized summaries',()=>{
-  for(const file of ['../../src/lib.rs','../../src/automation.rs']) {
+  for(const file of ['../../src/lib.rs','../../src/automation.rs','../../src/projects.rs','../../src/interviews.rs']) {
     const source=readFileSync(new URL(file,import.meta.url),'utf8');
     for(const match of source.matchAll(/fail\(\s*"([a-z_]+)"/g))assert.ok(messages[match[1]],match[1]);
   }

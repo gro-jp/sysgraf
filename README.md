@@ -6,7 +6,7 @@
 
 ![SysGraf's local architecture workspace, showing a patient sign-in flow](docs/screenshots/workspace.png)
 
-SysGraf is an open-source domain modeling workspace for distributed systems. Your model lives in readable, composable **CUE files**, rather than a proprietary diagram format. One model connects human intent to implementation concepts; focused views help you explore it without losing the bigger picture.
+SysGraf is an open-source domain modeling workspace for distributed systems. Your model lives in readable, composable **KCL files**, rather than a proprietary diagram format. One model connects human intent to implementation concepts; focused views help you explore it without losing the bigger picture.
 
 This is an early local preview. The hosted experience at **[sysgraf.com](https://sysgraf.com)** is planned; this repository does not yet deploy that service.
 
@@ -17,14 +17,17 @@ This is an early local preview. The hosted experience at **[sysgraf.com](https:/
 3. On macOS, open `Start SysGraf.command`. On Linux, run `./start.sh` in the extracted folder.
 4. Your browser opens **http://127.0.0.1:3000**. Keep the terminal window open while using the app.
 
-The archive includes the server, CUE validator, interface, and example models. No Rust, Node.js, account, or Codex is required to explore and edit models. macOS builds are currently unsigned; see [installation](docs/installation.md) for the normal first-launch process. Windows packages are not provided yet.
+The archive includes the server, KCL validator, interface, and example models. No Rust, Node.js, account, or Codex is required to explore and edit models. macOS builds are currently unsigned; see [installation](docs/installation.md) for the normal first-launch process. Windows packages are not provided yet.
 
 ## What you can do today
 
-- Explore an intent-led clinical platform, with sign-in and appointment flows.
+- Create isolated projects, or open the clinical example with sign-in and appointment flows.
+- Describe a user story and answer Codex’s guided interview, one question at a time.
+- Resume saved interviews and review generated KCL before applying it.
+- Review/export the interview’s decisions as ADRs, with every alternative and a traceable foundation for future behavior specs and tests.
 - Filter bounded contexts and intents; search elements; pan and zoom the map.
 - Inspect properties and relationships, or use the keyboard-accessible outline.
-- Edit modular CUE, validate a proposal, and save it with a revision backup.
+- Edit modular KCL, validate a proposal, and save it with a revision backup.
 - Ask your **local Codex CLI** to change an architecture, preview the proposed graph, and explicitly apply it.
 - Use English, Japanese, or both languages side by side in either order.
 - Automate every available capability with `sgf`, the SysGraf MCP server, or WebMCP.
@@ -42,15 +45,17 @@ Choose English, Japanese, English → Japanese, or Japanese → English. Bilingu
 
 ## Ask Codex
 
-Install and sign in to the [Codex CLI](https://developers.openai.com/codex/cli/), then start SysGraf. Open **Ask Codex** and try:
+Install and sign in to the [Codex CLI](https://developers.openai.com/codex/cli/), then start SysGraf. Create a project, select **Start with a user story**, and describe what a person needs to accomplish. Codex asks one question at a time, with options and an explained recommendation. Your answers persist inside the project.
+
+To refine an existing model, open **Ask Codex**, choose **Refine model**, and try:
 
 > Change the login flow to add WebAuthn passkeys. Show credential storage and verification.
 
-SysGraf sends the current CUE workspace and your request through the locally installed CLI to its authenticated model provider. It validates the generated CUE and previews the changes. Nothing is saved until you select **Apply proposal**. This integration is not an entirely offline AI model and is not available merely by visiting a hosted website.
+SysGraf sends the current KCL workspace and your request through the locally installed CLI to its authenticated model provider. It validates the generated KCL and previews the changes. Nothing is saved until you select **Apply proposal**. This integration is not an entirely offline AI model and is not available merely by visiting a hosted website.
 
 ## Build from source
 
-Install [Rust](https://rustup.rs/) and [Go](https://go.dev/doc/install), then:
+Install [Rust](https://rustup.rs/), then:
 
 ```sh
 git clone https://github.com/gro-jp/sysgraf.git
@@ -59,11 +64,13 @@ cd sysgraf
 cargo run
 ```
 
-The repository pins Rust 1.100.1 and CUE 0.18.0. `setup.sh` installs CUE into `.tools`, without changing your system CUE installation. See [installation](docs/installation.md) for dependencies and configuration.
+The repository pins Rust 1.100.1 and the KCL 0.13.4 Rust core. `setup.sh` builds the server, CLI, and isolated model worker; Go and a separate KCL CLI are unnecessary. See [installation](docs/installation.md) for dependencies and configuration.
 
 ## Project direction
 
-CUE provides composition and validation; SysGraf provides modeling semantics and usable views. The first build combines files in a single CUE package. Versioned context packages, incremental indexing, richer typed API/data contracts, and large-graph virtualization remain planned work. There is no claim yet that this preview supports enterprise-sized models efficiently.
+KCL provides composition and validation; SysGraf provides modeling semantics and usable views. The first build combines files in a single KCL package. Versioned context packages, incremental indexing, richer typed API/data contracts, and large-graph virtualization remain planned work. There is no claim yet that this preview supports enterprise-sized models efficiently.
+
+The [project-centered roadmap](docs/product-direction.md) covers shared DDD concepts, swimlane/node/tree/card views, typed contracts and tests, specification export, and eventual Rust/HARM code generation. These are delivery stages, not completed features.
 
 Read the [product requirements](docs/prd.md), [technical specification](docs/technical-spec.md), and [architecture decisions](docs/adr/README.md). [Contributions](CONTRIBUTING.md) use test-first development and short-lived pull requests. Every merge to `main` gets a sequential release (`v0.0.1`, `v0.0.2`, …), after checks pass.
 

@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 test.beforeEach(async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/projects/demo");
   await expect(page.locator(".graph-node")).toHaveCount(8);
 });
 test("explores contexts, details, intent focus and accessible outline", async ({
@@ -42,21 +42,21 @@ test("validates invalid source without changing saved graph; retains drafts", as
 }) => {
   await page.locator("#open-source").click();
   await expect(
-    page.getByRole("dialog", { name: "CUE workspace" }),
+    page.getByRole("dialog", { name: "KCL workspace" }),
   ).toBeVisible();
   await page
-    .locator("#cue-editor")
-    .fill("package architecture\nmodel: invalid: [");
+    .locator("#kcl-editor")
+    .fill("model: Project invalid: [");
   await page.getByRole("button", { name: "Validate & preview" }).click();
   await expect(page.locator("#validation-result")).toContainText(
-    "CUE validation failed",
+    "KCL validation failed",
   );
   await page.locator("#close-source").click();
   await page.reload();
   await expect(page.locator(".graph-node")).toHaveCount(8);
   await page.locator("#open-source").click();
-  await expect(page.locator("#cue-editor")).toHaveValue(
-    "package architecture\nmodel: invalid: [",
+  await expect(page.locator("#kcl-editor")).toHaveValue(
+    "model: Project invalid: [",
   );
 });
 test("keyboard can select nodes and escape assistant; no serious accessibility violations", async ({
@@ -85,7 +85,7 @@ test("responsive layout fits mobile and source editor remains usable", async ({
     ),
   ).toBe(true);
   await page.locator("#open-source").click();
-  await expect(page.locator("#cue-editor")).toBeVisible();
+  await expect(page.locator("#kcl-editor")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.locator("#source-dialog")).not.toBeVisible();
 });
@@ -110,9 +110,9 @@ test("valid source saves, survives reload, and has a restorable history", async 
   try {
     await page.locator("#open-source").click();
     await page
-      .locator("#cue-editor")
+      .locator("#kcl-editor")
       .fill(
-        original.files["identity.cue"] + "\n// browser persistence check\n",
+        original.files["identity.k"] + "\n# browser persistence check\n",
       );
     await page.locator("#save-source").click();
     await expect(page.locator("#validation-result")).toContainText(
@@ -120,7 +120,7 @@ test("valid source saves, survives reload, and has a restorable history", async 
     );
     await page.reload();
     await page.locator("#open-source").click();
-    await expect(page.locator("#cue-editor")).toHaveValue(
+    await expect(page.locator("#kcl-editor")).toHaveValue(
       /browser persistence check/,
     );
     await page.locator("#history").click();
@@ -131,8 +131,8 @@ test("valid source saves, survives reload, and has a restorable history", async 
     const current = await (await request.get("/api/workspace")).json();
     await request.post("/api/save", {
       data: {
-        file: "identity.cue",
-        source: original.files["identity.cue"],
+        file: "identity.k",
+        source: original.files["identity.k"],
         revision: current.revision,
       },
     });
@@ -169,8 +169,8 @@ test("proposal previews, applies, persists and redraws links", async ({
     const current = await (await request.get("/api/workspace")).json();
     await request.post("/api/save", {
       data: {
-        file: "identity.cue",
-        source: original.files["identity.cue"],
+        file: "identity.k",
+        source: original.files["identity.k"],
         revision: current.revision,
       },
     });
@@ -196,12 +196,12 @@ test("new module creates a draft and schema cannot be edited", async ({
   page,
 }) => {
   await page.locator("#new-module").click();
-  await page.locator("#small-input").fill("billing.cue");
+  await page.locator("#small-input").fill("billing.k");
   await page.locator("#small-submit").click();
-  await expect(page.locator("#source-file")).toHaveValue("billing.cue");
+  await expect(page.locator("#source-file")).toHaveValue("billing.k");
   await expect(page.locator("#draft-state")).toHaveText("Unsaved draft");
-  await page.locator("#source-file").selectOption("schema.cue");
-  await expect(page.locator("#cue-editor")).toHaveAttribute("readonly", "");
+  await page.locator("#source-file").selectOption("schema.k");
+  await expect(page.locator("#kcl-editor")).toHaveAttribute("readonly", "");
   await expect(page.locator("#save-source")).toBeDisabled();
 });
 test("export downloads source, zoom controls change scale and labels toggle", async ({
@@ -209,7 +209,7 @@ test("export downloads source, zoom controls change scale and labels toggle", as
 }) => {
   const download = page.waitForEvent("download");
   await page.locator("#export").click();
-  expect((await download).suggestedFilename()).toBe("identity.cue");
+  expect((await download).suggestedFilename()).toBe("identity.k");
   const initial = await page.locator(".zoom-controls output").textContent();
   await page.locator("#zoom-in").click();
   await expect(page.locator(".zoom-controls output")).not.toHaveText(initial);
@@ -231,6 +231,8 @@ test("offline reload shows the last loaded graph and disallows saving", async ({
   await page.locator("#open-source").click();
   await expect(page.locator("#save-source")).toBeDisabled();
   await context.setOffline(false);
+  await expect(page.locator("#open-chat")).toBeEnabled();
+  await expect.poll(()=>page.evaluate(()=>Boolean(window.sysgraf))).toBe(true);
 });
 test("assistant and source dialogs pass automated accessibility checks in Japanese", async ({
   page,
@@ -258,7 +260,7 @@ test("assistant and source dialogs pass automated accessibility checks in Japane
 test("source actions wait for workspace readiness after reload", async ({
   page,
 }) => {
-  await page.route("**/api/workspace", async (route) => {
+  await page.route("**/api/**/workspace", async (route) => {
     await new Promise((resolve) => setTimeout(resolve, 900));
     await route.continue();
   });
@@ -266,9 +268,9 @@ test("source actions wait for workspace readiness after reload", async ({
   await expect(page.locator("#open-source")).toBeDisabled();
   await page.locator("#open-source").click();
   await expect(
-    page.getByRole("dialog", { name: "CUE workspace" }),
+    page.getByRole("dialog", { name: "KCL workspace" }),
   ).toBeVisible();
-  await expect(page.locator("#cue-editor")).toHaveValue(/package architecture/);
+  await expect(page.locator("#kcl-editor")).toHaveValue(/model: Project/);
 });
 
 test("bilingual meeting views show both languages side by side in the chosen order", async ({
@@ -312,7 +314,7 @@ test("bilingual meeting views show both languages side by side in the chosen ord
 });
 
 test('bilingual cards identify missing translations instead of duplicating English', async ({page}) => {
-  await page.route('**/api/workspace', async route => {
+  await page.route('**/api/**/workspace', async route => {
     const response=await route.fetch();
     const data=await response.json();
     data.model.nodes.patient.name={en:'Patient'};
@@ -344,18 +346,18 @@ test('automation catalog controls the actual browser and preserves validation', 
   await expect(page.locator('.graph-node')).toHaveCount(7);
   await call('browser_control',{client,action:'view',value:'list'});
   await expect(page.locator('#outline')).toBeVisible();
-  await call('browser_control',{client,action:'source_open',value:'identity.cue'});
+  await call('browser_control',{client,action:'source_open',value:'identity.k'});
   await expect(page.locator('#source-dialog')).toBeVisible();
   const before=await call('workspace_get');
-  const invalid=await request.post('/api/tools/call',{data:{name:'model_save',arguments:{file:'identity.cue',source:'invalid!!',revision:before.revision}}});
+  const invalid=await request.post('/api/tools/call',{data:{name:'model_save',arguments:{file:'identity.k',source:'invalid!!',revision:before.revision}}});
   expect(invalid.status()).toBe(422);
   expect((await call('workspace_get')).revision).toBe(before.revision);
   await call('browser_control',{client,action:'source_close'});
-  await call('browser_control',{client,action:'draft_set',file:'identity.cue',source:before.files['identity.cue']+'\n// automation draft'});
-  const draft=await call('browser_control',{client,action:'draft_get',file:'identity.cue'});
-  expect(draft.source).toContain('// automation draft');
-  await call('browser_control',{client,action:'draft_discard',file:'identity.cue'});
-  expect((await call('browser_control',{client,action:'draft_get',file:'identity.cue'})).source).toBe(before.files['identity.cue']);
+  await call('browser_control',{client,action:'draft_set',file:'identity.k',source:before.files['identity.k']+'\n# automation draft'});
+  const draft=await call('browser_control',{client,action:'draft_get',file:'identity.k'});
+  expect(draft.source).toContain('# automation draft');
+  await call('browser_control',{client,action:'draft_discard',file:'identity.k'});
+  expect((await call('browser_control',{client,action:'draft_get',file:'identity.k'})).source).toBe(before.files['identity.k']);
   const nativeNames=await page.evaluate(()=>window.sysgraf.tools.map(t=>t.name));
   expect(nativeNames).toEqual((await (await request.get('/api/tools')).json()).tools.map(t=>t.name));
 });
@@ -382,7 +384,7 @@ test('sgf CLI reads the running workspace and controls its browser', async ({pag
   await expect.poll(()=>page.evaluate(()=>Boolean(window.sysgraf))).toBe(true);
   const {stdout}=await execute('./target/debug/sgf',['--url',baseURL,'workspace_get']);
   const workspace=JSON.parse(stdout);
-  expect(workspace.files['identity.cue']).toContain('package architecture');
+  expect(workspace.files['identity.k']).toContain('model: Project');
   const client=await page.evaluate(()=>window.sysgraf.client);
   await execute('./target/debug/sgf',['--url',baseURL,'browser_locale','--json',JSON.stringify({client,value:'en-ja'})]);
   await expect(page.locator('#locale')).toHaveValue('en-ja');
@@ -393,10 +395,10 @@ test('native Chromium WebMCP accepts the full tool catalog', async ({baseURL})=>
   const browser=await chromium.launch({args:['--enable-features=WebMCP,WebMCPTesting']});
   try {
     const page=await browser.newPage();
-    await page.goto(baseURL);
+    await page.goto(baseURL+'/projects/demo');
     await expect.poll(()=>page.evaluate(()=>window.sysgraf?.native)).toBe(true);
     expect(await page.evaluate(()=>Boolean(document.modelContext||navigator.modelContext))).toBe(true);
-    expect(await page.evaluate(()=>window.sysgraf.tools.length)).toBe(41);
+    expect(await page.evaluate(async()=>(await document.modelContext.getTools()).length)).toBe(await page.evaluate(()=>window.sysgraf.tools.length));
     const result=await page.evaluate(async()=>{
       const native=document.modelContext||navigator.modelContext;
       const tool=(await native.getTools()).find(tool=>tool.name==='browser_locale');
@@ -437,25 +439,25 @@ test('automation covers draft authoring, history, proposals, navigation and pane
   await call('browser_chat_open');
   await expect(page.locator('#chat-panel')).toBeVisible();
   await call('browser_chat_close');
-  const source=before.files['identity.cue']+'\n// automated draft save\n';
-  await call('browser_draft_set',{file:'identity.cue',source});
-  expect((await call('browser_export',{file:'identity.cue'})).source).toBe(source);
-  await call('browser_draft_validate',{file:'identity.cue'});
+  const source=before.files['identity.k']+'\n# automated draft save\n';
+  await call('browser_draft_set',{file:'identity.k',source});
+  expect((await call('browser_export',{file:'identity.k'})).source).toBe(source);
+  await call('browser_draft_validate',{file:'identity.k'});
   await expect(page.locator('#proposal-banner')).toBeVisible();
   await call('browser_proposal_discard');
-  const saved=await call('browser_draft_save',{file:'identity.cue'});
+  const saved=await call('browser_draft_save',{file:'identity.k'});
   expect(saved.revision).not.toBe(before.revision);
-  await call('browser_history_open',{file:'identity.cue'});
+  await call('browser_history_open',{file:'identity.k'});
   await expect(page.locator('#small-dialog')).toBeVisible();
   await call('browser_source_close');
-  await call('browser_history_restore',{file:'identity.cue',revision:before.revision});
-  await expect(page.locator('#cue-editor')).toHaveValue(before.files['identity.cue']);
+  await call('browser_history_restore',{file:'identity.k',revision:before.revision});
+  await expect(page.locator('#kcl-editor')).toHaveValue(before.files['identity.k']);
   await call('browser_source_close');
-  await call('browser_draft_discard',{file:'identity.cue'});
-  await call('browser_module_create',{file:'automation.cue'});
-  expect((await call('browser_draft_get',{file:'automation.cue'})).source).toContain('package architecture');
-  await call('browser_draft_discard',{file:'automation.cue'});
-  const proposal=await call('proposal_create',{file:'identity.cue',source,revision:saved.revision,prompt:'Add WebAuthn',locale:'en'});
+  await call('browser_draft_discard',{file:'identity.k'});
+  await call('browser_module_create',{file:'automation.k'});
+  expect((await call('browser_draft_get',{file:'automation.k'})).source).toContain('model: Project');
+  await call('browser_draft_discard',{file:'automation.k'});
+  const proposal=await call('proposal_create',{file:'identity.k',source,revision:saved.revision,prompt:'Add WebAuthn',locale:'en'});
   await expect.poll(async()=>(await call('proposal_get',{id:proposal.id})).status,{timeout:20000}).toBe('ready');
   await call('browser_proposal_preview',{id:proposal.id});
   await expect(page.locator('#proposal-banner')).toBeVisible();

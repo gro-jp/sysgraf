@@ -23,3 +23,5 @@ Use CUE as the editable source, preserve authored text, and compile to a canonic
 CUE unification rejects conflicting constraints rather than silently overriding ownership. Users gain reusable definitions but must learn the language and install or bundle its CLI. Source round-tripping cannot be implemented by serializing the compiled JSON: that loses CUE intent. CUE does not solve graph performance, indexing, or AI context selection by itself.
 
 References: [CUE modules](https://cuelang.org/docs/reference/modules/), [unification](https://cuelang.org/docs/tour/basics/unification/), [Structurizr extension](https://docs.structurizr.com/dsl/cookbook/workspace-extension/), [Smithy model](https://smithy.io/2.0/spec/model.html).
+
+Superseded by [ADR 0009 — KCL model source](0009-kcl-model-source.md). CUE describes the historical v0.0.1 implementation.
