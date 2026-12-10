@@ -168,6 +168,7 @@ test('occurrence descriptions are bilingual, editable and independent of shared 
     await expect(page.locator(`[data-occurrence="${step}"]`)).toContainText('<script>literal</script>');
   }
   await page.reload();
+  await page.waitForFunction(()=>window.sysgraf);
   await expect(page.locator('[data-occurrence="before"]')).toContainText('State for before');
   const saved=await (await request.get(base+'/workspace')).json();
   expect(saved.model.nodes).toEqual(snapshot.model.nodes);
