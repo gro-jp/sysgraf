@@ -155,3 +155,40 @@ test('navigation releases the previous browser registration',async({page,request
     return result.browsers.some(browser=>browser.id===previous);
   }).toBe(false);
 });
+
+
+test('failed interview retries with its diagnostic and preserves answers across reload',async({page,request})=>{
+  test.setTimeout(60000);
+  const project=await (await request.post('/api/projects',{data:{name:'Retry evidence',description:'Keep this project description'}})).json();
+  await page.goto(`/projects/${project.id}`);
+  await expect(page.locator('#start-story')).toBeEnabled();
+  await page.waitForFunction(()=>Boolean(window.sysgraf));
+  const original=await page.evaluate(()=>window.sysgraf.call('workspace_get'));
+  await page.locator('#start-story').click();
+  await page.locator('#chat-input').fill('diagnostic-aware retry fixture; clarify repair');
+  await page.locator('#send-chat').click();
+  await expect(page.locator('#interview-question')).toHaveText('Reject blank titles?');
+  await page.locator('#interview-options [data-recommended="true"]').click();
+  await expect(page.locator('#interview-retry')).toBeVisible();
+  expect((await page.evaluate(()=>window.sysgraf.call('workspace_get'))).revision).toBe(original.revision);
+  await page.reload();
+  await expect(page.locator('#interview-retry')).toBeVisible();
+  await page.locator('#interview-retry').click();
+  await expect(page.locator('#interview-question')).toHaveText('Trim surrounding whitespace?');
+  await page.reload();
+  await expect(page.locator('#interview-question')).toHaveText('Trim surrounding whitespace?');
+  await page.locator('#interview-options [data-recommended="true"]').click();
+  await expect(page.locator('#proposal-banner')).toBeVisible();
+  expect((await page.evaluate(()=>window.sysgraf.call('workspace_get'))).revision).toBe(original.revision);
+  const decisions=await page.evaluate(()=>window.sysgraf.call('decision_list'));
+  expect(decisions.decisions.map(d=>d.selected.option_id)).toEqual(['reject','trim']);
+  await page.locator('#review-interview').click();
+  await page.locator('#apply-proposal').click();
+  await expect(page.locator('#proposal-banner')).toBeHidden();
+  await page.reload();
+  await expect(page.locator('#start-story')).toBeEnabled();
+  await page.waitForFunction(()=>Boolean(window.sysgraf));
+  const saved=await page.evaluate(()=>window.sysgraf.call('workspace_get'));
+  expect(saved.model.description).toEqual(original.model.description);
+  expect(saved.model.contexts.tasks.en).toBe('Tasks');
+});
