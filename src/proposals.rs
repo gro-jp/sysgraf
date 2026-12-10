@@ -211,37 +211,36 @@ pub(crate) async fn create(
             Ok::<_, ApiError>((combined, summary, proposed))
         }
         .await;
-        if let Some(job) = app.jobs.lock().await.get_mut(&job_id) {
-            match result {
-                Ok((changes, summary, model)) => {
-                    job.status = "ready".into();
-                    job.summary = summary;
-                    job.model = Some(model);
-                    if let Some((file, source)) = changes
-                        .iter()
-                        .find(|(_, source)| source.is_some())
-                        .or_else(|| changes.iter().next())
-                    {
-                        job.file = file.clone();
-                        job.source = source.clone().unwrap_or_default();
-                    }
-                    job.originals = changes
-                        .keys()
-                        .filter_map(|file| {
-                            before
-                                .get(file)
-                                .map(|source| (file.clone(), source.clone()))
-                        })
-                        .collect();
-                    job.changes = Some(changes);
+        proposal_records::complete(&app, &job_id, |job| match result {
+            Ok((changes, summary, model)) => {
+                job.status = "ready".into();
+                job.summary = summary;
+                job.model = Some(model);
+                if let Some((file, source)) = changes
+                    .iter()
+                    .find(|(_, source)| source.is_some())
+                    .or_else(|| changes.iter().next())
+                {
+                    job.file = file.clone();
+                    job.source = source.clone().unwrap_or_default();
                 }
-                Err(error) => {
-                    job.status = "failed".into();
-                    job.summary = error.1.into();
-                    job.detail = error.2;
-                }
+                job.originals = changes
+                    .keys()
+                    .filter_map(|file| {
+                        before
+                            .get(file)
+                            .map(|source| (file.clone(), source.clone()))
+                    })
+                    .collect();
+                job.changes = Some(changes);
             }
-        }
+            Err(error) => {
+                job.status = "failed".into();
+                job.summary = error.1.into();
+                job.detail = error.2;
+            }
+        })
+        .await;
     });
     Ok(Json(json!({"id":id})))
 }

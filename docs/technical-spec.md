@@ -49,11 +49,11 @@ Errors use `{error, detail}`. The browser translates `error`; original KCL/CLI d
 
 ## Codex proposal protocol
 
-One running refinement proposal is allowed per project; up to 20 job records are retained in memory. A job captures the base revision and selected module's draft, validates the candidate workspace, and starts the configured Codex executable without a shell.
+One running refinement proposal is allowed per project; up to 20 job records are retained in memory. Legacy and scoped proposal jobs are also published atomically under the project's `.sysgraf/proposals` directory before generation starts and before completed results become visible. A job captures the base revision and selected module's draft, validates the candidate workspace, and starts the configured Codex executable without a shell.
 
 The prompt includes all KCL files and the user request. The response JSON schema requires `kcl` (complete replacement selected module) and `summary`. Execution is ephemeral, in a temporary directory, with read-only sandboxing and user config ignored. Authentication still uses the installed CLI. Timeout: 240 seconds. The server validates generated source exactly as manual edits. No source is saved until acceptance; acceptance rechecks the revision.
 
-Job states: `running → ready → applied`, or `running → failed`. Server restart loses pending proposals. The chat UI surfaces CLI/validation failures. Conversations are independent change requests, not a persistent multi-turn Codex session.
+Job states: `running → ready → applied`, or `running → failed`. Completed proposals remain readable and reviewable by job ID after restart. A persisted running job without a live owner becomes an interrupted failure when read; generation is never automatically replayed. Acceptance still validates the captured revision and checkpoints the applied status after the source transaction. Failure to checkpoint after a source commit is reported as an uncertain commit, not retried automatically. The chat UI surfaces CLI/validation failures. Conversation transcript storage exists, but provider context and browser history integration are still in progress; requests currently remain independent.
 
 ## Browser rendering and offline behavior
 

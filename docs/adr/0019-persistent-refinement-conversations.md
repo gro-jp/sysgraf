@@ -20,4 +20,4 @@ Expose conversation list, read, start/follow-up, proposal review, apply and disc
 
 The model remains the authority for accepted architecture. Discarded proposals and failed requests remain visible evidence. Very long conversations can reach the provider context budget and require an explicitly new discussion; automatic summarization or retrieval of older turns is separate work.
 
-The storage/state-machine foundation is being implemented first. API integration, durable proposal artifacts, provider context assembly, browser restoration and end-to-end verification are required before this decision is marked accepted or the feature is released.
+The transcript storage/state-machine foundation and durable proposal artifacts are implemented first. Both existing generation paths retain completed proposals across restart, and orphaned running jobs become interrupted failures without replay. Conversation API integration, provider context assembly, browser restoration and end-to-end verification are required before this decision is marked accepted or the feature is released.

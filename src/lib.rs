@@ -4,6 +4,7 @@ mod direct_edits;
 mod interviews;
 pub mod model;
 mod projects;
+mod proposal_records;
 mod proposals;
 pub mod refinement_history;
 mod scenarios;
@@ -63,7 +64,7 @@ struct Snapshot {
     model: Value,
     revision: String,
 }
-#[derive(Clone, Serialize, Default)]
+#[derive(Clone, Serialize, Deserialize, Default)]
 struct Job {
     id: String,
     status: String,
@@ -387,6 +388,7 @@ async fn reserve_job(app: &App, job: Job) -> Result<()> {
     if jobs.values().any(|j| j.status == "running") {
         return Err(ApiError(StatusCode::CONFLICT, "busy", String::new()));
     }
+    proposal_records::save(app, &job).await?;
     if jobs.len() >= 20 {
         let done = jobs
             .iter()
@@ -437,22 +439,20 @@ async fn chat(State(app): State<App>, Json(input): Json<Chat>) -> Result<Json<Va
     let job_id = id.clone();
     tokio::spawn(async move {
         let result = run_codex(&app, &input, &files).await;
-        let mut jobs = app.jobs.lock().await;
-        if let Some(job) = jobs.get_mut(&job_id) {
-            match result {
-                Ok((source, summary, model)) => {
-                    job.status = "ready".into();
-                    job.source = source;
-                    job.summary = summary;
-                    job.model = Some(model);
-                }
-                Err(error) => {
-                    job.status = "failed".into();
-                    job.summary = error.1.into();
-                    job.detail = error.2;
-                }
+        proposal_records::complete(&app, &job_id, |job| match result {
+            Ok((source, summary, model)) => {
+                job.status = "ready".into();
+                job.source = source;
+                job.summary = summary;
+                job.model = Some(model);
             }
-        }
+            Err(error) => {
+                job.status = "failed".into();
+                job.summary = error.1.into();
+                job.detail = error.2;
+            }
+        })
+        .await;
     });
     Ok(Json(json!({"id":id})))
 }
@@ -531,31 +531,25 @@ async fn run_codex_json(app: &App, schema: &Value, prompt: &str) -> Result<Value
     Ok(response)
 }
 async fn job(State(app): State<App>, Path(id): Path<String>) -> Result<Json<Job>> {
-    app.jobs
-        .lock()
-        .await
-        .get(&id)
-        .cloned()
-        .map(Json)
-        .ok_or_else(|| ApiError(StatusCode::NOT_FOUND, "not_found", String::new()))
+    Ok(Json(proposal_records::get(&app, &id).await?))
 }
 async fn accept(State(app): State<App>, Path(id): Path<String>) -> Result<Json<Snapshot>> {
-    let job = app
-        .jobs
-        .lock()
-        .await
-        .get(&id)
-        .cloned()
-        .ok_or_else(|| fail("not_found", ""))?;
+    let mut job = proposal_records::get(&app, &id).await.map_err(|error| {
+        if error.1 == "not_found" {
+            fail("not_found", "")
+        } else {
+            error
+        }
+    })?;
     if job.status != "ready" {
         return Err(fail("not_ready", ""));
     }
-    let saved = if let Some(changes) = job.changes {
+    let saved = if let Some(changes) = job.changes.clone() {
         persist_changes(
             &app,
             BatchEdit {
                 changes,
-                revision: job.revision,
+                revision: job.revision.clone(),
             },
         )
         .await?
@@ -563,16 +557,24 @@ async fn accept(State(app): State<App>, Path(id): Path<String>) -> Result<Json<S
         persist(
             &app,
             Edit {
-                file: job.file,
-                source: job.source,
-                revision: job.revision,
+                file: job.file.clone(),
+                source: job.source.clone(),
+                revision: job.revision.clone(),
             },
         )
         .await?
     };
-    if let Some(j) = app.jobs.lock().await.get_mut(&id) {
-        j.status = "applied".into();
+    job.status = "applied".into();
+    if let Some(cached) = app.jobs.lock().await.get_mut(&id) {
+        *cached = job.clone();
     }
+    proposal_records::save(&app, &job).await.map_err(|error| {
+        ApiError(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "commit_uncertain",
+            error.2,
+        )
+    })?;
     Ok(Json(saved))
 }
 async fn history(State(app): State<App>) -> Result<Json<Value>> {
@@ -1526,6 +1528,123 @@ mod contract_tests {
             "codex_unavailable"
         );
     }
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn generated_proposals_survive_runtime_restart_for_both_provider_paths() {
+        for scoped in [false, true] {
+            let (_dir, mut app) = fixture().await;
+            let before = snapshot(&app).await.unwrap();
+            let source = format!("{}\n# durable proposal", before.files["identity.k"]);
+            let response = if scoped {
+                json!({"changes":[{"file":"identity.k","source":source}],"summary":"Durable scoped proposal"})
+            } else {
+                json!({"kcl":source,"summary":"Durable module proposal"})
+            };
+            fake_codex(
+                &mut app,
+                &format!("cat > response.json <<'RESULT'\n{response}\nRESULT"),
+            )
+            .await;
+            let input = if scoped {
+                json!({"scope":{"kind":"module","id":"identity.k"},"revision":before.revision,"prompt":"Refine identity","locale":"en"})
+            } else {
+                json!({"file":"identity.k","source":before.files["identity.k"],"revision":before.revision,"prompt":"Refine identity","locale":"en"})
+            };
+            let route = if scoped {
+                "/api/proposals/scoped"
+            } else {
+                "/api/chat"
+            };
+            let (status, created) = request(app.clone(), "POST", route, input).await;
+            assert_eq!(status, StatusCode::OK, "{created}");
+            let id = created["id"].as_str().unwrap();
+            let completed = tokio::time::timeout(Duration::from_secs(20), async {
+                loop {
+                    let (_, job) =
+                        request(app.clone(), "GET", &format!("/api/jobs/{id}"), Value::Null).await;
+                    if job["status"] != "running" {
+                        break job;
+                    }
+                    tokio::time::sleep(Duration::from_millis(20)).await;
+                }
+            })
+            .await
+            .unwrap();
+            assert_eq!(completed["status"], "ready", "{completed}");
+            app.jobs = Default::default();
+            let (status, restored) =
+                request(app.clone(), "GET", &format!("/api/jobs/{id}"), Value::Null).await;
+            assert_eq!(status, StatusCode::OK, "{restored}");
+            assert_eq!(restored, completed);
+            let (status, saved) = request(
+                app.clone(),
+                "POST",
+                &format!("/api/jobs/{id}/accept"),
+                json!({}),
+            )
+            .await;
+            assert_eq!(status, StatusCode::OK, "{saved}");
+            assert_eq!(saved["files"]["identity.k"], source);
+            app.jobs = Default::default();
+            let (_, restored) =
+                request(app.clone(), "GET", &format!("/api/jobs/{id}"), Value::Null).await;
+            assert_eq!(restored["status"], "applied");
+            assert_eq!(
+                request(app, "POST", &format!("/api/jobs/{id}/accept"), json!({}))
+                    .await
+                    .0,
+                StatusCode::UNPROCESSABLE_ENTITY
+            );
+        }
+    }
+    #[tokio::test]
+    async fn unfinished_proposals_recover_as_interrupted_without_replaying_generation() {
+        let (_dir, mut app) = fixture().await;
+        let before = read_files(&app).await.unwrap();
+        let id = Uuid::new_v4().to_string();
+        reserve_job(
+            &app,
+            Job {
+                id: id.clone(),
+                status: "running".into(),
+                revision: revision(&before),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+        app.jobs = Default::default();
+        let (status, result) =
+            request(app.clone(), "GET", &format!("/api/jobs/{id}"), Value::Null).await;
+        assert_eq!(status, StatusCode::OK, "{result}");
+        assert_eq!(result["status"], "failed");
+        assert_eq!(result["summary"], "proposal_interrupted");
+        assert_eq!(read_files(&app).await.unwrap(), before);
+    }
+    #[tokio::test]
+    async fn proposal_reservation_storage_failure_does_not_leave_a_running_job() {
+        let (_dir, app) = fixture().await;
+        tokio::fs::create_dir_all(app.root.join(".sysgraf"))
+            .await
+            .unwrap();
+        tokio::fs::write(app.root.join(".sysgraf/proposals"), "not a directory")
+            .await
+            .unwrap();
+        assert!(
+            reserve_job(
+                &app,
+                Job {
+                    id: Uuid::new_v4().to_string(),
+                    status: "running".into(),
+                    ..Default::default()
+                }
+            )
+            .await
+            .is_err()
+        );
+        assert!(app.jobs.lock().await.is_empty());
+    }
+
     #[cfg(unix)]
     #[tokio::test]
     async fn chat_job_lifecycle_acceptance_and_stale_acceptance() {

@@ -97,6 +97,8 @@ export const messages = {
   scope_summary: ["Editable: {editable} · Read-only: {readonly} · Omitted: {omitted}", "編集可能: {editable} ・参照のみ: {readonly} ・省略: {omitted}"],
   scope_files: ["Included and omitted modules", "含まれるモジュールと省略されるモジュール"],
   scope_editable: ["Editable source", "編集可能なソース"],
+  proposal_interrupted: ["Proposal generation was interrupted. Start a new request when ready.", "提案の生成が中断されました。準備ができたら新しいリクエストを開始してください。"],
+  proposal_storage: ["The proposal could not be saved. No model files were changed.", "提案を保存できませんでした。モデルファイルは変更されていません。"],
   proposal_no_changes: ["No changes proposed. Review the assistant’s explanation before trying again.", "変更の提案はありません。再試行する前にアシスタントの説明を確認してください。"],
   scope_readonly: ["Read-only context", "参照専用の情報"],
   scope_omitted: ["Source omitted from the request", "リクエストに含めないソース"],
