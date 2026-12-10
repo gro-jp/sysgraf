@@ -53,7 +53,7 @@ export function create({api,state,toast}){
     const sections=$('#spec-sections');sections.replaceChildren();
     const entries=bundle?.drafts.flatMap(draft=>draft.sections)||[];
     for(const section of entries.slice(0,limit)){
-      const article=el('article','','spec-section');const heading=el('h3');heading.append(columns(section.title));article.append(heading);
+      const article=el('article','','spec-section');const heading=el('h3');heading.tabIndex=-1;heading.append(columns(section.title));article.append(heading);
       article.append(el('p',`${t('spec_kind_'+section.kind)} · ${t(section.status==='proposed'?'spec_proposed':'spec_source_based')}`,'spec-basis'));
       const content=el('div','','spec-content');content.append(columns(section.content));article.append(content);
       const sources=el('div','','spec-sources');sources.append(el('span',t('spec_sources')));
@@ -121,8 +121,12 @@ export function create({api,state,toast}){
   $('#spec-download-markdown').addEventListener('click',()=>download('markdown').catch(report));
   $('#spec-download-json').addEventListener('click',()=>download('json').catch(report));
   $('#spec-evidence-select').addEventListener('change',event=>showEvidence(event.target.value));
-  function more(){limit+=30;render();}
+  function more(){
+    const firstNew=limit;limit+=30;render();
+    const heading=$('#spec-sections').querySelectorAll('article h3')[firstNew];
+    if(heading){heading.focus({preventScroll:true});heading.scrollIntoView({block:'center'});}
+  }
   function inspect(value){if(!bundle?.source.catalog.some(item=>key(item)===value))throw new Error(t('spec_reference'));showEvidence(value);$('#spec-evidence-panel').open=true;$('#spec-evidence').focus();}
   $('#spec-more').addEventListener('click',more);
-  return {open,close,generate,review,download,select,evidence:inspect,more,localize(){if(dialog.open)render();},viewState(){return {open:dialog.open,selected,jobs,sections:(bundle?.drafts.flatMap(draft=>draft.sections)||[]).slice(0,limit),sources:bundle?.source.catalog||[],evidence,artifact_hash:bundle?.artifact_hash,visibleSections:limit};}};
+  return {open,close,generate,review,download,select,evidence:inspect,more,localize(){if(dialog.open)render();},viewState(){return {open:dialog.open,selected,jobs,sections:(bundle?.drafts.flatMap(draft=>draft.sections)||[]).slice(0,limit),sources:bundle?.source.catalog||[],evidence,artifact_hash:bundle?.artifact_hash,visibleSections:Math.min(limit,bundle?.drafts.reduce((total,draft)=>total+draft.sections.length,0)||0)};}};
 }

@@ -6,7 +6,7 @@ Versions are sequential release numbers, not semantic-version compatibility prom
 
 - Generate persistent, project-owned specification drafts through local Codex using bounded semantic batches. Retain exact KCL/model inputs and all interview alternatives and answers with revision and provenance fingerprints.
 - Reject unknown references and incomplete source coverage; keep generated text explicitly unreviewed. Expose generation, status, listing and complete source bundles through project HTTP APIs, `sgf`, MCP and WebMCP.
-- Review generated specifications in all four language modes, inspect captured evidence from citations, and download self-contained Markdown or complete JSON bundles. Record review against the exact artifact fingerprint; clearly identify earlier captured revisions. Keep all panel actions available to browser agents. Preserve citation focus while other generation jobs run.
+- Review generated specifications in all four language modes, inspect captured evidence from citations, and download self-contained Markdown or complete JSON bundles. Record review against the exact artifact fingerprint; clearly identify earlier captured revisions. Keep all panel actions available to browser agents. Preserve citation focus while other generation jobs run, and move keyboard focus to newly revealed sections during pagination.
 - Limits: semantic batches do not extract arbitrary KCL checks; a single oversized record fails explicitly. Structural reference coverage does not certify prose, and generated test descriptions are not executed tests. Typed contracts and code generation remain unfinished.
 
 ## v0.0.10 — 2026-12-11

@@ -103,6 +103,7 @@ test('browser agents use the same specification panel, review and download contr
   const state=await call('browser_specification_state');
   expect(state.open).toBe(true);expect(state.selected).toBeTruthy();
   expect(state.sections.length).toBeGreaterThan(0);
+  expect(state.visibleSections).toBe(state.sections.length);
   const reference=state.sources[0];
   await call('browser_specification_evidence',{value:JSON.stringify([reference.kind,reference.id])});
   await expect(page.locator('#spec-evidence-panel')).toHaveAttribute('open','');
@@ -160,4 +161,21 @@ test('polling preserves citation focus and does not download unchanged captured 
   await expect.poll(()=>polls).toBeGreaterThanOrEqual(3);
   await expect(citation).toBeFocused();
   expect(bundles).toBe(0);
+});
+
+test('showing more specification sections moves keyboard focus to the newly revealed content',async({page,request})=>{
+  const fixture=await project(request);
+  const edited=await request.post(fixture.base+'/edits/save',{data:{revision:fixture.saved.revision,edits:[{path:['name','en'],value:'Specification pagination fixture'}]}});
+  expect(edited.ok(),await edited.text()).toBe(true);
+  await page.goto(`/projects/${fixture.id}`);
+  await page.locator('#open-specifications').click();
+  await page.locator('#spec-generate').click();
+  await expect(page.locator('#spec-status')).toContainText('Unreviewed draft');
+  await expect(page.locator('#spec-sections article')).toHaveCount(30);
+  await page.locator('#spec-more').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#spec-sections article')).toHaveCount(35);
+  await expect(page.locator('#spec-sections article').nth(30).locator('h3')).toBeFocused();
+  await expect(page.locator('#spec-sections article').nth(30).locator('h3')).toBeInViewport();
+  await expect(page.locator('#spec-more')).toBeHidden();
 });
