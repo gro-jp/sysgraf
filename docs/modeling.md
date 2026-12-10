@@ -48,6 +48,12 @@ Choose **Swimlanes** to group elements by type vertically and follow logical flo
 
 The horizontal axis shows dependency order, not elapsed duration. Loop members share a step. Authored scenarios can repeat the same concept at distinct steps; choose a scenario to use its explicit order. Generated interactive wireframes are not implemented yet. See [ADR 0010](adr/0010-event-modeling-projections.md).
 
+### Follow a screen-to-event workflow
+
+For a complete public example, create an empty project and save [task-scenario.k](examples/task-scenario.k) as its `workspace.k`. Choose **Swimlanes**, then the **Add and finish a task** scenario. Read left to right: the screen submits a command, a domain event records the result, the read model updates, and the screen appears again with its new state. These are repeated occurrences of shared concepts, not duplicated domain definitions.
+
+Select a screen occurrence to inspect its full sketch. The card shows a compact preview; the inspector shows every element. Edit existing titles, labels and example values through the inspector, review the source change, then save. A shared sketch affects inheriting occurrences; an occurrence override changes only that point in the story. Sketches illustrate the intended interface and do not execute form actions.
+
 ## Tree and Cards
 
 **Tree** groups elements by owning bounded context, then intent. **Shared elements** contains concepts without an intent assignment. Expand or collapse a group with its disclosure label, or use **Expand all** and **Collapse all**. Collapsed groups are remembered per project. Search opens matching groups; selecting an element through automation reveals its ancestors.
