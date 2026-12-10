@@ -1,11 +1,13 @@
 pub mod automation;
 mod decisions;
+mod direct_edits;
 mod interviews;
 pub mod model;
 mod projects;
 mod proposals;
 mod scenarios;
 pub mod scope;
+pub mod source_edits;
 mod story_context;
 mod transactions;
 mod ui;
@@ -147,10 +149,13 @@ async fn model_worker_result(app: &App, files: &Files, index: bool) -> Result<Va
         }
     }
     let input = serde_json::to_vec(files).map_err(io)?;
+    run_model_worker(app, input, if index { Some("--index") } else { None }).await
+}
+async fn run_model_worker(app: &App, input: Vec<u8>, mode: Option<&str>) -> Result<Value> {
     let evaluation = async {
         let mut command = Command::new(&app.model_worker);
-        if index {
-            command.arg("--index");
+        if let Some(mode) = mode {
+            command.arg(mode);
         }
         let mut child = command
             .stdin(std::process::Stdio::piped())
@@ -650,6 +655,8 @@ fn router(app: App) -> Router {
         .route("/api/scope", post(scope_preview))
         .route("/api/preview", post(preview))
         .route("/api/save", post(save))
+        .route("/api/edits/preview", post(direct_edits::preview))
+        .route("/api/edits/save", post(direct_edits::save))
         .route("/api/changes/preview", post(preview_changes))
         .route("/api/changes/save", post(save_changes))
         .route("/api/chat", post(chat))
@@ -912,6 +919,104 @@ mod contract_tests {
             .0,
             StatusCode::UNPROCESSABLE_ENTITY
         );
+    }
+
+    #[tokio::test]
+    async fn direct_edits_preview_save_and_reject_stale_or_invalid_requests() {
+        let (_dir, app) = fixture().await;
+        let before = snapshot(&app).await.unwrap();
+        let input = json!({"revision":before.revision,"edits":[
+            {"path":["nodes","patient","name","ja"],"value":"利用者"},
+            {"path":["nodes","patient","properties","note"],"value":"Direct edit"}
+        ]});
+        let (status, preview) =
+            request(app.clone(), "POST", "/api/edits/preview", input.clone()).await;
+        assert_eq!(status, StatusCode::OK, "{preview}");
+        assert_eq!(preview["model"]["nodes"]["patient"]["name"]["ja"], "利用者");
+        assert_eq!(
+            preview["model"]["nodes"]["patient"]["properties"]["note"],
+            "Direct edit"
+        );
+        assert_eq!(preview["revision"], before.revision);
+        assert!(preview["changes"]["identity.k"].is_string());
+        assert_eq!(read_files(&app).await.unwrap(), before.files);
+        let (status, saved) = request(app.clone(), "POST", "/api/edits/save", input.clone()).await;
+        assert_eq!(status, StatusCode::OK, "{saved}");
+        assert_eq!(saved["model"], preview["model"]);
+        assert!(
+            app.root
+                .join(format!(".sysgraf/history/{}.json", before.revision))
+                .exists()
+        );
+        for endpoint in ["/api/edits/preview", "/api/edits/save"] {
+            assert_eq!(
+                request(app.clone(), "POST", endpoint, input.clone())
+                    .await
+                    .0,
+                StatusCode::CONFLICT
+            );
+        }
+        let saved_files = read_files(&app).await.unwrap();
+        let invalid = json!({"revision":saved["revision"],"edits":[
+            {"path":["nodes","patient","name","en"],"value":"Should not save"},
+            {"path":["nodes","patient","context"],"value":"missing"}
+        ]});
+        assert_eq!(
+            request(app.clone(), "POST", "/api/edits/save", invalid)
+                .await
+                .0,
+            StatusCode::UNPROCESSABLE_ENTITY
+        );
+        assert_eq!(read_files(&app).await.unwrap(), saved_files);
+    }
+
+    #[tokio::test]
+    async fn direct_edit_tools_share_preview_and_transaction_conflicts() {
+        let (_dir, app) = fixture().await;
+        let before = snapshot(&app).await.unwrap();
+        let input = |value: &str| json!({"revision":before.revision,"edits":[{"path":["nodes","patient","name","en"],"value":value}]});
+        let (status, preview) = request(
+            app.clone(),
+            "POST",
+            "/api/tools/call",
+            json!({"name":"model_edits_preview","arguments":input("Tool preview")}),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{preview}");
+        assert_eq!(
+            preview["model"]["nodes"]["patient"]["name"]["en"],
+            "Tool preview"
+        );
+        assert_eq!(read_files(&app).await.unwrap(), before.files);
+        let (first, second) = tokio::join!(
+            request(
+                app.clone(),
+                "POST",
+                "/api/tools/call",
+                json!({"name":"model_edits_save","arguments":input("First")})
+            ),
+            request(
+                app.clone(),
+                "POST",
+                "/api/tools/call",
+                json!({"name":"model_edits_save","arguments":input("Second")})
+            )
+        );
+        let (winner, loser) = if first.0 == StatusCode::OK {
+            (first, second)
+        } else {
+            (second, first)
+        };
+        assert_eq!(winner.0, StatusCode::OK, "{}", winner.1);
+        let winner = winner.1;
+        assert_eq!(loser.0, StatusCode::CONFLICT);
+        let saved = snapshot(&app).await.unwrap();
+        assert_eq!(saved.model, winner["model"]);
+        for (file, source) in &before.files {
+            if file != "identity.k" {
+                assert_eq!(&saved.files[file], source);
+            }
+        }
     }
 
     #[tokio::test]

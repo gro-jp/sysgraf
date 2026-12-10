@@ -27,3 +27,5 @@ ADRs record choices, alternatives, and consequences. Current mechanics belong in
 - [0015 — Interview context retrieval](0015-interview-context-retrieval.md)
 
 - [0016 — Multi-module story proposals](0016-multi-module-story-proposals.md)
+
+- [0017 — Source-preserving direct model edits](0017-direct-model-edits.md)

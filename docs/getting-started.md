@@ -37,6 +37,18 @@ Select a card to read its explanation, inspect its properties, and follow relate
 - Use Tab and Enter to select cards. **Outline** presents the same model in a readable table.
 - Choose **日本語** to switch the interface and example model labels to Japanese.
 
+### Edit a card
+
+Select a card in any view, then choose **Edit card**. Change its English/Japanese name or description, edit existing properties, or add a property. Both languages remain visible, with the selected language order first. Select **Validate changes**, review the generated source changes, then **Save changes**. Saving updates every view of the shared concept. Escape closes the editor without saving.
+
+![Japanese-first bilingual card editor on a touch screen](screenshots/card-editor.png)
+
+Save or discard source drafts and finish any proposal preview before opening the card editor. Ambiguous or computed KCL ownership still requires source editing. If another writer changes the project, saving fails with a revision conflict and retains your form input.
+
+### Adjust connections and scenario order
+
+In the card inspector, select **Edit relationship** beneath a connection to choose its source/destination and edit its bilingual label. In **Swimlanes**, choose an authored scenario and select a card. The inspector lists each occurrence of that concept and its transitions. **Edit scenario step** changes that occurrence's logical order or referenced element. Equal orders remain parallel. **Edit scenario transition** chooses from occurrence IDs, so two appearances of the same screen stay distinguishable. Every form uses **Validate changes**, source review, then **Save changes**.
+
 ## 4. Make a small source change
 
 Open **KCL source** and choose `identity.k`. Change an English description. Select **Validate & preview**. Invalid KCL produces a diagnostic and leaves the saved model unchanged.

@@ -1,0 +1,200 @@
+import {t,translate,locale,label} from './i18n.js';
+const $=selector=>document.querySelector(selector);
+let ctx,base,nodeId,scenarioId='',kind='node',fields=[],candidate=null,busy=false,initialized=false;
+function blocked() {
+  if(ctx.state.offline)return 'offline';
+  if(Object.keys(ctx.state.drafts).length)return 'model_edits_drafts';
+  if(ctx.state.proposal)return 'model_edits_proposal';
+  return null;
+}
+function invalidate() {
+  candidate=null;
+  $('#model-edit-save').disabled=true;
+  $('#model-edit-review').hidden=true;
+  $('#model-edit-status').textContent='';
+}
+function field(parent,path,title,value,multiline=false,lang=null,options=null) {
+  const label=document.createElement('label');
+  const input=document.createElement(options?'select':multiline?'textarea':'input');
+  input.id=`model-field-${fields.length}`;
+  if(options)for(const [id,name] of options){const option=document.createElement('option');option.value=id;option.textContent=name;input.append(option);}
+  input.value=value??'';
+  if(lang)input.lang=lang;
+  if(multiline)input.rows=3;
+  label.htmlFor=input.id;label.textContent=title;
+  parent.append(label,input);
+  fields.push({path,input,label,original:value,options});
+}
+function setBusy(value) {
+  busy=value;
+  $('#model-edit-fields').disabled=value;
+  $('#model-edit-validate').disabled=value;
+  $('#model-edit-save').disabled=value||!candidate;
+}
+function status(message) {$('#model-edit-status').textContent=message;}
+function edits() {
+  return fields.filter(({input,original,created})=>created||input.value!==String(original??''))
+    .map(({path,input})=>({path,value:input.type==='number'?Number(input.value):input.value}));
+}
+async function validate(event) {
+  event.preventDefault();
+  if(busy)return;
+  invalidate();
+  const reason=blocked();if(reason){status(t(reason));return;}
+  if(fields.some(({input})=>!input.checkValidity())){status(t('invalid_edit_value'));return;}
+  const changes=edits();
+  if(!changes.length){status(t('model_edits_empty'));return;}
+  setBusy(true);status(t('working'));
+  try {
+    candidate=await ctx.api('/api/edits/preview',{revision:base.revision,edits:changes});
+    const sources=$('#model-edit-sources');sources.replaceChildren();
+    for(const [file,source] of Object.entries(candidate.changes)) {
+      const title=document.createElement('h3');title.textContent=file;
+      const code=document.createElement('pre');code.textContent=source;code.tabIndex=0;
+      sources.append(title,code);
+    }
+    $('#model-edit-review').hidden=false;
+    status(t('model_edits_ready'));
+  } catch(error){candidate=null;status(error.message);}
+  finally{setBusy(false);}
+}
+async function save() {
+  if(busy||!candidate)return;
+  const reason=blocked();if(reason){status(t(reason));return;}
+  setBusy(true);status(t('working'));
+  try {
+    const result=await ctx.api('/api/changes/save',{revision:candidate.revision,changes:candidate.changes});
+    ctx.setSnapshot(result);$('#model-edit-dialog').close();ctx.toast(t('model_edits_saved'));
+  }catch(error){status(error.message);}
+  finally{setBusy(false);}
+}
+function addProperty() {
+  const key=$('#model-edit-key').value.trim();
+  if(!key||fields.some(item=>item.path[2]==='properties'&&item.path[3]===key)){
+    status(t('duplicate_property'));return;
+  }
+  const value=$('#model-edit-value').value;
+  field($('#model-edit-properties'),['nodes',nodeId,'properties',key],key,undefined);
+  fields.at(-1).created=true;fields.at(-1).input.value=value;
+  $('#model-edit-key').value='';$('#model-edit-value').value='';
+  invalidate();fields.at(-1).input.focus();
+}
+export function open(context,id,targetKind='node',scope='') {
+  if(busy)return;
+  ctx=context;
+  const reason=blocked();if(reason){ctx.toast(t(reason));return;}
+  const model=ctx.state.snapshot.model;
+  const node=['step','transition'].includes(targetKind)?model.scenarios?.[scope]?.[targetKind==='step'?'steps':'transitions'][id]:model[targetKind==='link'?'links':'nodes'][id];if(!node)return;
+  kind=targetKind;scenarioId=scope;
+  base=ctx.state.snapshot;nodeId=id;fields=[];
+  if(!initialized){
+    initialized=true;
+    $('#model-edit-dialog').addEventListener('close',()=>{
+      if($('#model-edit-dialog').open)return;
+      const step=[...document.querySelectorAll('[data-edit-step]')].find(button=>button.dataset.editStep===nodeId);
+      if(kind==='step'&&step){step.focus();return;}
+      const transition=[...document.querySelectorAll('[data-edit-transition]')].find(button=>button.dataset.editTransition===nodeId);
+      if(kind==='transition'&&transition){transition.focus();return;}
+      const relationship=[...document.querySelectorAll('[data-edit-link]')].find(button=>button.dataset.editLink===nodeId);
+      (kind==='link'&&relationship?relationship:$('#edit-card'))?.focus();
+    });
+    $('#model-edit-close').addEventListener('click',()=>$('#model-edit-dialog').close());
+    $('#model-edit-form').addEventListener('submit',validate);
+    $('#model-edit-form').addEventListener('input',invalidate);
+    $('#model-edit-save').addEventListener('click',save);
+    $('#model-edit-add').addEventListener('click',addProperty);
+  }
+  const values=$('#model-edit-values'),properties=$('#model-edit-properties');
+  values.replaceChildren();properties.replaceChildren();
+  const languages=locale.startsWith('ja')?['ja','en']:['en','ja'];
+  $('#model-edit-title').dataset.i18n=kind==='step'?'edit_step':kind==='transition'?'edit_transition':kind==='link'?'edit_relationship':'edit_card';
+  $('#model-edit-fields .property-add').hidden=kind!=='node';
+  if(kind==='step'){
+    const options=Object.entries(base.model.nodes).map(([id,node])=>[id,`${label(node.name)} · ${id}`]);
+    field(values,['scenarios',scope,'steps',id,'node'],t('step_node'),node.node,false,null,options);
+    field(values,['scenarios',scope,'steps',id,'order'],t('step_order'),node.order);
+    const input=fields.at(-1).input;input.type='number';input.min='1';input.max='100000';input.step='1';input.required=true;
+  }
+  if(kind==='link'||kind==='transition'){
+    const options=kind==='transition'?Object.entries(base.model.scenarios[scope].steps).map(([id,step])=>[id,`${step.order} · ${label(base.model.nodes[step.node].name)} · ${id}`]):Object.entries(base.model.nodes).map(([id,node])=>[id,`${label(node.name)} · ${id}`]);
+    for(const key of ['from','to'])field(values,kind==='transition'?['scenarios',scope,'transitions',id,key]:['links',id,key],t(`${key}_${kind==='transition'?'occurrence':'element'}`),node[key],false,null,options);
+  }
+  for(const key of kind==='step'?[]:['link','transition'].includes(kind)?['label']:['name','description']){
+    const group=document.createElement('div');group.className='model-edit-languages';values.append(group);
+    for(const lang of languages){
+      const column=document.createElement('div');column.dataset.lang=lang;group.append(column);
+      field(column,kind==='transition'?['scenarios',scope,'transitions',id,key,lang]:[kind==='link'?'links':'nodes',id,key,lang],`${t(key==='label'?'relationship_label':key)} · ${lang==='en'?'English':'日本語'}`,node[key]?.[lang],key==='description',lang);
+    }
+  }
+  for(const [key,value] of Object.entries(kind==='node'?node.properties||{}:{}))field(properties,['nodes',id,'properties',key],key,value);
+  $('#model-edit-key').value='';$('#model-edit-value').value='';
+  invalidate();setBusy(false);translate($('#model-edit-dialog'));
+  $('#model-edit-dialog').showModal();fields[0]?.input.focus();
+}
+
+export function formState() {
+  return {open:$('#model-edit-dialog').open,node:kind==='node'?nodeId??null:null,target:{kind,id:nodeId??null,...(scenarioId?{scenario:scenarioId}:{})},revision:base?.revision??null,busy,ready:$('#model-edit-dialog').open&&Boolean(candidate),status:$('#model-edit-status').textContent,
+    fields:fields.map(({path,input,options})=>({id:input.id,path,value:input.value,...(options?{options:[...input.options].map(option=>({value:option.value,label:option.textContent}))}:{})}))};
+}
+export async function control(context,action,args) {
+  if(action==='card_edit_state')return formState();
+  if(busy)throw new Error(t('working'));
+  const openKinds={card_edit_open:'node',relationship_edit_open:'link',step_edit_open:'step',transition_edit_open:'transition'};
+  if(Object.hasOwn(openKinds,action)){
+    ctx=context;const reason=blocked();if(reason)throw new Error(t(reason));
+    const kind=openKinds[action];open(context,args.value,kind,['step','transition'].includes(kind)?args.id:'');return formState();
+  }
+  if(!$('#model-edit-dialog').open)throw new Error(t('invalid_arguments'));
+  switch(action){
+    case 'card_edit_close':$('#model-edit-dialog').close();break;
+    case 'card_edit_set':{
+      const field=fields.find(field=>field.input.id===args.id);
+      if(!field||(field.options&&!field.options.some(([id])=>id===args.value)))throw new Error(t('invalid_arguments'));
+      field.input.value=args.value;invalidate();break;
+    }
+    case 'card_edit_property':{
+      if(kind!=='node')throw new Error(t('invalid_arguments'));
+      $('#model-edit-key').value=args.id;$('#model-edit-value').value=args.value;
+      const count=fields.length;addProperty();
+      if(fields.length===count)throw new Error($('#model-edit-status').textContent);
+      break;
+    }
+    case 'card_edit_validate':
+      await validate({preventDefault(){}});
+      if(!candidate)throw new Error($('#model-edit-status').textContent);
+      break;
+    case 'card_edit_save':
+      if(!candidate)throw new Error(t('model_edits_empty'));
+      await save();
+      if($('#model-edit-dialog').open)throw new Error($('#model-edit-status').textContent);
+      break;
+    default:throw new Error(t('invalid_arguments'));
+  }
+  return formState();
+}
+
+
+export function localize() {
+  if(!$('#model-edit-dialog').open)return;
+  translate($('#model-edit-dialog'));
+  const first=locale.startsWith('ja')?'ja':'en';
+  for(const group of document.querySelectorAll('.model-edit-languages')){
+    const columns=[...group.children];
+    columns.sort((left,right)=>(left.dataset.lang===first?-1:1)-(right.dataset.lang===first?-1:1));
+    group.append(...columns);
+  }
+  for(const field of fields){
+    if(field.input.lang){
+      const lang=field.input.lang;const key=field.path.at(-2);field.label.textContent=`${t(key==='label'?'relationship_label':key)} · ${lang==='en'?'English':'日本語'}`;
+    }
+  }
+  for(const field of fields.filter(field=>field.options)){
+    field.label.textContent=t(field.path.at(-1)==='node'?'step_node':`${field.path.at(-1)}_${kind==='transition'?'occurrence':'element'}`);
+    for(const option of field.input.options){
+      const step=kind==='transition'?base.model.scenarios[scenarioId].steps[option.value]:null;
+      option.textContent=step?`${step.order} · ${label(base.model.nodes[step.node].name)} · ${option.value}`:`${label(base.model.nodes[option.value].name)} · ${option.value}`;
+    }
+  }
+  for(const field of fields.filter(field=>field.input.type==='number'))field.label.textContent=t('step_order');
+  if(candidate&&!busy)status(t('model_edits_ready'));
+}

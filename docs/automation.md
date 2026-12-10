@@ -29,6 +29,8 @@ Use `sgf project_list` or `sgf project_create --json '{"name":"Appointments"}'` 
 
 For coordinated edits, `model_changes_preview` and `model_changes_save` accept `{changes: {"module.k": "complete source", "obsolete.k": null}, revision}`. Preview checks the combined result; save publishes the complete validated set with history and revision conflict detection.
 
+For individual model fields, `model_edits_preview` and `model_edits_save` accept `{revision, edits: [{path: ["nodes", "patient", "name", "ja"], value: "利用者"}]}`. Paths identify model keys, not filenames. Preview returns the compiled candidate and complete changed modules for review. Save checks the revision again under the transaction lock and backs up the previous source. Up to 100 edits are validated together. Literal fields and missing leaf keys in literal maps can be edited; ambiguous ownership and computed parent maps require source editing. Existing comments and unrelated source remain intact. These operations do not include unsaved browser drafts.
+
 Read `workspace_get` to obtain current source and revision. Send `{file, source, revision}` to `model_preview`, then `model_save` when ready. `model_save` also creates new modules; it preserves other source files. Do not generate authored KCL by round-tripping exported JSON: that loses comments, constraints and references.
 
 ## MCP clients
@@ -64,6 +66,7 @@ Client configuration formats differ; the process command is always `sgf mcp`. It
 | Read/export decision ADRs | `decision_list`, `decision_export` | None / optional `id`, `locale` (four modes), `format` (`markdown` or `json`) |
 | Decision panel | `browser_decisions_open`, `browser_decisions_close` | None |
 | Read/export all KCL and graph | `workspace_get`, `model_export` | None |
+| Preview/save model fields | `model_edits_preview`, `model_edits_save` | `revision`, `edits` (path/value array) |
 | Validate/save/create module | `model_preview`, `model_save` | `file`, `source`, `revision` |
 | Generate proposal | `proposal_create` | Edit fields plus `prompt`, `locale` (`en` or `ja`) |
 | Poll/apply/discard proposal | `proposal_get`, `proposal_apply`, `proposal_discard` | `id` |
@@ -72,6 +75,11 @@ Client configuration formats differ; the process command is always `sgf mcp`. It
 | Inspect/reload view | `browser_state`, `browser_refresh` | Optional `client` |
 | Language order | `browser_locale` | `value`: `en`, `ja`, `en-ja`, `ja-en` |
 | Focus/filter | `browser_context`, `browser_intent`, `browser_search` | `value`: context ID (`all` supported), intent ID (empty clears), search text |
+| Open relationship form | `browser_relationship_edit_open` | Link ID in `value`; shared `browser_card_edit_*` controls operate on the form |
+| Open scenario form | `browser_step_edit_open`, `browser_transition_edit_open` | Scenario ID in `id`, occurrence/transition ID in `value`; shared form controls apply |
+| Open/read card form | `browser_card_edit_open`, `browser_card_edit_state` | Node ID in `value` / none |
+| Edit card form | `browser_card_edit_set`, `browser_card_edit_property` | Field ID from form state and `value` / new property key in `id` and `value` |
+| Validate/save/close card form | `browser_card_edit_validate`, `browser_card_edit_save`, `browser_card_edit_close` | None; saving requires validation after the last edit |
 | Inspect element | `browser_select`, `browser_details_close` | Node ID in `value` / none |
 | Map/outline, labels | `browser_view`, `browser_labels` | `value`: `graph`/`list`, or `true`/`false` as strings |
 | Navigate canvas | `browser_fit`, `browser_zoom`, `browser_pan` | None / `value`: `in`/`out` / numeric `x`, `y` screen deltas |

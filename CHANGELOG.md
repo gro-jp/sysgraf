@@ -2,6 +2,14 @@
 
 Versions are sequential release numbers, not semantic-version compatibility promises. Each entry describes what users can do differently and what still needs work.
 
+## v0.0.10 — 2026-12-11
+
+- Edit card names, descriptions and properties with ordered English/Japanese fields. Validate and review source changes before saving; preserve unsaved form values on revision conflicts.
+- Change relationship endpoints and bilingual labels from the inspector. Edit scenario occurrence order/referenced concepts and transitions between repeated occurrences; redraw all projections from the same model.
+- Preserve authored KCL outside selected values using AST source locations. Insert missing literal-map fields, reject ambiguous/computed ownership, and validate complete edits in an isolated worker before atomic publication.
+- Expose direct edits and all form controls through HTTP, `sgf`, MCP and WebMCP. Retain source drafts by requiring their resolution before direct UI editing.
+- Limits: create/remove concepts, properties or occurrences through source or the assistant; scenario occurrence descriptions still use source editing. Compilation remains whole-project, and typed design artifacts, specification export and code generation remain unfinished.
+
 ## v0.0.9 — 2026-12-11
 
 - Generate a story across multiple KCL modules, including replacements and explicit deletions within retrieved context ownership. Validate and accept the whole change set atomically.

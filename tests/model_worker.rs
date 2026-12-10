@@ -57,3 +57,50 @@ fn isolated_indexer_parses_ownership_without_executing_configuration() {
     let index: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
     assert_eq!(index["modules"]["dynamic.k"]["opaque"], true);
 }
+
+#[test]
+fn isolated_editor_returns_validated_source_and_rejects_invalid_batches() {
+    fn edit(value: serde_json::Value) -> std::process::Output {
+        let mut child = Command::new(env!("CARGO_BIN_EXE_sgf-model"))
+            .arg("--edit")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        child
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(value.to_string().as_bytes())
+            .unwrap();
+        child.wait_with_output().unwrap()
+    }
+    let files = serde_json::json!({"workspace.k":"# authored comment\nmodel: Project {version: 1, name: {en: \"Test\"}, description: {en: \"Model\"}, contexts: {}, nodes: {}, links: {}}\n"});
+    let output =
+        edit(serde_json::json!({"files":files,"edits":[{"path":["name","ja"],"value":"テスト"}]}));
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let result: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(result["model"]["name"]["ja"], "テスト");
+    assert!(
+        result["files"]["workspace.k"]
+            .as_str()
+            .unwrap()
+            .starts_with("# authored comment\n")
+    );
+    for edits in [
+        serde_json::json!([]),
+        serde_json::json!([{"path":["name","en"],"value":42}]),
+        serde_json::json!([{"path":["name","ja"],"value":"新"},{"path":["links","bad"],"value":{"from":"missing","to":"missing","label":{"en":"bad"}}}]),
+        serde_json::json!([{"path":["name","ja"]}]),
+        serde_json::json!([{"path":[],"value":{}}]),
+    ] {
+        let output = edit(serde_json::json!({"files":files,"edits":edits}));
+        assert!(!output.status.success());
+        assert!(output.stdout.is_empty());
+    }
+}

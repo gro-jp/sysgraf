@@ -47,6 +47,7 @@ let graph,
   scenarioControls,
   graphModule,
   editor,
+  modelEditor,
   interviews,
   decisions,
   toastTimer,
@@ -402,8 +403,8 @@ function renderDetails() {
   body.append(props);
   const links = element("div", "detail-section");
   links.append(element("h4", "", t("relationships")));
-  for (const l of Object.values(state.model.links).filter(
-    (l) => l.from === state.selected || l.to === state.selected,
+  for (const [linkId,l] of Object.entries(state.model.links).filter(
+    ([,l]) => l.from === state.selected || l.to === state.selected,
   )) {
     const outgoing = l.from === state.selected,
       other = outgoing ? l.to : l.from,
@@ -417,11 +418,43 @@ function renderDetails() {
       element("span", "", label(state.model.nodes[other]?.name)),
     );
     b.addEventListener("click", () => select(other));
-    links.append(b);
+    const row=element('div','relationship-item');
+    const edit=element('button','text-button',t('edit_relationship'));
+    edit.type='button';edit.dataset.editLink=linkId;edit.disabled=state.offline;
+    edit.setAttribute('aria-label',`${t('edit_relationship')}: ${label(l.label)}`);
+    edit.addEventListener('click',async()=>{modelEditor=await import('./model-editor.js');modelEditor.open({state,api,setSnapshot,toast},linkId,'link');});
+    row.append(b,edit);links.append(row);
   }
   if (links.children.length === 1)
     links.append(element("p", "", t("no_links")));
   body.append(links);
+  const scenario=state.model.scenarios?.[state.scenario];
+  if(scenario){
+    const section=element('div','detail-section');
+    section.append(element('h4','',t('scenario_steps')));
+    for(const [stepId,step] of Object.entries(scenario.steps).filter(([,step])=>step.node===state.selected).sort((a,b)=>a[1].order-b[1].order)){
+      const button=element('button','relationship-button',`${t('edit_step')} · ${step.order} · ${stepId}`);
+      button.type='button';button.dataset.editStep=stepId;button.disabled=state.offline;
+      button.addEventListener('click',async()=>{modelEditor=await import('./model-editor.js');modelEditor.open({state,api,setSnapshot,toast},stepId,'step',state.scenario);});
+      section.append(button);
+    }
+    const occurrences=new Set(Object.entries(scenario.steps).filter(([,step])=>step.node===state.selected).map(([id])=>id));
+    for(const [transitionId,transition] of Object.entries(scenario.transitions).filter(([,transition])=>occurrences.has(transition.from)||occurrences.has(transition.to))){
+      const button=element('button','relationship-button',`${t('edit_transition')} · ${label(transition.label)} · ${transition.from} → ${transition.to}`);
+      button.type='button';button.dataset.editTransition=transitionId;button.disabled=state.offline;
+      button.addEventListener('click',async()=>{modelEditor=await import('./model-editor.js');modelEditor.open({state,api,setSnapshot,toast},transitionId,'transition',state.scenario);});
+      section.append(button);
+    }
+    if(section.children.length>1)body.append(section);
+  }
+  const editCard = element('button','',t('edit_card'));
+  editCard.type='button';editCard.id='edit-card';
+  editCard.disabled=state.offline;
+  editCard.addEventListener('click',async()=>{
+    modelEditor=await import('./model-editor.js');
+    modelEditor.open({state,api,setSnapshot,toast},state.selected);
+  });
+  body.append(editCard);
   const actions = element("div", "detail-section"),
     file = graphModule.moduleForNode(state.selected, state.snapshot.files);
   if (file) {
@@ -577,6 +610,7 @@ async function start() {
     });
     render();
     editor?.localize();
+    modelEditor?.localize();
     interviews?.localize();
     decisions?.localize();
     refinement?.localize();
@@ -728,6 +762,23 @@ export async function control(args) {
   const {action,value,file=state.file}=args;
   const requireValue=(condition)=>{if(!condition)throw new Error(t('invalid_arguments'));};
   const saveDrafts=()=>storageSet('sysgraf.drafts',state.drafts);
+  if(action.startsWith('card_edit_')||['relationship_edit_open','step_edit_open','transition_edit_open'].includes(action)) {
+    if(action==='card_edit_open'){
+      requireValue(Object.hasOwn(state.snapshot.model.nodes,value));select(value);
+    }
+    if(action==='relationship_edit_open'){
+      requireValue(Object.hasOwn(state.snapshot.model.links,value));select(state.snapshot.model.links[value].from);
+    }
+    if(['step_edit_open','transition_edit_open'].includes(action)){
+      const scenario=state.snapshot.model.scenarios?.[args.id];
+      const collection=action==='step_edit_open'?'steps':'transitions';
+      requireValue(Boolean(scenario)&&Object.hasOwn(scenario[collection],value));
+      scenarioControls.select(args.id);
+      select(scenario.steps[action==='step_edit_open'?value:scenario.transitions[value].from].node);
+    }
+    modelEditor=await import('./model-editor.js');
+    return modelEditor.control({state,api,setSnapshot,toast},action,args);
+  }
   switch(action) {
     case 'state': break;
     case 'project_open': {

@@ -1,0 +1,191 @@
+import {test,expect} from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
+
+test('direct edit browser tools preview without mutation and refresh after atomic save',async({page})=>{
+  await page.goto('/');
+  await page.getByLabel('Project name',{exact:true}).fill('Direct edit project');
+  await page.getByRole('button',{name:'Create project',exact:true}).click();
+  await expect(page.locator('#workspace-name')).toHaveText('Direct edit project');
+  await page.waitForFunction(()=>Boolean(window.sysgraf));
+  const before=await page.evaluate(()=>window.sysgraf.call('workspace_get'));
+  const edit={revision:before.revision,edits:[{path:['name','en'],value:'Edited through WebMCP'},{path:['name','ja'],value:'編集済み'}]};
+  const preview=await page.evaluate(args=>window.sysgraf.call('model_edits_preview',args),edit);
+  expect(preview.model.name.en).toBe('Edited through WebMCP');
+  await expect(page.locator('#workspace-name')).toHaveText('Direct edit project');
+  expect((await page.evaluate(()=>window.sysgraf.call('workspace_get'))).revision).toBe(before.revision);
+  await page.evaluate(args=>window.sysgraf.call('model_edits_save',args),edit);
+  await expect(page.locator('#workspace-name')).toHaveText('Edited through WebMCP');
+  await page.reload();
+  await expect(page.locator('#workspace-name')).toHaveText('Edited through WebMCP');
+  await page.locator('#locale').selectOption('ja');
+  await expect(page.locator('#workspace-name')).toHaveText('編集済み');
+});
+
+async function seededProject(request) {
+  const original=await (await request.get('/api/workspace')).json();
+  const project=await (await request.post('/api/projects',{data:{name:'Card editing'}})).json();
+  const base=`/api/projects/${project.id}`;
+  const empty=await (await request.get(base+'/workspace')).json();
+  const changes=Object.fromEntries(Object.entries(original.files).filter(([file])=>file!=='schema.k'));
+  const saved=await request.post(base+'/changes/save',{data:{revision:empty.revision,changes}});
+  expect(saved.ok(),await saved.text()).toBe(true);
+  return {base,id:project.id};
+}
+test('card editor previews bilingual values, saves across views, and protects source drafts',async({page,request})=>{
+  const project=await seededProject(request);
+  await page.goto(`/projects/${project.id}`);
+  await page.locator('.graph-node[data-id="patient"]').click();
+  await page.getByRole('button',{name:'Edit card',exact:true}).click();
+  const dialog=page.locator('#model-edit-dialog');
+  await expect(dialog).toBeVisible();
+  await dialog.getByLabel('Name · English',{exact:true}).fill('Visitor');
+  await dialog.getByLabel('Name · 日本語',{exact:true}).fill('来訪者');
+  await dialog.getByLabel('Property key',{exact:true}).fill('channel');
+  await dialog.getByLabel('Property value',{exact:true}).fill('walk-in');
+  await dialog.getByRole('button',{name:'Add property',exact:true}).click();
+  await dialog.getByLabel('Property key',{exact:true}).fill('optional_note');
+  await dialog.getByRole('button',{name:'Add property',exact:true}).click();
+  await dialog.getByRole('button',{name:'Validate changes',exact:true}).click();
+  await expect(dialog.locator('#model-edit-status')).toContainText('Ready to save');
+  expect((await (await request.get(project.base+'/workspace')).json()).model.nodes.patient.name.en).not.toBe('Visitor');
+  await dialog.getByRole('button',{name:'Save changes',exact:true}).click();
+  await expect(dialog).not.toBeVisible();
+  await expect(page.getByRole('button',{name:'Edit card',exact:true})).toBeFocused();
+  await expect(page.locator('.graph-node[data-id="patient"]')).toContainText('Visitor');
+  await page.locator('#swimlane-tab').click();
+  await expect(page.locator('.swimlane-card[data-id="patient"]')).toContainText('Visitor');
+  await page.locator('#locale').selectOption('ja-en');
+  await expect(page.locator('.swimlane-card[data-id="patient"]')).toContainText('来訪者');
+  await page.reload();
+  const saved=await (await request.get(project.base+'/workspace')).json();
+  expect(saved.model.nodes.patient.properties.channel).toBe('walk-in');
+  expect(saved.model.nodes.patient.properties.optional_note).toBe('');
+  await page.waitForFunction(()=>Boolean(window.sysgraf));
+  await page.evaluate(source=>window.sysgraf.call('browser_draft_set',{file:'identity.k',source}),saved.files['identity.k']+'\n# unsaved draft');
+  await page.locator('#locale').selectOption('en');
+  await page.locator('.swimlane-card[data-id="patient"]').click();
+  await page.getByRole('button',{name:'Edit card',exact:true}).click();
+  await expect(page.locator('#toast')).toContainText('Save or discard source drafts');
+  expect((await (await request.get(project.base+'/workspace')).json()).revision).toBe(saved.revision);
+});
+
+test('card editing is keyboard accessible in both language orders on a touch viewport',async({page,request})=>{
+  const project=await seededProject(request);
+  await page.setViewportSize({width:390,height:844});
+  await page.goto(`/projects/${project.id}`);
+  await page.locator('.graph-node[data-id="patient"]').click();
+  for(const mode of ['en','ja','en-ja','ja-en']){
+    await page.locator('#locale').selectOption(mode);
+    await page.locator('#detail-content button').filter({hasText:mode.startsWith('ja')?'カードを編集':'Edit card'}).click();
+    const dialog=page.locator('#model-edit-dialog');
+    await expect(dialog).toBeVisible();
+    expect(await dialog.locator('#model-edit-values input').evaluateAll(inputs=>inputs.map(input=>input.lang))).toEqual(mode.startsWith('ja')?['ja','en']:['en','ja']);
+    const report=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21aa']).analyze();
+    expect(report.violations).toEqual([]);
+    const size=await dialog.evaluate(el=>({width:el.scrollWidth,client:el.clientWidth}));
+    expect(size.width).toBeLessThanOrEqual(size.client+1);
+    if(mode==='ja-en')await dialog.screenshot({path:'/tmp/sysgraf-card-editor-touch.png'});
+    await page.keyboard.press('Escape');
+    await expect(dialog).not.toBeVisible();
+  }
+});
+
+test('browser agents can inspect, edit, validate and save the same card form',async({page,request})=>{
+  const project=await seededProject(request);
+  await page.goto(`/projects/${project.id}`);
+  await page.waitForFunction(()=>Boolean(window.sysgraf));
+  await page.evaluate(()=>window.sysgraf.call('browser_card_edit_open',{value:'patient'}));
+  const form=await page.evaluate(()=>window.sysgraf.call('browser_card_edit_state'));
+  const field=form.fields.find(field=>field.path.join('/')==='nodes/patient/name/en');
+  expect(field).toBeTruthy();
+  await expect(page.evaluate(()=>window.sysgraf.call('browser_card_edit_set',{id:'missing',value:'Wrong'}))).rejects.toThrow();
+  await page.evaluate(id=>window.sysgraf.call('browser_card_edit_set',{id,value:'Automation visitor'}),field.id);
+  await page.evaluate(()=>window.sysgraf.call('browser_card_edit_property',{id:'note',value:'Agent-authored'}));
+  await page.evaluate(()=>window.sysgraf.call('browser_locale',{value:'ja-en'}));
+  await expect(page.locator('#model-edit-dialog').getByLabel('名前 · English',{exact:true})).toHaveValue('Automation visitor');
+  expect(await page.locator('#model-edit-values input').evaluateAll(inputs=>inputs.map(input=>input.lang))).toEqual(['ja','en']);
+  const preview=await page.evaluate(()=>window.sysgraf.call('browser_card_edit_validate'));
+  expect(preview.ready).toBe(true);
+  await page.evaluate(()=>window.sysgraf.call('browser_card_edit_save'));
+  await expect(page.locator('.graph-node[data-id="patient"]')).toContainText('Automation visitor');
+  const saved=await (await request.get(project.base+'/workspace')).json();
+  expect(saved.model.nodes.patient.properties.note).toBe('Agent-authored');
+  await page.evaluate(()=>window.sysgraf.call('browser_card_edit_open',{value:'patient'}));
+  await page.evaluate(()=>window.sysgraf.call('browser_card_edit_close'));
+  await expect(page.locator('#model-edit-dialog')).not.toBeVisible();
+});
+
+test('changing reviewed values requires revalidation and stale saves retain form input',async({page,request})=>{
+  const project=await seededProject(request);
+  await page.goto(`/projects/${project.id}`);
+  await page.locator('.graph-node[data-id="patient"]').click();
+  await page.getByRole('button',{name:'Edit card',exact:true}).click();
+  const dialog=page.locator('#model-edit-dialog');
+  const name=dialog.getByLabel('Name · English',{exact:true});
+  await name.fill('First candidate');
+  await dialog.getByRole('button',{name:'Validate changes',exact:true}).click();
+  await expect(dialog.getByRole('button',{name:'Save changes',exact:true})).toBeEnabled();
+  await name.fill('Keep this unsaved value');
+  await expect(dialog.getByRole('button',{name:'Save changes',exact:true})).toBeDisabled();
+  await dialog.getByRole('button',{name:'Validate changes',exact:true}).click();
+  await expect(dialog.getByRole('button',{name:'Save changes',exact:true})).toBeEnabled();
+  const before=await (await request.get(project.base+'/workspace')).json();
+  const changed=await request.post(project.base+'/edits/save',{data:{revision:before.revision,edits:[{path:['name','en'],value:'Concurrent project change'}]}});
+  expect(changed.ok(),await changed.text()).toBe(true);
+  await dialog.getByRole('button',{name:'Save changes',exact:true}).click();
+  await expect(dialog.locator('#model-edit-status')).not.toContainText('Working');
+  await expect(dialog).toBeVisible();
+  await expect(name).toHaveValue('Keep this unsaved value');
+  const after=await (await request.get(project.base+'/workspace')).json();
+  expect(after.model.nodes.patient.name.en).toBe(before.model.nodes.patient.name.en);
+  expect(after.model.name.en).toBe('Concurrent project change');
+});
+
+test('relationship editor changes endpoints and bilingual labels without moving domain cards',async({page,request})=>{
+  const project=await seededProject(request);
+  const before=await (await request.get(project.base+'/workspace')).json();
+  const [id,link]=Object.entries(before.model.links).find(([,link])=>link.from==='patient');
+  await page.goto(`/projects/${project.id}`);
+  await page.locator('.graph-node[data-id="patient"]').click();
+  const paths=await page.locator('#canvas .link-path').evaluateAll(items=>items.map(item=>item.getAttribute('d')));
+  await page.locator(`[data-edit-link="${id}"]`).click();
+  const dialog=page.locator('#model-edit-dialog');
+  await expect(dialog.getByRole('heading',{name:'Edit relationship',exact:true})).toBeVisible();
+  await dialog.getByLabel('To element',{exact:true}).selectOption('authenticate');
+  await dialog.getByLabel('Relationship label · English',{exact:true}).fill('Requests verified access');
+  await dialog.getByLabel('Relationship label · 日本語',{exact:true}).fill('認証済みアクセスを要求');
+  await expect(dialog.getByRole('button',{name:'Add property',exact:true})).not.toBeVisible();
+  await dialog.getByRole('button',{name:'Validate changes',exact:true}).click();
+  await expect(dialog.getByRole('button',{name:'Save changes',exact:true})).toBeEnabled();
+  await dialog.getByRole('button',{name:'Save changes',exact:true}).click();
+  await expect(dialog).not.toBeVisible();
+  const after=await (await request.get(project.base+'/workspace')).json();
+  expect(after.model.nodes).toEqual(before.model.nodes);
+  expect(after.model.links[id]).toEqual({...link,to:'authenticate',label:{en:'Requests verified access',ja:'認証済みアクセスを要求'}});
+  expect(await page.locator('#canvas .link-path').evaluateAll(items=>items.map(item=>item.getAttribute('d')))).not.toEqual(paths);
+  await page.locator('#swimlane-tab').click();
+  await expect(page.locator('#swimlanes')).toContainText('Requests verified access');
+});
+
+test('relationship controls expose valid endpoints to browser agents and remain accessible in Japanese',async({page,request})=>{
+  const project=await seededProject(request);
+  const before=await (await request.get(project.base+'/workspace')).json();
+  const [id]=Object.entries(before.model.links).find(([,link])=>link.from==='patient');
+  await page.setViewportSize({width:390,height:844});
+  await page.goto(`/projects/${project.id}`);
+  await page.waitForFunction(()=>Boolean(window.sysgraf));
+  const form=await page.evaluate(value=>window.sysgraf.call('browser_relationship_edit_open',{value}),id);
+  expect(form.target).toEqual({kind:'link',id});
+  const field=form.fields.find(field=>field.path.at(-1)==='to');
+  await expect(page.evaluate(id=>window.sysgraf.call('browser_card_edit_set',{id,value:'missing-node'}),field.id)).rejects.toThrow();
+  await expect(page.evaluate(()=>window.sysgraf.call('browser_card_edit_property',{id:'wrong',value:'No'}))).rejects.toThrow();
+  await page.evaluate(id=>window.sysgraf.call('browser_card_edit_set',{id,value:'authenticate'}),field.id);
+  await page.evaluate(()=>window.sysgraf.call('browser_locale',{value:'ja-en'}));
+  await expect(page.locator('#model-edit-dialog').getByLabel('接続先の要素',{exact:true})).toHaveValue('authenticate');
+  const report=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21aa']).analyze();
+  expect(report.violations).toEqual([]);
+  await page.locator('#model-edit-dialog').screenshot({path:'/tmp/sysgraf-relationship-editor-touch.png'});
+  await page.evaluate(()=>window.sysgraf.call('browser_card_edit_validate'));
+  await page.evaluate(()=>window.sysgraf.call('browser_card_edit_save'));
+  expect((await (await request.get(project.base+'/workspace')).json()).model.links[id].to).toBe('authenticate');
+});

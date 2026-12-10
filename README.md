@@ -29,6 +29,7 @@ The archive includes the server, KCL validator, interface, and example models. N
 - Inspect properties and relationships, or use the keyboard-accessible outline.
 - Follow UI, commands, events and read models in a type-by-time Swimlanes view.
 - Switch to Tree for context/intent ownership or Cards for a responsive bilingual overview.
+- Edit card text/properties, relationship endpoints and scenario sequences through validated forms with source review.
 - Edit modular KCL, validate a proposal, and save it with a revision backup.
 - Ask your **local Codex CLI** to change an architecture, preview the proposed graph, and explicitly apply it.
 - Use English, Japanese, or both languages side by side in either order.
