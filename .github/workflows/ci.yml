@@ -23,6 +23,8 @@ jobs:
       - run: ./scripts/setup.sh
       - run: npm ci
       - run: cargo fmt --check
+      - run: cargo fmt --manifest-path vendor/rustc_span/Cargo.toml -- --check
+      - run: cargo test -p rustc_span --lib --locked
       - run: cargo clippy --all-targets --locked -- -D warnings
       - run: cargo test --locked
       - run: npm test

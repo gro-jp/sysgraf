@@ -2711,7 +2711,6 @@ dependencies = [
 [[package]]
 name = "rustc_span"
 version = "0.1.2"
-source = "git+https://github.com/kcl-lang/kcl?rev=ebd6893bc8bdb00fe367f010320db01c01238746#ebd6893bc8bdb00fe367f010320db01c01238746"
 dependencies = [
  "blake3",
  "cfg-if 0.1.10",
@@ -3189,7 +3188,7 @@ dependencies = [
 
 [[package]]
 name = "sysgraf"
-version = "0.0.20"
+version = "0.0.21"
 dependencies = [
  "axum",
  "kcl-ast",

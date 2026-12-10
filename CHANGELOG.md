@@ -2,6 +2,11 @@
 
 Versions are sequential release numbers, not semantic-version compatibility promises. Each entry describes what users can do differently and what still needs work.
 
+## v0.0.21 — 2026-12-11
+
+- Correct UTF-8 source positions when lookups advance from a multibyte character, including imported source maps. Avoid repeatedly scanning earlier Unicode characters during KCL parsing.
+- Preserve readable Japanese source and the same compiled models. Large-project cold compilation can still exceed the validation deadline; this change is not a complete scale guarantee.
+
 ## v0.0.20 — 2026-12-11
 
 - Check the current changelog heading before publication so a missing release date is caught by CI.
