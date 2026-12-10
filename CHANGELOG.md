@@ -2,6 +2,14 @@
 
 Versions are sequential release numbers, not semantic-version compatibility promises. Each entry describes what users can do differently and what still needs work.
 
+## v0.0.7 — 2026-12-10
+
+- Follow authored scenarios in Swimlanes: repeat a screen, command or read model at multiple logical steps while retaining one shared domain concept.
+- Represent parallel steps and return transitions, preserve scenario choice across reload/offline use, and control it through CLI, MCP and WebMCP.
+- Validate scenario ownership/references and protect unrelated workflows during scoped Codex changes. Proposal summaries now include scenario-only changes.
+- Try the bundled sign-in journey or the public task lifecycle example.
+- Limits: step numbers represent logical order, not elapsed time. Sequence changes still use KCL or the assistant; visual reordering and generated UI wireframes remain unfinished.
+
 ## v0.0.6 — 2026-12-10
 
 - Choose a project, bounded context, intent, element or module as the assistant's editing scope; inspect included and omitted source before sending.

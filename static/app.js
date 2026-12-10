@@ -23,6 +23,7 @@ export const state = {
   drafts: {},
   offline: false,
   view: "graph",
+  scenario: "",
 };
 export function storageGet(key, fallback = null) {
   try {
@@ -43,6 +44,7 @@ const VIEWS = ["graph", "list", "swimlane", "tree", "cards"];
 let graph,
   collections,
   swimlanes,
+  scenarioControls,
   graphModule,
   editor,
   interviews,
@@ -105,6 +107,7 @@ export function saveDraft(file, source) {
   storageSet("sysgraf.drafts", state.drafts);
 }
 export function setSnapshot(snapshot) {
+  if(!state.snapshot && Object.hasOwn(snapshot.model.scenarios||{},state.scenario)){state.context="all";state.intent=snapshot.model.scenarios[state.scenario].intent;}
   state.snapshot = snapshot;
   state.model = snapshot.model;
   if(state.context !== 'all' && !Object.hasOwn(snapshot.model.contexts,state.context))state.context='all';
@@ -169,6 +172,7 @@ function changeContext(id) {
 export function render() {
   if (!state.model) return;
   translate();
+  scenarioControls.render();
   $("#locale").value = locale;
   $("#workspace-name").textContent = label(state.model.name);
   $("#project-name-label").textContent = label(state.model.name);
@@ -247,13 +251,13 @@ export function render() {
   updateViewVisibility();
   const visible=graphModule.visibleNodes(state.model,{context:state.context,intent:state.intent,search:state.search});
   const ids=new Set(visible.map(([id])=>id));
-  const count={nodes:visible.length,links:Object.values(state.model.links).filter(link=>ids.has(link.from)&&ids.has(link.to)).length};
+  let count={nodes:visible.length,links:Object.values(state.model.links).filter(link=>ids.has(link.from)&&ids.has(link.to)).length};
   const filters={context:state.context,intent:state.intent,search:state.search};
   if(state.view==='graph')graph.render(state.model,filters,diff);else graph.clear();
-  if(state.view==='swimlane')swimlanes.render(state.model,filters,diff,state.selected);else swimlanes.clear();
+  if(state.view==='swimlane')count=swimlanes.render(state.model,filters,diff,state.selected,state.scenario);else swimlanes.clear();
   if(['tree','cards'].includes(state.view))collections.render(state.view,state.model,filters,diff,state.selected);else collections.clear();
   if(state.view==='list')renderOutline();else $('#outline').replaceChildren();
-  $("#model-count").textContent=t("elements",{n:count.nodes,l:count.links});
+  $("#model-count").textContent=t(state.view==='swimlane'&&state.scenario?"scenario_elements":"elements",{n:count.nodes,l:count.links});
   renderDetails();
   $("#proposal-banner").hidden = !state.proposal;
   if (diff) {
@@ -271,6 +275,7 @@ export function render() {
           Object.entries(diff.links).map(([k, v]) => [k, v.length]),
         ),
       );
+    if(Object.values(diff.scenarios).some(ids=>ids.length))$('#proposal-count').textContent+=' · '+t('scenario_changes',Object.fromEntries(Object.entries(diff.scenarios).map(([key,ids])=>[key,ids.length])));
     $("#apply-proposal").disabled = !state.proposal.id;
   }
   document.body.classList.toggle("offline", state.offline);
@@ -282,6 +287,7 @@ function updateViewVisibility() {
   $('#canvas').hidden=state.view!=='graph';
   $('#outline').hidden=state.view!=='list';
   $('#swimlanes').hidden=state.view!=='swimlane';
+  $('#scenario-controls').hidden=state.view!=='swimlane';
   $('#tree').hidden=state.view!=='tree';
   $('#cards').hidden=state.view!=='cards';
   $('#tree-controls').hidden=state.view!=='tree';
@@ -543,12 +549,15 @@ async function start() {
   setLocale(savedLocale || "en");
   translate();
   state.drafts = storageGet("sysgraf.drafts", {});
+  const savedScenario=storageGet("sysgraf.scenario", "");
+  state.scenario = typeof savedScenario==='string'?savedScenario:'';
   const savedView=storageGet("sysgraf.view","graph");
   state.view=VIEWS.includes(savedView)?savedView:'graph';
   graphModule = await import("./graph.js");
   graph = graphModule.createGraph({ onSelect: select });
   const swimlaneModule=await import("./swimlanes.js");
   swimlanes=swimlaneModule.createSwimlanes({onSelect:select});
+  scenarioControls=(await import("./scenarios.js")).create({state,t,label,storageSet,render,fitView});
   const collectionModule=await import("./collections.js");
   const closedGroups=storageGet("sysgraf.tree.closed",[]);
   collections=collectionModule.createCollections({onSelect:select,closed:Array.isArray(closedGroups)?closedGroups:[],onClosedChange:value=>storageSet("sysgraf.tree.closed",value)});
@@ -740,6 +749,7 @@ export async function control(args) {
     case 'select': requireValue(Object.hasOwn(state.model.nodes,value));select(value);break;
     case 'details_close': $('#close-details').click();break;
     case 'view': requireValue(VIEWS.includes(value));$(`#${value}-tab`).click();break;
+    case 'scenario': scenarioControls.select(value);break;
     case 'tree_expand': requireValue(state.view==='tree'&&['true','false'].includes(value));collections.expand(value==='true',args.id);break;
     case 'labels': requireValue(['true','false'].includes(value));$('#show-labels').checked=value==='true';render();break;
     case 'fit': fitView();break;
@@ -780,5 +790,5 @@ export async function control(args) {
   return viewState();
 }
 export function viewState() {
-  return {project:projectId,scope:refinement?.scope??null,locale,context:state.context,intent:state.intent,search:state.search,selected:state.selected,file:state.file,revision:state.snapshot?.revision,proposal:state.proposal?.id??null,view:state.view,treeGroups:state.view==='tree'?collections.groups():[],offline:state.offline,sourceOpen:$('#source-dialog').open,chatOpen:!$('#chat-panel').hidden};
+  return {project:projectId,scenario:state.scenario,scenarios:Object.keys(state.model?.scenarios||{}),scope:refinement?.scope??null,locale,context:state.context,intent:state.intent,search:state.search,selected:state.selected,file:state.file,revision:state.snapshot?.revision,proposal:state.proposal?.id??null,view:state.view,treeGroups:state.view==='tree'?collections.groups():[],offline:state.offline,sourceOpen:$('#source-dialog').open,chatOpen:!$('#chat-panel').hidden};
 }

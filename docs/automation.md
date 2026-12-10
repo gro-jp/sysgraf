@@ -120,3 +120,7 @@ Call `scope_preview` with `kind` (`project`, `context`, `intent`, `node`, or `mo
 Call `proposal_create_scoped` with `scope: {kind, id}`, `revision`, `prompt`, `locale` and optional `drafts`. Poll `proposal_get`; a ready job includes `changes`, saved `originals`, and its scope manifest. Inspect every changed module before `proposal_apply`. Generation validates the complete candidate and rejects changes outside the selected semantic focus. Applying publishes the coordinated changes atomically and checks the captured revision.
 
 In a browser, `browser_scope` selects the kind in `value` and optional target `id`. `browser_state.scope` reports the selection. `browser_proposal_review` opens a ready job by `id`; `browser_proposal_file` selects a `file`, and `browser_proposal_review_close` closes the review. Source review is read-only and leaves browser drafts intact. These operations share the CLI, MCP and WebMCP catalog.
+
+## Authored scenario timelines
+
+Use `workspace_get.model.scenarios` or `browser_state.scenarios` to discover scenario IDs. `browser_scenario` with `value: "<id>"` selects an authored workflow, focuses its intent and opens Swimlanes; an empty value returns to dependency flow. `browser_state.scenario` reports the selection. Repeated cards refer to the same concept ID for `browser_select`. Author or change `scenarios` through the ordinary revision-checked source/change-set tools or scoped proposals; viewing a scenario does not write source.

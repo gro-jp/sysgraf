@@ -1,6 +1,6 @@
 # Product requirements
 
-Status: implemented foundation through v0.0.6; the broader project-workbench requirements below remain in progress. Product purpose lives in [`intent.md`](../intent.md). This document owns user needs and acceptance criteria, not implementation choices.
+Status: implemented foundation through v0.0.7; the broader project-workbench requirements below remain in progress. Product purpose lives in [`intent.md`](../intent.md). This document owns user needs and acceptance criteria, not implementation choices.
 
 ## Users and problems
 
@@ -54,4 +54,4 @@ The [product direction](product-direction.md) defines the full workflow and arti
 | P21 | Test-first code generation | Rust/HARM generation produces tests, observes failure, implements, runs checks and exposes its results before outputs are accepted; generators have a plugin boundary. |
 | P22 | Large-project navigation | Project/use-case navigation and dependency selection support agreed benchmark fixtures with hundreds/thousands of use cases; performance claims require measured targets. |
 
-Map, Outline, Swimlanes, Tree and Cards implement the current-model projection portion of P17 with shared selection, filters, bilingual content and automation. Authored scenario occurrences and direct sequence mutation remain incomplete.
+Map, Outline, Swimlanes, Tree and Cards implement the current-model projection portion of P17 with shared selection, filters, bilingual content and automation. Authored scenario occurrences allow repeated concepts at explicit logical steps. Direct visual sequence mutation remains incomplete.

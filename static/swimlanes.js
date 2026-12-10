@@ -1,18 +1,23 @@
 import {element,createNodeCard,createLinks,visibleNodes} from './graph.js';
-import {swimlaneLayout} from './projections.js';
+import {swimlaneLayout,scenarioLayout} from './projections.js';
 import {t,locale} from './i18n.js';
 
 export function createSwimlanes({onSelect}) {
   const root=document.querySelector('#swimlanes');
+  let current=null,lastAxis=140;
+  const axisWidth=()=>root.clientWidth>0&&root.clientWidth<=700?90:140;
   function select(id) {
+    if(current)current[3]=id;
     for(const card of root.querySelectorAll('.swimlane-card')) {
       const selected=card.dataset.id===id;
       card.classList.toggle('selected',selected);
       card.setAttribute('aria-pressed',String(selected));
     }
   }
-  function render(model,filters,diff,selected) {
-    const layout=swimlaneLayout(model,visibleNodes(model,filters),locale);
+  function render(model,filters,diff,selected,scenario='') {
+    current=[model,filters,diff,selected,scenario];lastAxis=axisWidth();
+    const visible=visibleNodes(model,scenario?{...filters,intent:''}:filters);
+    const layout=scenario?scenarioLayout(model,visible,scenario,locale,lastAxis):swimlaneLayout(model,visible,locale,lastAxis);
     const left=root.scrollLeft,top=root.scrollTop;
     root.replaceChildren();
     if(!layout.nodes.length) {
@@ -24,14 +29,15 @@ export function createSwimlanes({onSelect}) {
     const header=element('div','timeline-header');
     const corner=element('span','timeline-corner',t('type_time'));
     corner.style.width=`${layout.axisWidth}px`;
-    corner.title=t('timeline_help');header.append(corner);
+    corner.title=t(scenario?'scenario_timeline_help':'timeline_help');header.append(corner);
     for(let i=0;i<layout.columns;i++) {
-      const step=element('span','timeline-step',t('timeline_step',{n:i+1}));
+      const step=element('span','timeline-step',t('timeline_step',{n:layout.columnLabels?.[i]??i+1}));
+      step.id=`swimlane-step-${i}`;
       step.style.left=`${layout.axisWidth+layout.columnInset+i*layout.columnWidth}px`;
       step.style.width=`${layout.card.width}px`;header.append(step);
     }
     content.append(header);
-    const {layer,links}=createLinks(model,layout.nodes,layout.card,{markerId:'swimlane-arrow',showLabels:document.querySelector('#show-labels').checked});
+    const {layer,links}=createLinks(layout.links?{links:layout.links}:model,layout.nodes,layout.card,{markerId:'swimlane-arrow',showLabels:document.querySelector('#show-labels').checked});
     layer.setAttribute('width',layout.width);layer.setAttribute('height',layout.height);
     for(const [index,lane] of layout.lanes.entries()) {
       const background=document.createElementNS('http://www.w3.org/2000/svg','rect');
@@ -43,9 +49,12 @@ export function createSwimlanes({onSelect}) {
       title.id=`swimlane-title-${lane.id}`;title.style.width=`${layout.axisWidth}px`;
       row.setAttribute('aria-labelledby',title.id);row.append(title);
       for(const [id,node] of layout.nodes.filter(([,node])=>node.kind===lane.id)) {
-        const card=createNodeCard(id,{...node,y:node.y-lane.y},{metrics:layout.card,selected,diff,onSelect});
+        const card=createNodeCard(node.concept??id,{...node,y:node.y-lane.y},{metrics:layout.card,selected,diff,onSelect});
         card.classList.remove('graph-node');card.classList.add('swimlane-card');
-        card.dataset.step=String(Math.round((node.x-layout.axisWidth-layout.columnInset)/layout.columnWidth)+1);
+        if(scenario)card.dataset.occurrence=id;
+        const column=Math.round((node.x-layout.axisWidth-layout.columnInset)/layout.columnWidth);
+        card.dataset.step=String(node.order??column+1);
+        card.setAttribute('aria-describedby',`swimlane-step-${column}`);
         row.append(card);
       }
       content.append(row);
@@ -54,5 +63,11 @@ export function createSwimlanes({onSelect}) {
     root.scrollLeft=left;root.scrollTop=top;
     return {nodes:layout.nodes.length,links:links.length};
   }
-  return {render,select,clear(){root.replaceChildren();},reset(){root.scrollTo({left:0,top:0});},pan(x,y){root.scrollBy({left:x,top:y});}};
+  new ResizeObserver(()=>{
+    if(!current||!root.clientWidth||axisWidth()===lastAxis)return;
+    const focused=root.contains(document.activeElement)?{id:document.activeElement.dataset.id,occurrence:document.activeElement.dataset.occurrence}:null;
+    render(...current);
+    if(focused)[...root.querySelectorAll('.swimlane-card')].find(card=>card.dataset.id===focused.id&&card.dataset.occurrence===focused.occurrence)?.focus({preventScroll:true});
+  }).observe(root);
+  return {render,select,clear(){current=null;root.replaceChildren();},reset(){root.scrollTo({left:0,top:0});},pan(x,y){root.scrollBy({left:x,top:y});}};
 }

@@ -1,0 +1,66 @@
+import {test,expect} from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
+const text=(en,ja)=>({en,ja});
+async function project(request){
+  const seed=await (await request.get('/api/workspace')).json();
+  const created=await (await request.post('/api/projects',{data:{name:'Repeated scenario steps'}})).json();
+  const base=`/api/projects/${created.id}`;
+  const empty=await (await request.get(base+'/workspace')).json();
+  const scenario={name:text('Sign-in journey','ログインの流れ'),description:text('One screen before and after sign in','ログイン前後の同じ画面'),intent:'sign_in',steps:{before:{node:'portal',order:1,description:text('Enter credentials','認証情報を入力')},submit:{node:'authenticate',order:2},event:{node:'signed_in',order:3},read:{node:'identity_read',order:4},after:{node:'portal',order:5,description:text('Show signed-in session','ログイン済みの状態を表示')}},transitions:{send:{from:'before',to:'submit',label:text('Sends','送信')},store:{from:'submit',to:'event',label:text('Records','記録')},project:{from:'event',to:'read',label:text('Updates','更新')},display:{from:'read',to:'after',label:text('Displays','表示')}}};
+  const node={kind:'read_model',name:text('Session projection','セッションの読み取りモデル'),description:text('Current sign-in state','現在のログイン状態'),context:'identity',intent:'sign_in',x:0,y:0,properties:{}};
+  const source='model: Project '+JSON.stringify({nodes:{identity_read:node},scenarios:{repeated_journey:scenario}});
+  const changes=Object.fromEntries(Object.entries(seed.files).filter(([file])=>file!=='schema.k'));changes['scenarios.k']=source;
+  const saved=await request.post(base+'/changes/save',{data:{revision:empty.revision,changes}});
+  expect(saved.ok(),await saved.text()).toBe(true);
+  return {id:created.id,base,snapshot:await saved.json()};
+}
+test('authored scenarios repeat screens across time while every view shares one concept',async({page,request})=>{
+  const {id,base,snapshot}=await project(request);
+  await page.goto(`/projects/${id}`);
+  await page.locator('#swimlane-tab').click();
+  await page.locator('#scenario').selectOption('repeated_journey');
+  await expect(page.locator('.swimlane-card')).toHaveCount(5);
+  await expect(page.locator('.swimlane-card[data-id="portal"]')).toHaveCount(2);
+  await expect(page.locator('[data-occurrence="before"]')).toContainText('Enter credentials');
+  await expect(page.locator('[data-occurrence="after"]')).toHaveAttribute('data-step','5');
+  await expect(page.locator('[data-occurrence="after"]')).toHaveAccessibleDescription('Step 5');
+  await expect(page.locator('#swimlanes .link-path')).toHaveCount(4);
+  await page.locator('[data-occurrence="after"]').click();
+  await expect(page.locator('#detail-content')).toContainText('Patient portal');
+  await page.locator('#graph-tab').click();
+  await expect(page.locator('.graph-node[data-id="portal"]')).toHaveCount(1);
+  await expect(page.locator('.graph-node[data-id="portal"]')).toHaveAttribute('aria-pressed','true');
+  await page.locator('#swimlane-tab').click();await page.reload();
+  await expect(page.locator('#scenario')).toHaveValue('repeated_journey');
+  await expect(page.locator('.swimlane-card')).toHaveCount(5);
+  expect((await (await request.get(base+'/workspace')).json()).revision).toBe(snapshot.revision);
+  await page.locator('#search').fill('Patient portal');
+  await expect(page.locator('.swimlane-card')).toHaveCount(2);
+  await expect(page.locator('#swimlanes .link-path')).toHaveCount(0);
+});
+test('scenario controls support bilingual touch, keyboard, automation and offline reload',async({page,request})=>{
+  const {id}=await project(request);
+  await page.setViewportSize({width:390,height:844});
+  await page.goto(`/projects/${id}`);await page.waitForFunction(()=>window.sysgraf);
+  await page.evaluate(()=>window.sysgraf.call('browser_scenario',{value:'repeated_journey'}));
+  expect((await page.evaluate(()=>window.sysgraf.call('browser_state'))).scenario).toBe('repeated_journey');
+  for(const locale of ['en','ja','en-ja','ja-en']){
+    await page.locator('#locale').selectOption(locale);
+    expect((await page.locator('#scenario').boundingBox()).height).toBeGreaterThanOrEqual(44);
+    const bounds=await page.evaluate(()=>({count:document.querySelector('#model-count').getBoundingClientRect().bottom,controls:document.querySelector('#scenario-controls').getBoundingClientRect().top}));
+    expect(bounds.count).toBeLessThanOrEqual(bounds.controls);
+  }
+  const card=await page.locator('[data-occurrence="before"]').boundingBox();
+  expect(card.x+card.width).toBeLessThanOrEqual(391);
+  await page.locator('[data-occurrence="before"]').focus();await page.keyboard.press('Enter');
+  await expect(page.locator('#detail-content')).toContainText('患者ポータル');
+  await expect(page.evaluate(()=>window.sysgraf.call('browser_scenario',{value:'missing'}))).rejects.toThrow();
+  expect((await page.evaluate(()=>window.sysgraf.call('browser_state'))).scenario).toBe('repeated_journey');
+  expect((await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21aa']).analyze()).violations).toEqual([]);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+  await page.evaluate(()=>navigator.serviceWorker.ready);await page.waitForFunction(()=>navigator.serviceWorker.controller);
+  await page.context().setOffline(true);await page.reload();
+  await expect(page.locator('#scenario')).toHaveValue('repeated_journey');
+  await expect(page.locator('.swimlane-card')).toHaveCount(5);
+  await page.context().setOffline(false);
+});

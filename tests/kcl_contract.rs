@@ -62,7 +62,7 @@ fn model_source_cannot_read_host_files_or_load_plugins() {
 #[test]
 fn generated_source_preserves_literal_interpolation_and_unicode() {
     let name = "Literal ${1 + 1} / 患者 / \"quote\" / \\slash\nnew line";
-    let model = serde_json::json!({"version":1,"name":{"en":name},"description":{"en":"test"},"contexts":{},"nodes":{},"links":{}});
+    let model = serde_json::json!({"version":1,"name":{"en":name},"description":{"en":"test"},"contexts":{},"nodes":{},"links":{},"scenarios":{}});
     let source = sysgraf::model::source(&model);
     let compiled =
         sysgraf::model::evaluate(&BTreeMap::from([("workspace.k".into(), source)])).unwrap();
@@ -76,7 +76,7 @@ fn import_restrictions_cannot_be_bypassed_by_a_conditional() {
 }
 #[test]
 fn generated_source_preserves_currency_without_interpolation() {
-    let value = serde_json::json!({"version":1,"name":{"en":"Budget $100 / $200"},"description":{"en":"test"},"contexts":{},"nodes":{},"links":{}});
+    let value = serde_json::json!({"version":1,"name":{"en":"Budget $100 / $200"},"description":{"en":"test"},"contexts":{},"nodes":{},"links":{},"scenarios":{}});
     let compiled = sysgraf::model::evaluate(&BTreeMap::from([(
         "workspace.k".into(),
         sysgraf::model::source(&value),

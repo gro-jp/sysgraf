@@ -14,6 +14,7 @@ pub const ACTIONS: &[&str] = &[
     "select",
     "details_close",
     "view",
+    "scenario",
     "tree_expand",
     "labels",
     "fit",
@@ -284,6 +285,10 @@ pub fn catalog() -> Vec<Value> {
             ),
             "view" => (
                 "Choose graph, list, swimlane, tree or cards in value.",
+                vec!["value"],
+            ),
+            "scenario" => (
+                "Select an authored scenario ID in value and show its swimlane occurrences; empty value shows dependency flow. IDs are in workspace_get.model.scenarios and browser_state.scenarios.",
                 vec!["value"],
             ),
             "tree_expand" => (

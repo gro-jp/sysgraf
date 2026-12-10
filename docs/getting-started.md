@@ -78,3 +78,11 @@ Open **Ask Codex → Refine model**. Choose a context, intent/use case, element,
 ![Read-only review of a multi-module proposal](screenshots/scoped-proposal.png)
 
 Reviewing source does not replace your drafts. If you edited a draft after sending the request, that newer draft remains after acceptance. A stale revision requires refreshing and reconciling your changes; the assistant cannot silently overwrite a newer saved project. If a request needs a wider scope, select it explicitly and try again.
+
+## Follow a scenario across time
+
+In the bundled example, choose **Swimlanes → Scenario → Sign-in journey**. The same portal appears before and after authentication. Selecting either occurrence opens the one shared domain concept; switching to Map shows that concept once. Choose **Dependency flow** to return to the graph-derived timeline.
+
+The [task scenario example](examples/task-scenario.k) shows one board three times and one read model twice. To try it, create an empty project, replace its `workspace.k` in **KCL source** with that example, validate and save, then select **Add and finish a task** in Swimlanes. Existing projects receive the new contract without rewriting their models; they show the scenario selector once scenarios have been authored or generated. Step order can currently be changed through KCL or the assistant; drag reordering is not yet available.
+
+![Authored task scenario with repeated UI and read-model occurrences](screenshots/scenarios.png)

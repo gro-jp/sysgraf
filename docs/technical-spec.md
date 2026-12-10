@@ -137,3 +137,13 @@ Editable modules include owners of focused concepts and their touching links. Bo
 The response is a summary and unique module/source changes (null deletes). Source permission checks and full-model semantic comparisons protect concepts outside the focus, including concepts sharing an editable module. The app-owned contract cannot be changed. Validation uses the original scope when drafts remove or move declarations. Accepted proposals include browser drafts and use atomic multi-module persistence. Jobs retain saved originals for review; applying clears only drafts matching the submitted or accepted source, preserving newer edits.
 
 Initial guided interviews continue to use their existing context/response protocol. Scoped refinement does not yet provide a persistent multi-turn conversation or complete KCL dependency analysis. See ADR 0013.
+
+## Authored scenario contract
+
+`Project.scenarios` is an optional/default-empty map. Each value has bilingual `name` and `description`, an existing intent ID, `steps`, and `transitions`. A step has an existing `node` ID, integer `order` in 1–100000, and an optional bilingual `description`. Step IDs are distinct from domain node IDs; several steps can reference one concept. Transition `from`/`to` refer to steps in that same scenario, with bilingual labels. Scenario, step and transition IDs are nonempty and at most 120 bytes. Invalid references block publication through every API/tool path.
+
+The scenario projection sorts distinct order values into columns, preserving the authored numbers in the header. Equal orders share a column with separate vertical slots. Explicit transition edges remain distinct from domain relationships; filtering removes hidden occurrences and their incident edges without inventing shortcuts. Context/search filters apply to referenced concepts; scenario ownership supplies intent focus, allowing reuse of concepts owned by other intents. Selecting a different intent/context clears incompatible scenario selection. Every occurrence selects its underlying domain concept.
+
+`browser_scenario` accepts the scenario ID in `value` (empty selects dependency flow) and opens Swimlanes. `browser_state.scenario` and `browser_state.scenarios` expose selection and available IDs. Scenario KCL remains available through the shared workspace/source/change-set tools. The source ownership index records scenarios and includes shared concept owners as read-only context. Scoped semantic checks reject unrelated workflow edits and ownership reassignment. Proposal counts report scenario-only differences.
+
+See [ADR 0014](adr/0014-authored-scenario-occurrences.md). Direct visual reordering, editable connector controls and executable UI wireframes are not implemented by this increment.

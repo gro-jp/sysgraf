@@ -197,5 +197,110 @@ model: Project {
             },
             "from": "session"
         }
+    },
+    "scenarios": {
+        "sign_in_journey": {
+            "name": {
+                "en": "Sign-in journey",
+                "ja": "ログインの流れ"
+            },
+            "description": {
+                "en": "The same portal before and after authentication.",
+                "ja": "認証の前後で同じポータルを表示する。"
+            },
+            "intent": "sign_in",
+            "steps": {
+                "enter": {
+                    "node": "portal",
+                    "order": 1,
+                    "description": {
+                        "en": "Enter credentials",
+                        "ja": "認証情報を入力"
+                    }
+                },
+                "submit": {
+                    "node": "authenticate",
+                    "order": 2,
+                    "description": {
+                        "en": "Request authentication",
+                        "ja": "認証を要求"
+                    }
+                },
+                "verify": {
+                    "node": "identity_service",
+                    "order": 3,
+                    "description": {
+                        "en": "Verify the identity",
+                        "ja": "本人を確認"
+                    }
+                },
+                "record": {
+                    "node": "signed_in",
+                    "order": 4,
+                    "description": {
+                        "en": "Authentication recorded",
+                        "ja": "認証を記録"
+                    }
+                },
+                "session": {
+                    "node": "session",
+                    "order": 5,
+                    "description": {
+                        "en": "Create the session",
+                        "ja": "セッションを作成"
+                    }
+                },
+                "return": {
+                    "node": "portal",
+                    "order": 6,
+                    "description": {
+                        "en": "Show the signed-in portal",
+                        "ja": "ログイン済みのポータルを表示"
+                    }
+                }
+            },
+            "transitions": {
+                "t1": {
+                    "from": "enter",
+                    "to": "submit",
+                    "label": {
+                        "en": "Then",
+                        "ja": "次へ"
+                    }
+                },
+                "t2": {
+                    "from": "submit",
+                    "to": "verify",
+                    "label": {
+                        "en": "Then",
+                        "ja": "次へ"
+                    }
+                },
+                "t3": {
+                    "from": "verify",
+                    "to": "record",
+                    "label": {
+                        "en": "Then",
+                        "ja": "次へ"
+                    }
+                },
+                "t4": {
+                    "from": "record",
+                    "to": "session",
+                    "label": {
+                        "en": "Then",
+                        "ja": "次へ"
+                    }
+                },
+                "t5": {
+                    "from": "session",
+                    "to": "return",
+                    "label": {
+                        "en": "Then",
+                        "ja": "次へ"
+                    }
+                }
+            }
+        }
     }
 }
