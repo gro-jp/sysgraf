@@ -12,7 +12,7 @@ if stage.exists():shutil.rmtree(stage)
 stage.mkdir(parents=True)
 for directory in ['static','models','docs']:
     shutil.copytree(root/directory,stage/directory)
-for file in ['README.md','CHANGELOG.md','LICENSE','LICENSE-MIT','LICENSE-APACHE','THIRD_PARTY_NOTICES.md','start.sh','Start SysGraf.command']:
+for file in ['README.md','CHANGELOG.md','CONTRIBUTING.md','SECURITY.md','AGENTS.md','intent.md','LICENSE','LICENSE-MIT','LICENSE-APACHE','THIRD_PARTY_NOTICES.md','start.sh','Start SysGraf.command']:
     shutil.copy2(root/file,stage/file)
 shutil.copy2(root/'target/release/sysgraf',stage/'sysgraf')
 (stage/'.tools').mkdir()
@@ -46,7 +46,9 @@ for line in modules.splitlines():
         if folder.exists():copy_licenses(folder,module+'-'+ver)
 # Go standard library is linked into CUE.
 goroot=Path(subprocess.check_output(['go','env','GOROOT'],text=True).strip())
-shutil.copy2(goroot/'LICENSE',licenses/'GO-LICENSE')
+go_license=next((path for path in [goroot/'LICENSE',goroot.parent/'LICENSE'] if path.is_file()),None)
+if go_license is None:raise SystemExit('Go standard library license not found')
+shutil.copy2(go_license,licenses/'GO-LICENSE')
 archive=root/'dist'/(name+'.tar.gz')
 with tarfile.open(archive,'w:gz') as tar:tar.add(stage,arcname=name)
 print(archive)
