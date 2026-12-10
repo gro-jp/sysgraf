@@ -12,6 +12,7 @@ def respond(prompt):
     else:
         model={'contexts':{'booking':{'en':'Booking','ja':'予約'}},'nodes':{'booking_customer':{'kind':'principal','name':{'en':'Customer','ja':'顧客'},'description':{'en':'Books an appointment.','ja':'予約を行います。'},'context':'booking','intent':'','x':40,'y':60,'properties':{}}},'links':{}}
         result={'kind':'proposal','question':{'en':'','ja':''},'options':[],'source':'model: Project '+json.dumps(model,ensure_ascii=False),'summary':{'en':'Models appointment ownership.','ja':'予約の責任範囲をモデル化しました。'}}
+    result['context_ids']=[]
     with open('response.json','w') as output:json.dump(result,output)
 
 if __name__=='__main__':respond(sys.stdin.read())

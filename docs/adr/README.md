@@ -23,3 +23,5 @@ ADRs record choices, alternatives, and consequences. Current mechanics belong in
 - [0013 — Scoped modeling proposals](0013-scoped-modeling-proposals.md)
 
 - [0014 — Authored scenario occurrences](0014-authored-scenario-occurrences.md)
+
+- [0015 — Interview context retrieval](0015-interview-context-retrieval.md)

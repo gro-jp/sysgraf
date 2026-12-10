@@ -124,3 +124,5 @@ In a browser, `browser_scope` selects the kind in `value` and optional target `i
 ## Authored scenario timelines
 
 Use `workspace_get.model.scenarios` or `browser_state.scenarios` to discover scenario IDs. `browser_scenario` with `value: "<id>"` selects an authored workflow, focuses its intent and opens Swimlanes; an empty value returns to dependency flow. `browser_state.scenario` reports the selection. Repeated cards refer to the same concept ID for `browser_select`. Author or change `scenarios` through the ordinary revision-checked source/change-set tools or scoped proposals; viewing a scenario does not write source.
+
+Interview reads also return `context_ids` and `context_history`: source revisions and manifests of included/omitted modules, byte counts and dynamic-source fallback. Source retrieval occurs inside the thinking state; clients continue polling and present only actual interview questions. These internal reads do not create decision ADRs.
