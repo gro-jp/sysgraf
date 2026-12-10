@@ -69,7 +69,7 @@ If Codex CLI is installed and authenticated, open **Ask Codex** and select **Ref
 
 > Add passkeys to the sign-in flow, including credential storage and verification.
 
-The assistant receives the current KCL files, including the selected module's draft. It proposes a replacement for that module, preserving the other files. SysGraf validates the result and highlights added and changed nodes, with counts for removed nodes and link changes. Review the proposed KCL if needed, then **Apply proposal** or **Discard**.
+Choose the context, intent, element, module or whole project to refine. **Included and omitted modules** shows which KCL source the assistant receives and may edit, including relevant browser drafts. A proposal can change several editable modules together while preserving unrelated source. SysGraf validates the complete change set and shows its model differences. Select **Review proposed source**, then **Apply proposal** or **Discard**. The discussion remains available for follow-up requests after reload.
 
 ![The local Codex architecture assistant](screenshots/assistant.png)
 
