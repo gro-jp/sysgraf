@@ -1,6 +1,6 @@
 # Product requirements
 
-Status: implemented foundation through v0.0.8; the broader project-workbench requirements below remain in progress. Product purpose lives in [`intent.md`](../intent.md). This document owns user needs and acceptance criteria, not implementation choices.
+Status: implemented foundation through v0.0.9; the broader project-workbench requirements below remain in progress. Product purpose lives in [`intent.md`](../intent.md). This document owns user needs and acceptance criteria, not implementation choices.
 
 ## Users and problems
 

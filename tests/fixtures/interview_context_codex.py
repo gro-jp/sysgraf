@@ -22,3 +22,21 @@ else:
     assert 'SALES_SOURCE_SENTINEL' in bundle['files']['sales.k']
     assert 'unrelated.k' in bundle['manifest']['omitted']
     respond(prompt)
+
+    if session['answers']:
+        with open('response.json') as response_file:
+            result = json.load(response_file)
+        model = json.loads(result['source'].removeprefix('model: Project '))
+        result['source'] = ''
+        result['changes'] = [
+            {'file': 'booking_context.k', 'source': 'model: Project ' + json.dumps({'contexts': model['contexts']})},
+            {'file': 'booking_nodes.k', 'source': 'model: Project ' + json.dumps({'nodes': model['nodes']})},
+            {'file': 'sales.k', 'source': bundle['files']['sales.k'] + '\n# Story reuses this boundary.\n'},
+            {'file': 'retired_sales.k', 'source': None},
+        ]
+        if session['story'] == 'forbidden source':
+            result['changes'] = [{'file': 'good.k', 'source': 'model: Project {}'}, {'file': 'unrelated.k', 'source': '# forbidden replacement'}]
+        if session['story'] == 'invalid candidate':
+            result['changes'] = [{'file': 'good.k', 'source': 'model: Project {}'}, {'file': 'broken.k', 'source': 'model: Project {nodes: {'}]
+        with open('response.json', 'w') as response_file:
+            json.dump(result, response_file)

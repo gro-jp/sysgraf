@@ -46,6 +46,7 @@ pub const ACTIONS: &[&str] = &[
     "export",
     "new_story",
     "story_open",
+    "story_review",
     "project_open",
     "decisions_open",
     "decisions_close",
@@ -258,6 +259,10 @@ pub fn catalog() -> Vec<Value> {
             "new_story" => (
                 "Open the guided interview form for a new user story.",
                 vec![],
+            ),
+            "story_review" => (
+                "Review every source change in a ready interview without modifying drafts.",
+                vec!["id"],
             ),
             "story_open" => (
                 "Open a persistent story interview by id, including its question or proposed model.",

@@ -60,6 +60,7 @@ Client configuration formats differ; the process command is always `sgf mcp`. It
 | Retry/apply interview | `interview_retry`, `interview_apply` | `id`, `version` / `id` |
 | Open project in browser | `browser_project_open` | Project ID in `value` |
 | Start/open story in browser | `browser_new_story`, `browser_story_open` | None / interview `id` |
+| Review story source | `browser_story_review` | Ready interview `id`; use `browser_proposal_file` and `browser_proposal_review_close` to navigate/close |
 | Read/export decision ADRs | `decision_list`, `decision_export` | None / optional `id`, `locale` (four modes), `format` (`markdown` or `json`) |
 | Decision panel | `browser_decisions_open`, `browser_decisions_close` | None |
 | Read/export all KCL and graph | `workspace_get`, `model_export` | None |
@@ -126,3 +127,5 @@ In a browser, `browser_scope` selects the kind in `value` and optional target `i
 Use `workspace_get.model.scenarios` or `browser_state.scenarios` to discover scenario IDs. `browser_scenario` with `value: "<id>"` selects an authored workflow, focuses its intent and opens Swimlanes; an empty value returns to dependency flow. `browser_state.scenario` reports the selection. Repeated cards refer to the same concept ID for `browser_select`. Author or change `scenarios` through the ordinary revision-checked source/change-set tools or scoped proposals; viewing a scenario does not write source.
 
 Interview reads also return `context_ids` and `context_history`: source revisions and manifests of included/omitted modules, byte counts and dynamic-source fallback. Source retrieval occurs inside the thinking state; clients continue polling and present only actual interview questions. These internal reads do not create decision ADRs.
+
+Ready interviews expose `changes` (filename → complete source or explicit null deletion) and `originals` for before/after review. `interview_apply` validates and publishes the entire change set atomically. Older single-file records use their saved `file`/`source` as a compatibility fallback. Browser review and acceptance preserve local drafts; a draft based on an older revision still needs reconciliation before saving.
