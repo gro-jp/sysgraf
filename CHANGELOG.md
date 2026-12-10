@@ -2,6 +2,11 @@
 
 Versions are sequential release numbers, not semantic-version compatibility promises. Each entry describes what users can do differently and what still needs work.
 
+## Unreleased
+
+- Reuse validated models when project source has not changed, reducing repeated reads while preserving external-edit detection and revision checks. Retention is bounded; cold compilation and browser rendering are unchanged.
+- Keep KCL model evaluation free of JSON/YAML file-writing helpers. Pure encoding, decoding, validation and JSON merging remain available; whole serialization modules cannot be passed as values.
+
 ## v0.0.15 — 2026-12-11
 
 - Edit existing screen sketch titles, element labels and example values from the card or occurrence inspector, including English/Japanese pairs and previously empty examples.

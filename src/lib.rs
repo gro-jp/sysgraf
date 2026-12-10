@@ -3,6 +3,7 @@ mod decisions;
 mod direct_edits;
 mod interviews;
 pub mod model;
+mod model_cache;
 mod projects;
 mod proposal_records;
 mod proposals;
@@ -59,6 +60,7 @@ struct App {
     interview_jobs: interviews::Running,
     specification_jobs: specification_jobs::Running,
     refinement_actions: Arc<Mutex<()>>,
+    model_cache: model_cache::Cache,
 }
 #[derive(Clone, Serialize)]
 struct Snapshot {
@@ -147,9 +149,18 @@ fn check_revision(files: &Files, rev: &str) -> Result<()> {
     }
 }
 async fn compile(app: &App, files: &Files) -> Result<Value> {
-    let model = model_worker_result(app, files, false).await?;
-    validate_model(&model)?;
-    Ok(model)
+    let key = model_cache::Key {
+        root: app.root.clone(),
+        worker: app.model_worker.clone(),
+        revision: revision(files),
+    };
+    app.model_cache
+        .get(key, || async {
+            let model = model_worker_result(app, files, false).await?;
+            validate_model(&model)?;
+            Ok(model)
+        })
+        .await
 }
 async fn model_worker_result(app: &App, files: &Files, index: bool) -> Result<Value> {
     for name in files.keys() {
@@ -749,6 +760,7 @@ pub async fn run() {
         interview_jobs: Default::default(),
         specification_jobs: Default::default(),
         refinement_actions: Default::default(),
+        model_cache: Default::default(),
     };
     if let Err(e) = snapshot(&app).await {
         eprintln!("Workspace validation failed: {} {}", e.1, e.2);
@@ -780,8 +792,79 @@ mod tests {
             interview_jobs: Default::default(),
             specification_jobs: Default::default(),
             refinement_actions: Default::default(),
+            model_cache: Default::default(),
         }
     }
+    #[tokio::test]
+    async fn workspace_cache_detects_external_edits_and_never_returns_a_stale_valid_model() {
+        use std::os::unix::fs::PermissionsExt;
+        let temp = tempfile::tempdir().unwrap();
+        let mut app = app();
+        let worker = app.model_worker.canonicalize().unwrap();
+        app.root = temp.path().into();
+        let models = app.root.join("models");
+        tokio::fs::create_dir(&models).await.unwrap();
+        let model = json!({"version":1,"name":{"en":"Original"},"description":{"en":"Test"},"contexts":{},"nodes":{},"links":{}});
+        let original = model::source(&model);
+        let source = models.join("workspace.k");
+        tokio::fs::write(&source, &original).await.unwrap();
+        let count = app.root.join("worker-calls");
+        app.model_worker = app.root.join("counted-worker");
+        let script = format!(
+            "#!/usr/bin/env python3\nimport os,sys\nwith open({},'a') as f:f.write('call\\n')\nos.execv({},[{}]+sys.argv[1:])\n",
+            serde_json::to_string(&count).unwrap(),
+            serde_json::to_string(&worker).unwrap(),
+            serde_json::to_string(&worker).unwrap()
+        );
+        tokio::fs::write(&app.model_worker, script).await.unwrap();
+        tokio::fs::set_permissions(&app.model_worker, std::fs::Permissions::from_mode(0o755))
+            .await
+            .unwrap();
+        let first = snapshot(&app).await.unwrap();
+        let second = snapshot(&app).await.unwrap();
+        assert_eq!(first.revision, second.revision);
+        assert_eq!(
+            tokio::fs::read_to_string(&count)
+                .await
+                .unwrap()
+                .lines()
+                .count(),
+            1
+        );
+        let mut changed = model;
+        changed["name"]["en"] = json!("External edit");
+        tokio::fs::write(&source, model::source(&changed))
+            .await
+            .unwrap();
+        let external = snapshot(&app).await.unwrap();
+        assert_eq!(external.model["name"]["en"], "External edit");
+        assert_ne!(external.revision, first.revision);
+        tokio::fs::write(&source, "model: Project { invalid")
+            .await
+            .unwrap();
+        assert!(snapshot(&app).await.is_err());
+        assert!(snapshot(&app).await.is_err());
+        assert_eq!(
+            tokio::fs::read_to_string(&count)
+                .await
+                .unwrap()
+                .lines()
+                .count(),
+            4
+        );
+        tokio::fs::write(&source, original).await.unwrap();
+        let restored = snapshot(&app).await.unwrap();
+        assert_eq!(restored.model, first.model);
+        assert_eq!(
+            tokio::fs::read_to_string(&count)
+                .await
+                .unwrap()
+                .lines()
+                .count(),
+            4
+        );
+    }
+
     #[tokio::test]
     async fn sample_compiles_and_references_are_checked() {
         let s = snapshot(&app()).await.unwrap();
@@ -883,6 +966,7 @@ mod contract_tests {
             interview_jobs: Default::default(),
             specification_jobs: Default::default(),
             refinement_actions: Default::default(),
+            model_cache: Default::default(),
         };
         tokio::fs::create_dir(app.root.join("models"))
             .await

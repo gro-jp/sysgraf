@@ -192,3 +192,62 @@ fn ui_sketches_preserve_order_bilingual_examples_and_occurrence_overrides() {
         assert!(sysgraf::model::evaluate(&bad).is_err());
     }
 }
+
+#[test]
+fn serialization_imports_cannot_write_host_files() {
+    let directory = tempfile::tempdir().unwrap();
+    let destination = directory.path().join("must-not-exist");
+    let path = serde_json::to_string(&destination.to_string_lossy()).unwrap();
+    for (import, expression) in [
+        ("import json", "json.dump_to_file({}, PATH)"),
+        ("import yaml", "yaml.dump_to_file({}, PATH)"),
+        ("import yaml", "yaml.dump_all_to_file([{}], PATH)"),
+        ("import json as codec", "codec.dump_to_file({}, PATH)"),
+        ("import json", "(json).dump_to_file({}, PATH)"),
+        ("import json", "[json][0].dump_to_file({}, PATH)"),
+        ("import json", "json[\"dump_to_file\"]({}, PATH)"),
+        ("import json", "[json.dump_to_file][0]({}, PATH)"),
+        ("import json", "(lambda {json.dump_to_file({}, PATH)})()"),
+    ] {
+        let mut source = files();
+        source.insert(
+            "effects.k".into(),
+            format!(
+                "{import}\n_result = {}\n",
+                expression.replace("PATH", &path)
+            ),
+        );
+        let result = sysgraf::model::evaluate(&source);
+        assert!(
+            !destination.exists(),
+            "model wrote a host file: {expression}"
+        );
+        assert!(result.is_err(), "writer was accepted: {expression}");
+    }
+}
+
+#[test]
+fn serialization_imports_allow_pure_functions_and_aliases() {
+    let mut source = files();
+    source.insert(
+        "codec.k".into(),
+        r#"import json as j
+import yaml as y
+_decode = j.decode
+_json = _decode(j.encode({value: "Example"}))
+_yaml = y.decode(y.encode({value: "Example"}))
+_stream = y.decode_all(y.encode_all([{value: "Example"}]))
+assert _json.value == "Example"
+assert _yaml.value == "Example"
+assert _stream[0].value == "Example"
+assert j.validate(j.encode(_json))
+assert y.validate(y.encode(_yaml))
+assert j.merge({value: "Before"}, {value: "After"}).value == "After"
+"#
+        .into(),
+    );
+    assert_eq!(
+        sysgraf::model::evaluate(&source).unwrap()["name"]["en"],
+        "Example"
+    );
+}

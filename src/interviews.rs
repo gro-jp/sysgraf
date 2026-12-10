@@ -680,6 +680,7 @@ mod tests {
             interview_jobs: Default::default(),
             specification_jobs: Default::default(),
             refinement_actions: Default::default(),
+            model_cache: Default::default(),
         };
         let project = projects::create(
             &base,
@@ -784,6 +785,7 @@ mod tests {
             interview_jobs: Default::default(),
             specification_jobs: Default::default(),
             refinement_actions: Default::default(),
+            model_cache: Default::default(),
         };
         let project = projects::create(
             &base,
@@ -945,6 +947,7 @@ mod tests {
             interview_jobs: Default::default(),
             specification_jobs: Default::default(),
             refinement_actions: Default::default(),
+            model_cache: Default::default(),
         };
         let project = projects::create(
             &base,
