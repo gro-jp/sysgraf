@@ -73,9 +73,10 @@ fn valid_file(s: &str) -> bool {
         && s.len() < 100
         && s.bytes()
             .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-' || b == b'.')
-        && !s.starts_with('.')
+        && s.as_bytes().first().is_some_and(u8::is_ascii_alphanumeric)
         && !s.contains("..")
         && s != "schema.cue"
+        && s != "sysgraf_contract.cue"
 }
 async fn read_files(app: &App) -> Result<Files> {
     let mut entries = tokio::fs::read_dir(app.root.join("models"))
@@ -550,6 +551,8 @@ mod tests {
     fn paths_and_stale_writes_are_rejected() {
         assert!(!valid_file("../evil.cue"));
         assert!(!valid_file("schema.cue"));
+        assert!(!valid_file("sysgraf_contract.cue"));
+        assert!(!valid_file("-flags.cue"));
         assert!(valid_file("billing.cue"));
         assert_eq!(
             check_revision(&Files::new(), "old").unwrap_err().0,

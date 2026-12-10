@@ -69,3 +69,18 @@ test("module lookup supports JSON-style and CUE-style identifiers", () => {
   );
   assert.equal(moduleForNode("unknown", {}), null);
 });
+test("model IDs that match JavaScript prototype names remain ordinary IDs", () => {
+  const before = { nodes: {}, links: {} };
+  const after = {
+    nodes: JSON.parse(
+      '{"__proto__":{"context":"__proto__","x":0,"y":0},"constructor":{"context":"constructor","x":0,"y":0}}',
+    ),
+    links: {},
+  };
+  assert.deepEqual(diffModels(before, after).nodes.added, [
+    "__proto__",
+    "constructor",
+  ]);
+  const placed = layoutNodes(Object.entries(after.nodes), "all");
+  assert.ok(placed.every(([, node]) => Number.isFinite(node.y)));
+});

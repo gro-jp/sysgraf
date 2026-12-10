@@ -54,3 +54,9 @@ test("translation updates text, placeholders, and accessible labels without HTML
   assert.equal(placeholder.placeholder, "Find in this model…");
   assert.equal(aria["aria-label"], "Element details");
 });
+test("document title follows the selected interface language", () => {
+  setLocale("ja");
+  assert.equal(document.title, "SysGraf · 意図から描くアーキテクチャ");
+  setLocale("en");
+  assert.equal(document.title, "SysGraf · Architecture, with intent");
+});

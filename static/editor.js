@@ -95,7 +95,7 @@ export function newModule({ state, t, toast, saveDraft, openSource }) {
   $("#small-input").hidden = false;
   $("#small-input").value = "";
   $("#small-input").required = true;
-  $("#small-input").pattern = "[a-zA-Z0-9_-]+\\.cue";
+  $("#small-input").pattern = "[a-zA-Z0-9][a-zA-Z0-9_-]*\\.cue";
   $("#small-content").replaceChildren();
   $("#small-submit").hidden = false;
   $("#small-submit").textContent = t("create");

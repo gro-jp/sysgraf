@@ -22,11 +22,12 @@ export function visibleNodes(
 }
 export function diffModels(before, after) {
   const diff = (a = {}, b = {}) => ({
-    added: Object.keys(b).filter((k) => !(k in a)),
+    added: Object.keys(b).filter((k) => !Object.hasOwn(a, k)),
     changed: Object.keys(b).filter(
-      (k) => k in a && JSON.stringify(a[k]) !== JSON.stringify(b[k]),
+      (k) =>
+        Object.hasOwn(a, k) && JSON.stringify(a[k]) !== JSON.stringify(b[k]),
     ),
-    removed: Object.keys(a).filter((k) => !(k in b)),
+    removed: Object.keys(a).filter((k) => !Object.hasOwn(b, k)),
   });
   return {
     nodes: diff(before.nodes, after.nodes),
@@ -36,7 +37,7 @@ export function diffModels(before, after) {
 export function layoutNodes(nodes, context) {
   if (context !== "all") return nodes.map(([id, n]) => [id, { ...n }]);
   let offset = 0;
-  const offsets = {};
+  const offsets = Object.create(null);
   for (const c of [...new Set(nodes.map(([, n]) => n.context))]) {
     offsets[c] = offset;
     const group = nodes.filter(([, n]) => n.context === c);

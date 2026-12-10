@@ -21,7 +21,7 @@ pub async fn index() -> Markup {
     body {
      a .skip href="#canvas" {(t("skip","Skip to model"))}
      header .topbar {
-      a .brand href="/" aria-label="SysGraf" {span .brand-mark aria-hidden="true" {"s"} "sysgraf" span .beta {"LOCAL"}}
+      a .brand href="/" aria-label="SysGraf" {span .brand-mark aria-hidden="true" {"s"} "sysgraf" span .beta {(t("local","LOCAL"))}}
       div .breadcrumb {span {"◈"} span id="workspace-name" {"Care, connected"} span .crumb-separator {"/"} span {(t("architecture","Architecture"))}}
       div .top-actions {span #connection hx-get="/fragments/status" hx-trigger="load, every 30s" {"…"}
        label .sr-only for="locale" {(t("language","Language"))} select #locale aria-label="Language" {option value="en" {"English"} option value="ja" {"日本語"}}

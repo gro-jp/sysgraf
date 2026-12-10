@@ -1,4 +1,9 @@
 export const messages = {
+  page_title: [
+    "SysGraf · Architecture, with intent",
+    "SysGraf · 意図から描くアーキテクチャ",
+  ],
+  local: ["LOCAL", "ローカル"],
   skip: ["Skip to model", "モデルへ移動"],
   architecture: ["Architecture", "アーキテクチャ"],
   language: ["Language", "言語"],
@@ -312,6 +317,7 @@ export let locale = "en";
 export function setLocale(value) {
   locale = value === "ja" ? "ja" : "en";
   document.documentElement.lang = locale;
+  document.title = t("page_title");
   try {
     localStorage.setItem("sysgraf.locale", locale);
   } catch {}
