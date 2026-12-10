@@ -66,6 +66,22 @@ pub fn plan(source: &CapturedSource, byte_limit: usize) -> Result<Vec<Batch>, St
             value.clone(),
         );
     }
+    // A handler's meaning depends on its incoming event subscriptions. Index
+    // these once so bounded node batches retain the evidence without expanding
+    // every ordinary node into an entire connected graph.
+    let mut subscriptions: BTreeMap<String, Vec<Reference>> = BTreeMap::new();
+    for (reference, value) in &records {
+        if reference.kind == ReferenceKind::Link
+            && source.model["nodes"]
+                .get(value["from"].as_str().ok_or("spec_source")?)
+                .is_some_and(|node| node["kind"] == "event")
+        {
+            subscriptions
+                .entry(value["to"].as_str().ok_or("spec_source")?.into())
+                .or_default()
+                .push(reference.clone());
+        }
+    }
     let empty = |number| Batch {
         project: source.project.clone(),
         revision: source.revision.clone(),
@@ -100,6 +116,11 @@ pub fn plan(source: &CapturedSource, byte_limit: usize) -> Result<Vec<Batch>, St
                 ReferenceKind::Node => {
                     add(ReferenceKind::Context, &value["context"])?;
                     add(ReferenceKind::Node, &value["intent"])?;
+                    if value["kind"] == "event_handler"
+                        && let Some(incoming) = subscriptions.get(&item.id)
+                    {
+                        pending.extend(incoming.iter().cloned());
+                    }
                 }
                 ReferenceKind::Link => {
                     add(ReferenceKind::Node, &value["from"])?;

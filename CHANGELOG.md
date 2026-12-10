@@ -2,6 +2,11 @@
 
 Versions are sequential release numbers, not semantic-version compatibility promises. Each entry describes what users can do differently and what still needs work.
 
+## v0.0.17 — 2026-12-11
+
+- Model value objects, external systems and event handlers as distinct DDD roles in all views and language modes. Handlers require an incoming domain event; subscriptions remain ordinary shared graph links. The legend follows the types actually visible in the selected view and filters.
+- Preserve subscribed event evidence in scoped edits and bounded specification generation. The public shipping example demonstrates the roles. Runtime delivery guarantees and typed payload contracts remain future work.
+
 ## v0.0.16 — 2026-12-11
 
 - Reuse validated models when project source has not changed, reducing repeated reads while preserving external-edit detection and revision checks. Retention is bounded; cold compilation and browser rendering are unchanged.

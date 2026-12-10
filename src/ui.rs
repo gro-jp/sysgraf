@@ -53,7 +53,7 @@ pub async fn index() -> Markup {
        div #tree-controls hidden {button #tree-expand type="button" {(t("expand_all","Expand all"))} button #tree-collapse type="button" {(t("collapse_all","Collapse all"))}}
        div #tree hidden tabindex="0" role="region" aria-label="Model hierarchy" data-i18n-aria="tree_region" {}
        div #cards hidden tabindex="0" role="region" aria-label="Model cards" data-i18n-aria="cards_region" {}
-       div .canvas-footer {div .legend {span .legend-item {i .principal {} (t("principal","Principal"))} span .legend-item {i .intent {} (t("intent","Intent"))} span .legend-item {i .command {} (t("command","Command"))} span .legend-item {i .event {} (t("event","Event"))} span .legend-item {i .service {} (t("service","Service"))} span .legend-item {i .aggregate {} (t("data","Data"))}} span #revision .small-mono {}}
+       div .canvas-footer {div #model-legend .legend hidden role="list" aria-label="Visible element types" data-i18n-aria="visible_types" {} span #revision .small-mono {}}
       }
       aside #detail-panel .detail-panel aria-label="Element details" data-i18n-aria="details" {
        div .panel-title {h2 {(t("details","Element details"))} button #close-details .icon-button aria-label="Close details" data-i18n-aria="close_details" {"×"}}

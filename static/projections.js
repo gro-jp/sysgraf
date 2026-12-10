@@ -1,6 +1,6 @@
 import {cardMetrics} from './graph.js';
 
-const TYPE_ORDER=['principal','intent','view','api','command','service','policy','event','read_model','aggregate','entity'];
+const TYPE_ORDER=['principal','external_system','intent','view','api','command','service','policy','event','event_handler','read_model','aggregate','entity','value_object'];
 export function typeLanes(nodes) {
   const groups=new Map();
   for(const entry of nodes) {
@@ -107,4 +107,9 @@ export function scenarioLayout(model,visible,scenarioId,mode='en',axisWidth=140)
   const ids=new Set(nodes.map(([id])=>id));
   const links=Object.fromEntries(Object.entries(scenario.transitions).filter(([,link])=>ids.has(link.from)&&ids.has(link.to)));
   return {...rankedLayout(nodes,mode,ranks,axisWidth),columnLabels,links};
+}
+
+export function legendKinds(model,nodes,scenarioId='') {
+  const scenarioNodes=scenarioId?new Set(Object.values(model.scenarios?.[scenarioId]?.steps||{}).map(step=>step.node)):null;
+  return typeLanes(scenarioNodes?nodes.filter(([id])=>scenarioNodes.has(id)):nodes).map(lane=>lane.id);
 }

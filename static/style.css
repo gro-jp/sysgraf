@@ -1675,3 +1675,7 @@ dialog::backdrop {
 .sketch-edit-section {margin-block:24px;}
 .sketch-edit-element {min-width:0;border:1px solid var(--line);border-radius:8px;margin-block:16px;padding:12px;}
 .sketch-edit-element legend {font-weight:650;overflow-wrap:anywhere;max-width:100%;}
+
+.value_object { --node-bg:#f8efd8; --node-border:#d5bc72; --node-ink:#604b18; }
+.external_system { --node-bg:#e8eef3; --node-border:#a8bac8; --node-ink:#324f63; }
+.event_handler { --node-bg:#ede7f8; --node-border:#b4a0d5; --node-ink:#50316f; }

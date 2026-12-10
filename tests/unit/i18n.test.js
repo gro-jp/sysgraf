@@ -88,3 +88,12 @@ test('all application error codes have localized summaries',()=>{
     for(const match of source.matchAll(/fail\(\s*"([a-z_]+)"/g))assert.ok(messages[match[1]],match[1]);
   }
 });
+
+test('DDD concept types and subscription errors have bilingual labels',()=>{
+  for(const key of ['value_object','external_system','event_handler','invalid_event_handler']){
+    for(const locale of ['en','ja','en-ja','ja-en']){
+      setLocale(locale);
+      assert.notEqual(t(key),key);
+    }
+  }
+});
