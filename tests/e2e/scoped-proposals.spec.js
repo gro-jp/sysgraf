@@ -41,6 +41,7 @@ test('scoped refinement exposes included modules and reviews every proposed file
   const draft=await page.evaluate(()=>window.sysgraf.call('browser_draft_get',{file:'identity.k'}));
   expect(draft.source).toBe(newer);
   await page.locator('#open-chat').click();
+  await page.locator('#refinement-scope-details > summary').click();
   for(const locale of ['en','ja','en-ja','ja-en']){
     await page.evaluate(locale=>window.sysgraf.call('browser_locale',{value:locale}),locale);
     expect((await page.locator('#refine-scope-kind').boundingBox()).height).toBeGreaterThanOrEqual(44);

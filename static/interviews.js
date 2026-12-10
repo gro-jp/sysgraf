@@ -5,6 +5,7 @@ export async function create(ctx){
   let active=ctx.projectId!=='demo',session=null,busy=false,pollToken=0,items=[],rendered='';
   const selected=ctx.storageGet('sysgraf.interview');
   function mode(){
+    if(active)$("#chat-panel").classList.remove("has-discussion");
     $('#story-mode').setAttribute('aria-pressed',String(active));$('#refine-mode').setAttribute('aria-pressed',String(!active));
     $('#suggestions').hidden=active;
     $('#refine-scope-controls').hidden=active;

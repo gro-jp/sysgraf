@@ -1,7 +1,9 @@
 import {draftChanges,proposalChanges} from './changes.js';
+import {create as createConversations} from './conversations.js';
 const $=selector=>document.querySelector(selector);
 const KINDS=['context','intent','node','module','project'];
 export function create(ctx){
+  const conversations=createConversations({...ctx,review:job=>review(job),restoreScope:scope=>{manual=true;selected={...scope};return refresh();}});
   let selected=null,manual=false,pending=null,key='',sequence=0,reviewed=null;
   const fail=code=>new Error(ctx.t(code));
   const choices=kind=>{
@@ -95,9 +97,10 @@ export function create(ctx){
   $('#proposal-source-file').addEventListener('change',event=>reviewFile(event.target.value));
   $('#close-proposal-source').addEventListener('click',()=>$('#proposal-source-dialog').close());
   return {
-    async open(){if(!manual)selected=automatic();$('#chat-context').textContent=ctx.t('scope_context_note');$('#refine-scope-controls').hidden=false;return refresh();},
-    async input(){await refresh();return inputs();},
-    localize(){if(selected)refresh().catch(()=>{});if(reviewed&&$('#proposal-source-dialog').open){const file=$('#proposal-source-file').value;review(reviewed);reviewFile(file);}},
+    async open(){if(!manual)selected=automatic();$('#chat-context').textContent=ctx.t('scope_context_note');$('#refine-scope-controls').hidden=false;await conversations.open();return refresh();},
+    async input(){await refresh();return {...inputs(),...await conversations.input()};},
+    localize(){if(!$('#refine-scope-controls').hidden)conversations.localize();if(selected)refresh().catch(()=>{});if(reviewed&&$('#proposal-source-dialog').open){const file=$('#proposal-source-file').value;review(reviewed);reviewFile(file);}},
+    conversations,
     select,review,reviewFile,
     get scope(){return selected?{...selected}:null;},
   };

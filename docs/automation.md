@@ -144,3 +144,10 @@ Use `workspace_get.model.scenarios` or `browser_state.scenarios` to discover sce
 Interview reads also return `context_ids` and `context_history`: source revisions and manifests of included/omitted modules, byte counts and dynamic-source fallback. Source retrieval occurs inside the thinking state; clients continue polling and present only actual interview questions. These internal reads do not create decision ADRs.
 
 Ready interviews expose `changes` (filename → complete source or explicit null deletion) and `originals` for before/after review. `interview_apply` validates and publishes the entire change set atomically. Older single-file records use their saved `file`/`source` as a compatibility fallback. Browser review and acceptance preserve local drafts; a draft based on an older revision still needs reconciliation before saving.
+
+
+### Persistent refinement discussions
+
+Use `refinement_create` to obtain a discussion ID, then pass it as `conversation` to `proposal_create_scoped`. `refinement_list` and `refinement_get` return project-owned transcripts. Resolve a ready turn with `proposal_apply` or `proposal_discard` before following up; empty-change answers have status `answered` and cannot be applied. All tools accept the ordinary optional `project` argument. Existing calls without a conversation ID remain independent.
+
+`browser_refinement_new` starts a blank discussion in the current tab without generating anything. `browser_refinement_open` takes an `id`, restores its transcript and previews any ready proposal. `browser_state.conversation` reports the selected discussion. These same operations are available through `sgf`, MCP and WebMCP; starting a new discussion does not discard proposals in other discussions.

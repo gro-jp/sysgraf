@@ -4,7 +4,10 @@ mod direct_edits;
 mod interviews;
 pub mod model;
 mod projects;
+mod proposal_records;
 mod proposals;
+pub mod refinement_history;
+mod refinements;
 mod scenarios;
 pub mod scope;
 pub mod source_edits;
@@ -55,6 +58,7 @@ struct App {
     project_home: Option<PathBuf>,
     interview_jobs: interviews::Running,
     specification_jobs: specification_jobs::Running,
+    refinement_actions: Arc<Mutex<()>>,
 }
 #[derive(Clone, Serialize)]
 struct Snapshot {
@@ -62,7 +66,7 @@ struct Snapshot {
     model: Value,
     revision: String,
 }
-#[derive(Clone, Serialize, Default)]
+#[derive(Clone, Serialize, Deserialize, Default)]
 struct Job {
     id: String,
     status: String,
@@ -78,6 +82,8 @@ struct Job {
     scope: Option<scope::Plan>,
     drafts: transactions::Changes,
     originals: Files,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    conversation: Option<String>,
 }
 #[derive(Deserialize)]
 struct Edit {
@@ -386,6 +392,7 @@ async fn reserve_job(app: &App, job: Job) -> Result<()> {
     if jobs.values().any(|j| j.status == "running") {
         return Err(ApiError(StatusCode::CONFLICT, "busy", String::new()));
     }
+    proposal_records::save(app, &job).await?;
     if jobs.len() >= 20 {
         let done = jobs
             .iter()
@@ -436,22 +443,20 @@ async fn chat(State(app): State<App>, Json(input): Json<Chat>) -> Result<Json<Va
     let job_id = id.clone();
     tokio::spawn(async move {
         let result = run_codex(&app, &input, &files).await;
-        let mut jobs = app.jobs.lock().await;
-        if let Some(job) = jobs.get_mut(&job_id) {
-            match result {
-                Ok((source, summary, model)) => {
-                    job.status = "ready".into();
-                    job.source = source;
-                    job.summary = summary;
-                    job.model = Some(model);
-                }
-                Err(error) => {
-                    job.status = "failed".into();
-                    job.summary = error.1.into();
-                    job.detail = error.2;
-                }
+        proposal_records::complete(&app, &job_id, |job| match result {
+            Ok((source, summary, model)) => {
+                job.status = "ready".into();
+                job.source = source;
+                job.summary = summary;
+                job.model = Some(model);
             }
-        }
+            Err(error) => {
+                job.status = "failed".into();
+                job.summary = error.1.into();
+                job.detail = error.2;
+            }
+        })
+        .await;
     });
     Ok(Json(json!({"id":id})))
 }
@@ -530,31 +535,31 @@ async fn run_codex_json(app: &App, schema: &Value, prompt: &str) -> Result<Value
     Ok(response)
 }
 async fn job(State(app): State<App>, Path(id): Path<String>) -> Result<Json<Job>> {
-    app.jobs
-        .lock()
-        .await
-        .get(&id)
-        .cloned()
-        .map(Json)
-        .ok_or_else(|| ApiError(StatusCode::NOT_FOUND, "not_found", String::new()))
+    Ok(Json(proposal_records::get(&app, &id).await?))
 }
 async fn accept(State(app): State<App>, Path(id): Path<String>) -> Result<Json<Snapshot>> {
-    let job = app
-        .jobs
-        .lock()
-        .await
-        .get(&id)
-        .cloned()
-        .ok_or_else(|| fail("not_found", ""))?;
+    // Once dispatched, finish the source transaction and outcome checkpoint even
+    // if the HTTP caller disconnects. Keep discard excluded for that whole action.
+    tokio::spawn(accept_owned(app, id)).await.map_err(io)?
+}
+async fn accept_owned(app: App, id: String) -> Result<Json<Snapshot>> {
+    let _guard = app.refinement_actions.lock().await;
+    let mut job = proposal_records::get(&app, &id).await.map_err(|error| {
+        if error.1 == "not_found" {
+            fail("not_found", "")
+        } else {
+            error
+        }
+    })?;
     if job.status != "ready" {
         return Err(fail("not_ready", ""));
     }
-    let saved = if let Some(changes) = job.changes {
+    let saved = if let Some(changes) = job.changes.clone() {
         persist_changes(
             &app,
             BatchEdit {
                 changes,
-                revision: job.revision,
+                revision: job.revision.clone(),
             },
         )
         .await?
@@ -562,16 +567,24 @@ async fn accept(State(app): State<App>, Path(id): Path<String>) -> Result<Json<S
         persist(
             &app,
             Edit {
-                file: job.file,
-                source: job.source,
-                revision: job.revision,
+                file: job.file.clone(),
+                source: job.source.clone(),
+                revision: job.revision.clone(),
             },
         )
         .await?
     };
-    if let Some(j) = app.jobs.lock().await.get_mut(&id) {
-        j.status = "applied".into();
+    job.status = "applied".into();
+    if let Some(cached) = app.jobs.lock().await.get_mut(&id) {
+        *cached = job.clone();
     }
+    proposal_records::save(&app, &job).await.map_err(|error| {
+        ApiError(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "commit_uncertain",
+            error.2,
+        )
+    })?;
     Ok(Json(saved))
 }
 async fn history(State(app): State<App>) -> Result<Json<Value>> {
@@ -665,6 +678,12 @@ fn router(app: App) -> Router {
         .route("/api/chat", post(chat))
         .route("/api/proposals/scoped", post(proposals::create))
         .route(
+            "/api/refinements",
+            get(refinements::list).post(refinements::create),
+        )
+        .route("/api/refinements/{id}", get(refinements::get))
+        .route("/api/jobs/{id}/discard", post(refinements::discard))
+        .route(
             "/api/interviews",
             get(interviews::index).post(interviews::new),
         )
@@ -729,6 +748,7 @@ pub async fn run() {
         project_home: None,
         interview_jobs: Default::default(),
         specification_jobs: Default::default(),
+        refinement_actions: Default::default(),
     };
     if let Err(e) = snapshot(&app).await {
         eprintln!("Workspace validation failed: {} {}", e.1, e.2);
@@ -759,6 +779,7 @@ mod tests {
             project_home: None,
             interview_jobs: Default::default(),
             specification_jobs: Default::default(),
+            refinement_actions: Default::default(),
         }
     }
     #[tokio::test]
@@ -861,6 +882,7 @@ mod contract_tests {
             project_home: None,
             interview_jobs: Default::default(),
             specification_jobs: Default::default(),
+            refinement_actions: Default::default(),
         };
         tokio::fs::create_dir(app.root.join("models"))
             .await
@@ -1525,6 +1547,489 @@ mod contract_tests {
             "codex_unavailable"
         );
     }
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn refinement_followups_retain_outcomes_and_use_fresh_scoped_source() {
+        let (_dir, mut app) = fixture().await;
+        let before = snapshot(&app).await.unwrap();
+        let (status, conversation) =
+            request(app.clone(), "POST", "/api/refinements", json!({})).await;
+        assert_eq!(status, StatusCode::OK, "{conversation}");
+        let conversation_id = conversation["id"].as_str().unwrap();
+        let source = format!("{}\n# proposed only", before.files["identity.k"]);
+        let response = json!({"summary":"Proposed passkeys", "changes":[{"file":"identity.k","source":source}]});
+        fake_codex(
+            &mut app,
+            &format!("cat > response.json <<'RESULT'\n{response}\nRESULT"),
+        )
+        .await;
+        let input = json!({"conversation":conversation_id,"scope":{"kind":"module","id":"identity.k"},"revision":before.revision,"prompt":"Consider passkeys","locale":"en-ja"});
+        let (status, started) =
+            request(app.clone(), "POST", "/api/proposals/scoped", input.clone()).await;
+        assert_eq!(status, StatusCode::OK, "{started}");
+        let id = started["id"].as_str().unwrap();
+        let ready = wait_for_proposal(&app, id).await;
+        assert_eq!(ready["status"], "ready", "{ready}");
+        let (status, blocked) =
+            request(app.clone(), "POST", "/api/proposals/scoped", input.clone()).await;
+        assert_eq!(status, StatusCode::CONFLICT, "{blocked}");
+        assert_eq!(blocked["error"], "conversation_pending");
+        let (status, discarded) = request(
+            app.clone(),
+            "POST",
+            &format!("/api/jobs/{id}/discard"),
+            json!({}),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{discarded}");
+        assert_eq!(read_files(&app).await.unwrap(), before.files);
+        assert_eq!(
+            request(
+                app.clone(),
+                "POST",
+                &format!("/api/jobs/{id}/accept"),
+                json!({})
+            )
+            .await
+            .0,
+            StatusCode::UNPROCESSABLE_ENTITY
+        );
+        let saved = persist(
+            &app,
+            Edit {
+                file: "identity.k".into(),
+                source: format!(
+                    "{}\n# fresh source from manual edit",
+                    before.files["identity.k"]
+                ),
+                revision: before.revision.clone(),
+            },
+        )
+        .await
+        .unwrap();
+        fake_codex(
+            &mut app,
+            r#"grep -q 'Consider passkeys' prompt.txt || exit 3
+ grep -q 'discarded' prompt.txt || exit 4
+ grep -q 'fresh source from manual edit' prompt.txt || exit 5
+ if grep -q 'proposed only' prompt.txt; then exit 6; fi
+ echo '{"summary":"Keep the current policy", "changes":[]}' > response.json"#,
+        )
+        .await;
+        let mut followup = input;
+        followup["revision"] = json!(saved.revision);
+        followup["prompt"] = json!("Keep our previous policy instead");
+        let (status, started) =
+            request(app.clone(), "POST", "/api/proposals/scoped", followup).await;
+        assert_eq!(status, StatusCode::OK, "{started}");
+        let next = started["id"].as_str().unwrap();
+        let answered = wait_for_proposal(&app, next).await;
+        assert_eq!(answered["status"], "answered", "{answered}");
+        app.jobs = Default::default();
+        let (status, restored) = request(
+            app.clone(),
+            "GET",
+            &format!("/api/refinements/{conversation_id}"),
+            Value::Null,
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{restored}");
+        assert_eq!(restored["turns"].as_array().unwrap().len(), 2);
+        assert_eq!(restored["turns"][0]["status"], "discarded");
+        assert_eq!(restored["turns"][0]["request"], "Consider passkeys");
+        assert_eq!(restored["turns"][1]["status"], "answered");
+        assert_eq!(restored["turns"][1]["revision"], saved.revision);
+        assert_eq!(restored["turns"][1]["summary"], "Keep the current policy");
+        let (_, list) = request(app.clone(), "GET", "/api/refinements", Value::Null).await;
+        assert_eq!(list["conversations"][0], restored);
+        assert_eq!(read_files(&app).await.unwrap(), saved.files);
+    }
+    #[tokio::test]
+    async fn refinement_recovery_retains_applied_outcomes_and_interrupts_unowned_turns() {
+        use refinement_history::{Conversation, Status};
+        let (_dir, mut app) = fixture().await;
+        let before = snapshot(&app).await.unwrap();
+        let id = Uuid::new_v4().to_string();
+        let mut conversation = Conversation::new("demo", &Uuid::new_v4().to_string()).unwrap();
+        conversation
+            .append(
+                &id,
+                &before.revision,
+                "Clarify the policy",
+                "ja-en",
+                scope::Request {
+                    kind: "module".into(),
+                    id: "identity.k".into(),
+                },
+            )
+            .unwrap();
+        refinements::save(&app, &conversation).await.unwrap();
+        reserve_job(
+            &app,
+            Job {
+                id: id.clone(),
+                status: "ready".into(),
+                summary: "Policy clarification".into(),
+                revision: before.revision.clone(),
+                file: "identity.k".into(),
+                source: format!("{}\n# clarification", before.files["identity.k"]),
+                conversation: Some(conversation.id.clone()),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+        let (status, saved) = request(
+            app.clone(),
+            "POST",
+            &format!("/api/jobs/{id}/accept"),
+            json!({}),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{saved}");
+        app.jobs = Default::default();
+        let _guard = app.refinement_actions.lock().await;
+        let mut recovered = refinements::read(&app, &conversation.id).await.unwrap();
+        assert_eq!(recovered.turns[0].status, Status::Applied);
+        let next = Uuid::new_v4().to_string();
+        recovered
+            .append(
+                &next,
+                saved["revision"].as_str().unwrap(),
+                "Interrupted request",
+                "en",
+                scope::Request {
+                    kind: "project".into(),
+                    id: String::new(),
+                },
+            )
+            .unwrap();
+        refinements::save(&app, &recovered).await.unwrap();
+        // Crash between publishing the request and reserving a provider job.
+        let recovered = refinements::read(&app, &conversation.id).await.unwrap();
+        assert_eq!(recovered.turns[1].status, Status::Interrupted);
+        assert_eq!(recovered.turns[0].status, Status::Applied);
+        assert_eq!(
+            revision(&read_files(&app).await.unwrap()),
+            saved["revision"].as_str().unwrap()
+        );
+    }
+    #[tokio::test]
+    async fn racing_apply_and_discard_have_one_durable_outcome() {
+        let (_dir, mut app) = fixture().await;
+        let before = snapshot(&app).await.unwrap();
+        let id = Uuid::new_v4().to_string();
+        reserve_job(
+            &app,
+            Job {
+                id: id.clone(),
+                status: "ready".into(),
+                summary: "Proposed".into(),
+                file: "identity.k".into(),
+                source: format!("{}\n# accepted once", before.files["identity.k"]),
+                revision: before.revision.clone(),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+        let (applied, discarded) = tokio::join!(
+            accept(State(app.clone()), Path(id.clone())),
+            refinements::discard(State(app.clone()), Path(id.clone()))
+        );
+        assert_ne!(applied.is_ok(), discarded.is_ok());
+        app.jobs = Default::default();
+        let recovered = proposal_records::get(&app, &id).await.unwrap();
+        if applied.is_ok() {
+            assert_eq!(recovered.status, "applied");
+            assert_ne!(read_files(&app).await.unwrap(), before.files);
+        } else {
+            assert_eq!(recovered.status, "discarded");
+            assert_eq!(read_files(&app).await.unwrap(), before.files);
+        }
+    }
+
+    #[tokio::test]
+    async fn refinement_combined_context_limit_preserves_history_and_starts_no_job() {
+        use refinement_history::{Conversation, Status};
+        let (_dir, mut app) = fixture().await;
+        app.codex = PathBuf::from("/nonexistent/provider-must-not-start");
+        let initial = snapshot(&app).await.unwrap();
+        let before = persist(
+            &app,
+            Edit {
+                file: "identity.k".into(),
+                source: format!("{}\n# {}", initial.files["identity.k"], "x".repeat(100_000)),
+                revision: initial.revision,
+            },
+        )
+        .await
+        .unwrap();
+        let mut conversation = Conversation::new("demo", &Uuid::new_v4().to_string()).unwrap();
+        for _ in 0..31 {
+            let id = Uuid::new_v4().to_string();
+            conversation
+                .append(
+                    &id,
+                    &before.revision,
+                    "Earlier discussion",
+                    "en",
+                    scope::Request {
+                        kind: "module".into(),
+                        id: "identity.k".into(),
+                    },
+                )
+                .unwrap();
+            conversation
+                .finish(&id, Status::Answered, &"a".repeat(62_000))
+                .unwrap();
+        }
+        assert!(conversation.context("demo", 2_000_000).is_ok());
+        refinements::save(&app, &conversation).await.unwrap();
+        let (status, error) = request(app.clone(), "POST", "/api/proposals/scoped", json!({"conversation":conversation.id,"scope":{"kind":"module","id":"identity.k"},"revision":before.revision,"prompt":"Continue","locale":"en"})).await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{error}");
+        assert_eq!(error["error"], "context_limit");
+        assert!(app.jobs.lock().await.is_empty());
+        assert_eq!(
+            refinement_history::Store::new(&app.root, "demo")
+                .unwrap()
+                .read(&conversation.id)
+                .unwrap()
+                .turns
+                .len(),
+            31
+        );
+        assert_eq!(read_files(&app).await.unwrap(), before.files);
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn accepted_apply_finishes_its_outcome_when_the_http_request_is_cancelled() {
+        use std::os::unix::fs::PermissionsExt;
+        let (_dir, mut app) = fixture().await;
+        let before = snapshot(&app).await.unwrap();
+        let worker = app.root.join("controlled-worker");
+        let started = app.root.join("validation-started");
+        let release = app.root.join("validation-release");
+        // Temp paths contain no quote characters; this fixture never consumes user input.
+        std::fs::write(&worker,format!("#!/bin/sh\ncat > '{}'\nwhile [ ! -f '{}' ]; do sleep 0.01; done\ncat <<'MODEL'\n{}\nMODEL\n",started.display(),release.display(),before.model)).unwrap();
+        std::fs::set_permissions(&worker, std::fs::Permissions::from_mode(0o755)).unwrap();
+        app.model_worker = worker;
+        let id = Uuid::new_v4().to_string();
+        reserve_job(
+            &app,
+            Job {
+                id: id.clone(),
+                status: "ready".into(),
+                summary: "Clarified".into(),
+                file: "identity.k".into(),
+                source: format!("{}\n# completed apply", before.files["identity.k"]),
+                revision: before.revision,
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+        let applying = tokio::spawn(accept(State(app.clone()), Path(id.clone())));
+        tokio::time::timeout(Duration::from_secs(5), async {
+            while !started.exists() {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await
+        .unwrap();
+        applying.abort();
+        let _ = applying.await;
+        let mut discarding =
+            tokio::spawn(refinements::discard(State(app.clone()), Path(id.clone())));
+        let completed_early =
+            tokio::time::timeout(Duration::from_millis(100), &mut discarding).await;
+        std::fs::write(&release, "continue").unwrap();
+        assert!(
+            completed_early.is_err(),
+            "Discard must wait for the accepted Apply operation, even after HTTP cancellation"
+        );
+        assert!(discarding.await.unwrap().is_err());
+        app.jobs = Default::default();
+        assert_eq!(
+            proposal_records::get(&app, &id).await.unwrap().status,
+            "applied"
+        );
+        assert!(read_files(&app).await.unwrap()["identity.k"].contains("# completed apply"));
+    }
+
+    #[tokio::test]
+    async fn accepted_discard_finishes_after_http_cancellation() {
+        let (_dir, app) = fixture().await;
+        let id = Uuid::new_v4().to_string();
+        reserve_job(
+            &app,
+            Job {
+                id: id.clone(),
+                status: "ready".into(),
+                summary: "Proposed".into(),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+        let jobs = app.jobs.lock().await;
+        let discarding = tokio::spawn(refinements::discard(State(app.clone()), Path(id.clone())));
+        tokio::time::timeout(Duration::from_secs(5), async {
+            while app.refinement_actions.try_lock().is_ok() {
+                tokio::task::yield_now().await;
+            }
+        })
+        .await
+        .unwrap();
+        discarding.abort();
+        let _ = discarding.await;
+        drop(jobs);
+        tokio::time::timeout(Duration::from_secs(2), async {
+            loop {
+                if proposal_records::get(&app, &id).await.unwrap().status == "discarded" {
+                    break;
+                }
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await
+        .expect("An already dispatched discard must finish its durable outcome");
+    }
+
+    async fn wait_for_proposal(app: &App, id: &str) -> Value {
+        tokio::time::timeout(Duration::from_secs(20), async {
+            loop {
+                let (status, job) =
+                    request(app.clone(), "GET", &format!("/api/jobs/{id}"), Value::Null).await;
+                assert_eq!(status, StatusCode::OK, "{job}");
+                if job["status"] != "running" {
+                    break job;
+                }
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        })
+        .await
+        .unwrap()
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn generated_proposals_survive_runtime_restart_for_both_provider_paths() {
+        for scoped in [false, true] {
+            let (_dir, mut app) = fixture().await;
+            let before = snapshot(&app).await.unwrap();
+            let source = format!("{}\n# durable proposal", before.files["identity.k"]);
+            let response = if scoped {
+                json!({"changes":[{"file":"identity.k","source":source}],"summary":"Durable scoped proposal"})
+            } else {
+                json!({"kcl":source,"summary":"Durable module proposal"})
+            };
+            fake_codex(
+                &mut app,
+                &format!("cat > response.json <<'RESULT'\n{response}\nRESULT"),
+            )
+            .await;
+            let input = if scoped {
+                json!({"scope":{"kind":"module","id":"identity.k"},"revision":before.revision,"prompt":"Refine identity","locale":"en"})
+            } else {
+                json!({"file":"identity.k","source":before.files["identity.k"],"revision":before.revision,"prompt":"Refine identity","locale":"en"})
+            };
+            let route = if scoped {
+                "/api/proposals/scoped"
+            } else {
+                "/api/chat"
+            };
+            let (status, created) = request(app.clone(), "POST", route, input).await;
+            assert_eq!(status, StatusCode::OK, "{created}");
+            let id = created["id"].as_str().unwrap();
+            let completed = tokio::time::timeout(Duration::from_secs(20), async {
+                loop {
+                    let (_, job) =
+                        request(app.clone(), "GET", &format!("/api/jobs/{id}"), Value::Null).await;
+                    if job["status"] != "running" {
+                        break job;
+                    }
+                    tokio::time::sleep(Duration::from_millis(20)).await;
+                }
+            })
+            .await
+            .unwrap();
+            assert_eq!(completed["status"], "ready", "{completed}");
+            app.jobs = Default::default();
+            let (status, restored) =
+                request(app.clone(), "GET", &format!("/api/jobs/{id}"), Value::Null).await;
+            assert_eq!(status, StatusCode::OK, "{restored}");
+            assert_eq!(restored, completed);
+            let (status, saved) = request(
+                app.clone(),
+                "POST",
+                &format!("/api/jobs/{id}/accept"),
+                json!({}),
+            )
+            .await;
+            assert_eq!(status, StatusCode::OK, "{saved}");
+            assert_eq!(saved["files"]["identity.k"], source);
+            app.jobs = Default::default();
+            let (_, restored) =
+                request(app.clone(), "GET", &format!("/api/jobs/{id}"), Value::Null).await;
+            assert_eq!(restored["status"], "applied");
+            assert_eq!(
+                request(app, "POST", &format!("/api/jobs/{id}/accept"), json!({}))
+                    .await
+                    .0,
+                StatusCode::UNPROCESSABLE_ENTITY
+            );
+        }
+    }
+    #[tokio::test]
+    async fn unfinished_proposals_recover_as_interrupted_without_replaying_generation() {
+        let (_dir, mut app) = fixture().await;
+        let before = read_files(&app).await.unwrap();
+        let id = Uuid::new_v4().to_string();
+        reserve_job(
+            &app,
+            Job {
+                id: id.clone(),
+                status: "running".into(),
+                revision: revision(&before),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+        app.jobs = Default::default();
+        let (status, result) =
+            request(app.clone(), "GET", &format!("/api/jobs/{id}"), Value::Null).await;
+        assert_eq!(status, StatusCode::OK, "{result}");
+        assert_eq!(result["status"], "failed");
+        assert_eq!(result["summary"], "proposal_interrupted");
+        assert_eq!(read_files(&app).await.unwrap(), before);
+    }
+    #[tokio::test]
+    async fn proposal_reservation_storage_failure_does_not_leave_a_running_job() {
+        let (_dir, app) = fixture().await;
+        tokio::fs::create_dir_all(app.root.join(".sysgraf"))
+            .await
+            .unwrap();
+        tokio::fs::write(app.root.join(".sysgraf/proposals"), "not a directory")
+            .await
+            .unwrap();
+        assert!(
+            reserve_job(
+                &app,
+                Job {
+                    id: Uuid::new_v4().to_string(),
+                    status: "running".into(),
+                    ..Default::default()
+                }
+            )
+            .await
+            .is_err()
+        );
+        assert!(app.jobs.lock().await.is_empty());
+    }
+
     #[cfg(unix)]
     #[tokio::test]
     async fn chat_job_lifecycle_acceptance_and_stale_acceptance() {

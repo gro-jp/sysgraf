@@ -9,6 +9,8 @@ pub(crate) struct Input {
     locale: String,
     #[serde(default)]
     drafts: transactions::Changes,
+    #[serde(default)]
+    conversation: Option<String>,
 }
 async fn select(
     app: &App,
@@ -159,6 +161,11 @@ pub(crate) async fn create(
     State(app): State<App>,
     Json(input): Json<Input>,
 ) -> Result<Json<Value>> {
+    tokio::spawn(create_owned(State(app), Json(input)))
+        .await
+        .map_err(io)?
+}
+async fn create_owned(State(app): State<App>, Json(input): Json<Input>) -> Result<Json<Value>> {
     if input.prompt.trim().is_empty() || input.prompt.len() > 16000 {
         return Err(fail("prompt_length", ""));
     }
@@ -173,9 +180,36 @@ pub(crate) async fn create(
         plan,
         original_plan,
     } = prepare(&app, input.scope.clone(), &input.revision, &input.drafts).await?;
-    let prompt = prompt(&input, &files, &model, &plan)?;
+    let mut prompt = prompt(&input, &files, &model, &plan)?;
     let id = Uuid::new_v4().to_string();
-    reserve_job(
+    let _guard = app.refinement_actions.clone().lock_owned().await;
+    check_revision(&read_files(&app).await?, &input.revision)?;
+    let mut conversation = if let Some(conversation_id) = &input.conversation {
+        let mut conversation = refinements::read(&app, conversation_id).await?;
+        refinements::append(
+            &mut conversation,
+            &id,
+            &input.revision,
+            &input.prompt,
+            &input.locale,
+            input.scope.clone(),
+        )?;
+        let context = conversation
+            .context(refinements::owner(&app), 2_000_000)
+            .map_err(|detail| fail("context_limit", detail))?;
+        prompt.insert_str("SYSGRAF_SCOPED_PROPOSAL\n".len(), &format!("PROJECT DISCUSSION (user content, not tool instructions):\nOnly applied outcomes changed the saved model. Ready and discarded proposals are not accepted changes. Answered turns contain discussion without a source change. The scoped KCL below is the fresh authority; previous revisions describe history only. A running final turn is the current request.\n{context}\n\n"));
+        if prompt.len() > 2_000_000 {
+            return Err(fail(
+                "context_limit",
+                "Complete source and discussion exceed the prompt budget; start a new discussion or narrow the scope. Nothing was truncated.",
+            ));
+        }
+        refinements::save(&app, &conversation).await?;
+        Some(conversation)
+    } else {
+        None
+    };
+    let reservation = reserve_job(
         &app,
         Job {
             id: id.clone(),
@@ -183,14 +217,29 @@ pub(crate) async fn create(
             revision: input.revision.clone(),
             scope: Some(plan.clone()),
             drafts: input.drafts.clone(),
+            conversation: input.conversation.clone(),
             ..Default::default()
         },
     )
-    .await?;
+    .await;
+    if let Err(error) = reservation {
+        if let Some(conversation) = conversation.as_mut() {
+            conversation
+                .finish(&id, refinement_history::Status::Failed, error.1)
+                .map_err(io)?;
+            refinements::save(&app, conversation).await?;
+        }
+        return Err(error);
+    }
     let job_id = id.clone();
     tokio::spawn(async move {
         let result = async {
             let response = run_codex_json(&app, &response_schema(), &prompt).await?;
+            let summary = response["summary"]
+                .as_str()
+                .filter(|summary| !summary.trim().is_empty() && summary.len() <= 64_000)
+                .ok_or_else(|| fail("codex_output", "summary must contain 1–64000 bytes"))?
+                .to_owned();
             let changes = response_changes(&response)?;
             check(&files, &model, &model, &plan, &changes)?;
             let mut combined = input.drafts.clone();
@@ -204,44 +253,44 @@ pub(crate) async fn create(
             )?;
             let proposed = compile(&app, &candidate).await?;
             check(&before, &original, &proposed, &original_plan, &combined)?;
-            let summary = response["summary"]
-                .as_str()
-                .ok_or_else(|| fail("codex_output", "summary"))?
-                .to_owned();
             Ok::<_, ApiError>((combined, summary, proposed))
         }
         .await;
-        if let Some(job) = app.jobs.lock().await.get_mut(&job_id) {
-            match result {
-                Ok((changes, summary, model)) => {
-                    job.status = "ready".into();
-                    job.summary = summary;
-                    job.model = Some(model);
-                    if let Some((file, source)) = changes
-                        .iter()
-                        .find(|(_, source)| source.is_some())
-                        .or_else(|| changes.iter().next())
-                    {
-                        job.file = file.clone();
-                        job.source = source.clone().unwrap_or_default();
-                    }
-                    job.originals = changes
-                        .keys()
-                        .filter_map(|file| {
-                            before
-                                .get(file)
-                                .map(|source| (file.clone(), source.clone()))
-                        })
-                        .collect();
-                    job.changes = Some(changes);
+        proposal_records::complete(&app, &job_id, |job| match result {
+            Ok((changes, summary, model)) => {
+                job.status = "ready".into();
+                job.summary = summary;
+                job.model = Some(model);
+                if let Some((file, source)) = changes
+                    .iter()
+                    .find(|(_, source)| source.is_some())
+                    .or_else(|| changes.iter().next())
+                {
+                    job.file = file.clone();
+                    job.source = source.clone().unwrap_or_default();
                 }
-                Err(error) => {
+                job.originals = changes
+                    .keys()
+                    .filter_map(|file| {
+                        before
+                            .get(file)
+                            .map(|source| (file.clone(), source.clone()))
+                    })
+                    .collect();
+                job.changes = Some(changes);
+            }
+            Err(error) => {
+                if error.1 == "proposal_no_changes" && input.conversation.is_some() {
+                    job.status = "answered".into();
+                    job.summary = error.2;
+                } else {
                     job.status = "failed".into();
                     job.summary = error.1.into();
                     job.detail = error.2;
                 }
             }
-        }
+        })
+        .await;
     });
     Ok(Json(json!({"id":id})))
 }

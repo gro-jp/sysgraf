@@ -1,4 +1,4 @@
-const CACHE = "sysgraf-shell-v17";
+const CACHE = "sysgraf-shell-v18";
 const SHELL = [
   "/",
   "/workspace",
@@ -21,6 +21,7 @@ const SHELL = [
   "/static/model-editor.js",
   "/static/changes.js",
   "/static/refinement.js",
+  "/static/conversations.js",
   "/static/vendor/htmx.min.js",
   "/static/icon.svg",
   "/static/manifest.webmanifest",
