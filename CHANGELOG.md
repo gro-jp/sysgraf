@@ -2,6 +2,11 @@
 
 Versions are sequential release numbers, not semantic-version compatibility promises. Each entry describes what users can do differently and what still needs work.
 
+## v0.0.22 — 2026-12-11
+
+- Let the browser choose map compositing instead of keeping a permanent layer hint; large maps become usable sooner without dropping cards or connections.
+- Index relationships once when rendering Outline, avoiding a full relationship scan for every concept. Preserve link order, incoming/outgoing links and single self-link entries. Large-project compilation and initial map rendering still need further work.
+
 ## v0.0.21 — 2026-12-11
 
 - Correct UTF-8 source positions when lookups advance from a multibyte character, including imported source maps. Avoid repeatedly scanning earlier Unicode characters during KCL parsing.
