@@ -56,6 +56,13 @@ Client configuration formats differ; the process command is always `sgf mcp`. It
 
 | Capability | Tools | Arguments |
 |---|---|---|
+| Generate/list specifications | `specification_start`, `specification_list` | Saved `revision` / none |
+| Read specification/evidence | `specification_get`, `specification_bundle` | Job `id` |
+| Review/export specification | `specification_review`, `specification_export` | `id`, `artifact_hash` / `id`, `format` (`markdown` or `json`), `locale` |
+| Open/close specification panel | `browser_specifications_open`, `browser_specifications_close` | None |
+| Inspect/select displayed specification | `browser_specification_state`, `browser_specification_select` | None / job `id` |
+| Generate/review/download in browser | `browser_specification_generate`, `browser_specification_review`, `browser_specification_download` | None / none / `value`: `markdown` or `json` |
+| Inspect evidence/show more sections | `browser_specification_evidence`, `browser_specification_more` | `value`: JSON array `[kind,id]` from state sources / none |
 | List/create projects | `project_list`, `project_create` | None / `name`, optional `description` |
 | List/start interviews | `interview_list`, `interview_start` | None / `story`, `locale` (all four modes) |
 | Read/answer interview | `interview_get`, `interview_answer` | `id` / `id`, `version`, `answer` or `option` |

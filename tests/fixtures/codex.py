@@ -2,6 +2,16 @@
 """Deterministic CLI-boundary fixture, never used by production by default."""
 import json, sys
 prompt = sys.stdin.read()
+if 'sections' in json.load(open('response.schema.json')).get('properties', {}):
+    batch = json.loads(prompt.splitlines()[-1])
+    text = {'en': 'Specification details', 'ja': '仕様の詳細'}
+    content = {'en': '<script>unsafe()</script> ![image](https://invalid.example)\nA source-based specification.', 'ja': '保存されたモデルに基づく仕様です。'}
+    result = {'title': text, 'summary': text, 'sections': [{'id': 'details', 'kind': 'requirements', 'status': 'source_based' if batch['required'] else 'proposed', 'title': text, 'content': content, 'sources': batch['required']}]}
+    if batch.get('name', {}).get('en') == 'Specification pagination fixture':
+        result['sections'] = [{**result['sections'][0], 'id': f'section-{i}', 'title': {'en': f'Section {i}', 'ja': f'セクション{i}'}} for i in range(1, 36)]
+    json.dump(result, open('response.json', 'w'))
+    sys.exit(0)
+
 if prompt.startswith('SYSGRAF_INTERVIEW'):
     from interview_codex import respond
     respond(prompt)

@@ -8,6 +8,8 @@ mod proposals;
 mod scenarios;
 pub mod scope;
 pub mod source_edits;
+mod specification_jobs;
+pub mod specifications;
 mod story_context;
 mod transactions;
 mod ui;
@@ -52,6 +54,7 @@ struct App {
     projects: projects::Catalog,
     project_home: Option<PathBuf>,
     interview_jobs: interviews::Running,
+    specification_jobs: specification_jobs::Running,
 }
 #[derive(Clone, Serialize)]
 struct Snapshot {
@@ -669,6 +672,26 @@ fn router(app: App) -> Router {
         .route("/api/interviews/{id}/answer", post(interviews::answer_http))
         .route("/api/interviews/{id}/retry", post(interviews::retry_http))
         .route("/api/interviews/{id}/apply", post(interviews::apply_http))
+        .route(
+            "/api/specifications",
+            get(specification_jobs::index).post(specification_jobs::new),
+        )
+        .route(
+            "/api/specifications/{id}",
+            get(specification_jobs::read_http),
+        )
+        .route(
+            "/api/specifications/{id}/bundle",
+            get(specification_jobs::bundle_http),
+        )
+        .route(
+            "/api/specifications/{id}/review",
+            post(specification_jobs::review_http),
+        )
+        .route(
+            "/api/specifications/{id}/export",
+            post(specification_jobs::export_http),
+        )
         .route("/api/jobs/{id}", get(job))
         .route("/api/jobs/{id}/accept", post(accept))
         .route("/api/history", get(history))
@@ -705,6 +728,7 @@ pub async fn run() {
         projects: Default::default(),
         project_home: None,
         interview_jobs: Default::default(),
+        specification_jobs: Default::default(),
     };
     if let Err(e) = snapshot(&app).await {
         eprintln!("Workspace validation failed: {} {}", e.1, e.2);
@@ -734,6 +758,7 @@ mod tests {
             projects: Default::default(),
             project_home: None,
             interview_jobs: Default::default(),
+            specification_jobs: Default::default(),
         }
     }
     #[tokio::test]
@@ -835,6 +860,7 @@ mod contract_tests {
             projects: Default::default(),
             project_home: None,
             interview_jobs: Default::default(),
+            specification_jobs: Default::default(),
         };
         tokio::fs::create_dir(app.root.join("models"))
             .await
@@ -1615,5 +1641,231 @@ mod contract_tests {
             "jobs: {}",
             serde_json::to_string(&*app.jobs.lock().await).unwrap()
         );
+    }
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn specification_jobs_generate_persist_and_isolate_captured_inputs() {
+        let (_dir, mut app) = fixture().await;
+        let interview_id = Uuid::new_v4().to_string();
+        let text = json!({"en":"Retry?","ja":"再試行しますか？"});
+        let alternatives = json!([{"id":"yes","label":text,"reason":text,"recommended":true},{"id":"no","label":text,"reason":text,"recommended":false}]);
+        let interview = json!({"id":interview_id,"story":"Allow retry","locale":"en-ja","status":"answered","version":1,"created_at":1,"question":null,"answers":[{"question":{"text":text,"options":alternatives},"answer":"Yes, retry","option":"yes"}],"file":"","source":"","summary":text,"revision":"","model":null,"error":"","detail":""});
+        tokio::fs::create_dir_all(app.root.join(".sysgraf/interviews"))
+            .await
+            .unwrap();
+        tokio::fs::write(
+            app.root
+                .join(format!(".sysgraf/interviews/{interview_id}.json")),
+            interview.to_string(),
+        )
+        .await
+        .unwrap();
+        fake_codex(&mut app, r#"python3 - <<'PYCODE'
+import json
+batch=json.loads(open('prompt.txt').read().splitlines()[-1])
+text={'en':'Specification','ja':'仕様'}
+output={'title':text,'summary':text,'sections':[{'id':'overview','kind':'requirements','status':'source_based','title':text,'content':text,'sources':batch['required']}]}
+json.dump(output,open('response.json','w'))
+PYCODE"#).await;
+        let before = snapshot(&app).await.unwrap();
+        let (status, created) = request(
+            app.clone(),
+            "POST",
+            "/api/projects/demo/specifications",
+            json!({"revision":before.revision}),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{created}");
+        assert_eq!(created["status"], "generating");
+        assert!(created.get("source").is_none());
+        let id = created["id"].as_str().unwrap();
+        let path = format!("/api/projects/demo/specifications/{id}");
+        let mut ready = false;
+        for _ in 0..400 {
+            let (_, job) = request(app.clone(), "GET", &path, Value::Null).await;
+            if job["status"] != "generating" {
+                assert_eq!(job["status"], "ready", "{job}");
+                ready = true;
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(25)).await;
+        }
+        assert!(ready);
+        let (status, bundle) =
+            request(app.clone(), "GET", &format!("{path}/bundle"), Value::Null).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(bundle["source"]["revision"], before.revision);
+        assert_eq!(bundle["source"]["files"], json!(before.files));
+        let (status, exported) = request(
+            app.clone(),
+            "POST",
+            &format!("{path}/export"),
+            json!({"format":"markdown","locale":"ja-en"}),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{exported}");
+        assert_eq!(exported["mime"], "text/markdown");
+        assert!(
+            exported["content"]
+                .as_str()
+                .unwrap()
+                .contains(&before.revision)
+        );
+        let (status, _) = request(
+            app.clone(),
+            "POST",
+            &format!("{path}/review"),
+            json!({"artifact_hash":"wrong"}),
+        )
+        .await;
+        assert_eq!(status, StatusCode::CONFLICT);
+        let (status, reviewed) = request(
+            app.clone(),
+            "POST",
+            &format!("{path}/review"),
+            json!({"artifact_hash":bundle["artifact_hash"]}),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{reviewed}");
+        assert!(reviewed["reviewed_at"].as_u64().is_some());
+        let (_, reviewed_bundle) =
+            request(app.clone(), "GET", &format!("{path}/bundle"), Value::Null).await;
+        assert_eq!(reviewed_bundle["status"], "reviewed");
+        assert_eq!(reviewed_bundle["source"], bundle["source"]);
+        let (_, exported) = request(
+            app.clone(),
+            "POST",
+            &format!("{path}/export"),
+            json!({"format":"json","locale":"en"}),
+        )
+        .await;
+        let downloaded: Value =
+            serde_json::from_str(exported["content"].as_str().unwrap()).unwrap();
+        assert_eq!(downloaded, reviewed_bundle);
+        for input in [
+            json!({"format":"html","locale":"en"}),
+            json!({"format":"markdown","locale":"fr"}),
+        ] {
+            let (status, _) = request(app.clone(), "POST", &format!("{path}/export"), input).await;
+            assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+        }
+
+        assert_eq!(
+            bundle["source"]["decisions"][0]["alternatives"],
+            alternatives
+        );
+        assert_eq!(
+            bundle["source"]["decisions"][0]["selected"]["answer"],
+            "Yes, retry"
+        );
+        let interrupted_id = Uuid::new_v4().to_string();
+        let stored = app.root.join(format!(".sysgraf/specifications/{id}.json"));
+        let mut interrupted: Value =
+            serde_json::from_slice(&tokio::fs::read(stored).await.unwrap()).unwrap();
+        interrupted["id"] = json!(interrupted_id);
+        interrupted["status"] = json!("generating");
+        tokio::fs::write(
+            app.root
+                .join(format!(".sysgraf/specifications/{interrupted_id}.json")),
+            interrupted.to_string(),
+        )
+        .await
+        .unwrap();
+        let (_, state) = request(
+            app.clone(),
+            "GET",
+            &format!("/api/projects/demo/specifications/{interrupted_id}"),
+            Value::Null,
+        )
+        .await;
+        assert_eq!(state["status"], "interrupted");
+        let (status, _) = request(
+            app.clone(),
+            "GET",
+            &format!("/api/projects/demo/specifications/{interrupted_id}/bundle"),
+            Value::Null,
+        )
+        .await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+
+        assert!(!bundle["drafts"].as_array().unwrap().is_empty());
+        assert_eq!(read_files(&app).await.unwrap(), before.files);
+        let (_, other) = request(
+            app.clone(),
+            "POST",
+            "/api/projects",
+            json!({"name":"Other"}),
+        )
+        .await;
+        let (status, _) = request(
+            app.clone(),
+            "GET",
+            &format!(
+                "/api/projects/{}/specifications/{id}",
+                other["id"].as_str().unwrap()
+            ),
+            Value::Null,
+        )
+        .await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
+        app.projects = Default::default();
+        let (_, saved) = request(app.clone(), "GET", &path, Value::Null).await;
+        assert_eq!(saved["status"], "ready");
+        let (_, listed) = request(
+            app.clone(),
+            "GET",
+            "/api/projects/demo/specifications",
+            Value::Null,
+        )
+        .await;
+        assert_eq!(listed["specifications"].as_array().unwrap().len(), 2);
+        let (status, _) = request(
+            app.clone(),
+            "POST",
+            "/api/projects/demo/specifications",
+            json!({"revision":"stale"}),
+        )
+        .await;
+        assert_eq!(status, StatusCode::CONFLICT);
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn specification_job_rejects_unscoped_requests_and_invalid_provider_output() {
+        let (_dir, mut app) = fixture().await;
+        fake_codex(&mut app, "echo '{}' > response.json").await;
+        let before = snapshot(&app).await.unwrap();
+        let (status, _) = request(
+            app.clone(),
+            "POST",
+            "/api/specifications",
+            json!({"revision":before.revision}),
+        )
+        .await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+        let (_, created) = request(
+            app.clone(),
+            "POST",
+            "/api/projects/demo/specifications",
+            json!({"revision":before.revision}),
+        )
+        .await;
+        let id = created["id"].as_str().unwrap();
+        let path = format!("/api/projects/demo/specifications/{id}");
+        let mut failed = false;
+        for _ in 0..400 {
+            let (_, job) = request(app.clone(), "GET", &path, Value::Null).await;
+            if job["status"] != "generating" {
+                assert_eq!(job["status"], "failed");
+                assert_eq!(job["error"], "spec_output");
+                failed = true;
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(25)).await;
+        }
+        assert!(failed);
+        let (status, _) = request(app.clone(), "GET", &format!("{path}/bundle"), Value::Null).await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(read_files(&app).await.unwrap(), before.files);
     }
 }

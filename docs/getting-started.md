@@ -98,3 +98,16 @@ In the bundled example, choose **Swimlanes → Scenario → Sign-in journey**. T
 The [task scenario example](examples/task-scenario.k) shows one board three times and one read model twice. To try it, create an empty project, replace its `workspace.k` in **KCL source** with that example, validate and save, then select **Add and finish a task** in Swimlanes. Existing projects receive the new contract without rewriting their models; they show the scenario selector once scenarios have been authored or generated. Step order can currently be changed through KCL or the assistant; drag reordering is not yet available.
 
 ![Authored task scenario with repeated UI and read-model occurrences](screenshots/scenarios.png)
+
+
+## Generate and review specifications
+
+1. Save or discard source drafts and resolve any visible proposal.
+2. Open **Specifications** and choose **Generate with Codex**. Your local Codex CLI must be installed and signed in.
+3. Read the bilingual summaries and sections. **Source-based** and **Proposed addition** distinguish modeled evidence from suggested additions. Select a citation to inspect its captured record; the evidence selector also includes original KCL files.
+4. Choose **Mark as reviewed** when you have reviewed that artifact. This records its fingerprint and timestamp; it does not modify the model or claim that tests passed.
+5. Download **Markdown** for a self-contained specification with evidence links, or **source bundle** for JSON containing all captured inputs and output.
+
+You can close the panel while generation runs and reopen it later. A server restart interrupts unfinished jobs; generate again to capture the current project. Older specifications remain available and are labeled when they describe an earlier saved revision. Downloads can retain unreviewed status if you prefer reviewing outside the app.
+
+The generator splits separate semantic records into bounded calls. A single scenario or record too large for its dependency-inclusive budget fails explicitly; split it before retrying. Raw KCL is retained as evidence, but this generator does not extract arbitrary native KCL checks. Specifications describe tests; they do not execute them.

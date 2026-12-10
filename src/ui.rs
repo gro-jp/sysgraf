@@ -43,7 +43,7 @@ pub async fn index() -> Markup {
        }
       }
       section .model-area {
-       div .model-heading {div {div .eyebrow {(t("architecture_map","ARCHITECTURE MAP"))} h1 #context-title {"Identity & access"} p #context-description {(t("map_description","Follow the intent. Understand the system."))}} div .heading-actions {button #open-decisions disabled type="button" {(t("decisions","Decisions"))} (button("open-source","source","〈 〉 KCL source")) button #open-chat .primary disabled type="button" {"✧ " (t("ask_codex","Ask Codex"))}}}
+       div .model-heading {div {div .eyebrow {(t("architecture_map","ARCHITECTURE MAP"))} h1 #context-title {"Identity & access"} p #context-description {(t("map_description","Follow the intent. Understand the system."))}} div .heading-actions {button #open-specifications disabled type="button" {(t("specifications","Specifications"))} button #open-decisions disabled type="button" {(t("decisions","Decisions"))} (button("open-source","source","〈 〉 KCL source")) button #open-chat .primary disabled type="button" {"✧ " (t("ask_codex","Ask Codex"))}}}
        div .model-toolbar {div .segmented role="group" aria-label="Model presentation" data-i18n-aria="presentation" {button #graph-tab .active disabled type="button" aria-pressed="true" {(t("map","Map"))} button #list-tab disabled type="button" aria-pressed="false" {(t("outline","Outline"))} button #swimlane-tab disabled type="button" aria-pressed="false" {(t("swimlane","Swimlanes"))} button #tree-tab disabled type="button" aria-pressed="false" {(t("tree","Tree"))} button #cards-tab disabled type="button" aria-pressed="false" {(t("cards","Cards"))}} span #model-count .small-mono {} div .toolbar-spacer {} label .compact-toggle {input #show-labels type="checkbox" checked; (t("relationships","Relationships"))} (button("fit","fit","Fit to view"))}
        div #scenario-controls hidden {label for="scenario" {(t("scenario","Scenario"))} select #scenario disabled {} p #scenario-help {}}
        div #proposal-banner hidden {div {strong {(t("proposal_preview","Proposed architecture"))} span #proposal-count {}} div {(button("discard-proposal","discard","Discard")) button #apply-proposal .primary type="button" {(t("apply","Apply proposal"))}}}
@@ -97,6 +97,18 @@ pub async fn index() -> Markup {
       div #batch-actions hidden {ul #pending-changes {} div .dialog-actions {(button("validate-changes","validate_changes","Validate all changes")) (button("save-changes","save_changes","Save all changes"))}}
       pre #validation-result role="status" aria-live="polite" {}
       div .dialog-actions {button #history type="button" {(t("history","Revision history"))} div .toolbar-spacer {} (button("validate-source","validate","Validate & preview")) button #save-source .primary type="button" {(t("save","Save module"))}}
+     }
+     dialog #specifications-dialog aria-labelledby="specifications-title" {
+      div .panel-title {h2 #specifications-title {(t("project_specifications","Project specifications"))} button #close-specifications .icon-button type="button" aria-label="Close specifications" data-i18n-aria="close_specifications" {"×"}}
+      p .spec-intro {(t("spec_intro","Turn your saved model and interview decisions into traceable specifications. Review the result before relying on it."))}
+      div .spec-toolbar {div {label for="spec-selection" {(t("spec_history","Generated specifications"))} select #spec-selection {}} button #spec-generate .primary type="button" {(t("spec_generate","Generate with Codex"))}}
+      p #spec-notice role="status" {}
+      p #spec-status role="status" aria-live="polite" {}
+      p #spec-provenance {}
+      div #spec-summaries {}
+      div #spec-sections {}
+      details #spec-evidence-panel {summary {(t("spec_evidence","Captured evidence"))} label for="spec-evidence-select" {(t("spec_source_record","Source record"))} select #spec-evidence-select {} pre #spec-evidence tabindex="0" {}}
+      div .dialog-actions {button #spec-more type="button" hidden {(t("spec_more","Show more sections"))} button #spec-review type="button" disabled {(t("spec_review","Mark as reviewed"))} button #spec-download-markdown type="button" disabled {(t("spec_download_markdown","Download Markdown"))} button #spec-download-json type="button" disabled {(t("spec_download_json","Download source bundle"))}}
      }
      dialog #decisions-dialog aria-labelledby="decisions-title" {
       div .panel-title {h2 #decisions-title {(t("project_decisions","Project decisions"))} button #close-decisions .icon-button type="button" aria-label="Close decisions" data-i18n-aria="close_decisions" {"×"}}

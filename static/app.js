@@ -50,6 +50,7 @@ let graph,
   modelEditor,
   interviews,
   decisions,
+  specifications,
   toastTimer,
   running = false;
 export function toast(message) {
@@ -171,6 +172,7 @@ function changeContext(id) {
   fitView();
 }
 export function render() {
+  specifications?.localize();
   if (!state.model) return;
   translate();
   scenarioControls.render();
@@ -613,6 +615,7 @@ async function start() {
     modelEditor?.localize();
     interviews?.localize();
     decisions?.localize();
+    specifications?.localize();
     refinement?.localize();
     fitView();
   });
@@ -720,8 +723,9 @@ async function start() {
         const module = await import("./interviews.js");
         interviews = await module.create({projectId,state,api,label,t,toast,storageGet,storageSet,preview,openChat,closeChat,saveDraft,openSource,reviewSource:async proposal=>(await ensureRefinement()).review(proposal)});
       }
+      if (!specifications) specifications = (await import("./specifications.js")).create({api,state,toast});
       if (!decisions) decisions = (await import("./decisions.js")).create({api,toast});
-      for (const id of ["open-chat", "new-story", "start-story", "open-decisions"]) $("#" + id).disabled = false;
+      for (const id of ["open-chat", "new-story", "start-story", "open-decisions", "open-specifications"]) $("#" + id).disabled = false;
       const automation = await import("./automation.js");
       await automation.connect({control, viewState, api, apiPath, setSnapshot, toast, t});
     })().catch(error => {
@@ -785,6 +789,15 @@ export async function control(args) {
       const data=await api('/api/projects');requireValue(data.projects.some(project=>project.id===value));
       return {navigate:`/projects/${encodeURIComponent(value)}`};
     }
+    case 'specifications_open': requireValue(Boolean(specifications));await specifications.open();break;
+    case 'specifications_close': requireValue(Boolean(specifications));specifications.close();break;
+    case 'specification_state': requireValue(Boolean(specifications));return specifications.viewState();
+    case 'specification_select': requireValue(Boolean(specifications));await specifications.select(args.id);break;
+    case 'specification_generate': requireValue(Boolean(specifications));await specifications.generate();break;
+    case 'specification_review': requireValue(Boolean(specifications));await specifications.review();break;
+    case 'specification_download': requireValue(Boolean(specifications)&&['markdown','json'].includes(value));return specifications.download(value);
+    case 'specification_evidence': requireValue(Boolean(specifications));specifications.evidence(value);break;
+    case 'specification_more': requireValue(Boolean(specifications));specifications.more();break;
     case 'decisions_open': requireValue(Boolean(decisions));await decisions.open();break;
     case 'decisions_close': requireValue(Boolean(decisions));decisions.close();break;
     case 'new_story': requireValue(Boolean(interviews));interviews.newStory();break;

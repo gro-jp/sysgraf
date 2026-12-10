@@ -19,6 +19,7 @@ pub(crate) struct Runtime {
     pub jobs: Arc<Mutex<BTreeMap<String, Job>>>,
     pub writes: Arc<Mutex<()>>,
     pub interviews: interviews::Running,
+    pub specifications: specification_jobs::Running,
 }
 pub(crate) type Catalog = Arc<Mutex<BTreeMap<String, Runtime>>>;
 fn home(app: &App) -> &std::path::Path {
@@ -144,6 +145,7 @@ pub(crate) async fn resolve(app: &App, id: &str) -> Result<App> {
                 jobs: app.jobs.clone(),
                 writes: app.writes.clone(),
                 interviews: app.interview_jobs.clone(),
+                specifications: app.specification_jobs.clone(),
             });
         }
         catalog.entry(id.into()).or_default().clone()
@@ -154,6 +156,7 @@ pub(crate) async fn resolve(app: &App, id: &str) -> Result<App> {
     scoped.jobs = runtime.jobs;
     scoped.writes = runtime.writes;
     scoped.interview_jobs = runtime.interviews;
+    scoped.specification_jobs = runtime.specifications;
     Ok(scoped)
 }
 pub(crate) async fn index(State(app): State<App>) -> Result<Json<Value>> {
@@ -213,6 +216,7 @@ mod tests {
             projects: Default::default(),
             project_home: None,
             interview_jobs: Default::default(),
+            specification_jobs: Default::default(),
         }
     }
     #[tokio::test]

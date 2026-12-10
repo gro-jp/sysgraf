@@ -1595,3 +1595,52 @@ dialog::backdrop {
 
 .relationship-item {border-bottom:1px solid var(--line);padding-block:6px;}
 .relationship-item button {min-height:44px;}
+
+#specifications-dialog {width:min(1080px,96vw);max-height:92dvh;overflow:auto;}
+.spec-intro {color:var(--muted);line-height:1.6;}
+.spec-toolbar {display:flex;align-items:end;gap:16px;flex-wrap:wrap;}
+.spec-toolbar>div {flex:1;min-width:180px;}
+.spec-toolbar label,#spec-evidence-panel label {display:block;font-weight:600;margin-block:8px;}
+#spec-selection,#spec-evidence-select {width:100%;min-height:44px;}
+#spec-status {font-weight:650;}
+#spec-notice {color:var(--muted);line-height:1.5;}
+#spec-provenance {font-family:monospace;overflow-wrap:anywhere;font-size:12px;}
+.spec-section {padding:20px;margin-block:16px;border:1px solid var(--line);border-radius:12px;}
+.spec-section h3 {margin:0 0 12px;}
+.spec-columns {display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:20px;overflow-wrap:anywhere;}
+.spec-columns>span+span {border-inline-start:1px solid var(--line);padding-inline-start:20px;}
+.spec-content {white-space:pre-wrap;line-height:1.7;}
+.spec-basis {font-size:13px;color:var(--muted);}
+.spec-sources {display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:16px;}
+.spec-sources button {overflow-wrap:anywhere;max-width:100%;min-height:44px;}
+#spec-evidence-panel {border:1px solid var(--line);padding:16px;border-radius:12px;}
+#spec-evidence-panel summary {cursor:pointer;min-height:44px;align-content:center;font-weight:600;}
+#spec-evidence {white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto;line-height:1.5;}
+#specifications-dialog .dialog-actions {flex-wrap:wrap;}
+#specifications-dialog .dialog-actions button {min-height:44px;}
+@media(max-width:600px){
+  #specifications-dialog {padding:16px;}
+  .spec-section {padding:12px;}
+  .spec-columns {gap:10px;font-size:14px;}
+  .spec-columns>span+span {padding-inline-start:10px;}
+  .spec-toolbar>div {width:100%;}
+}
+
+#specifications-dialog {font-size:14px;padding:0;}
+#specifications-dialog > :not(.panel-title):not(.dialog-actions) {margin-inline:24px;}
+#specifications-dialog .panel-title h2 {font-size:18px;}
+#specifications-dialog button {min-height:44px;}
+#specifications-dialog .icon-button {min-width:44px;}
+#specifications-dialog .spec-intro {margin-block:18px;}
+#specifications-dialog .spec-toolbar {margin-block:16px;}
+#specifications-dialog #spec-status {margin-block:12px;}
+#specifications-dialog #spec-notice:empty {display:none;}
+#specifications-dialog #spec-summaries {padding:18px;background:#f1f5eb;border:1px solid var(--line);border-radius:12px;margin-block:20px;}
+#spec-summaries h3 {margin:0 0 10px;}
+#spec-summaries p {line-height:1.65;}
+#specifications-dialog .dialog-actions {position:sticky;bottom:0;background:var(--surface);border-top:1px solid var(--line);padding:16px 24px;z-index:1;}
+@media(max-width:600px){
+  #specifications-dialog > :not(.panel-title):not(.dialog-actions) {margin-inline:16px;}
+  #specifications-dialog .dialog-actions {padding:12px 16px;gap:8px;}
+  #specifications-dialog #spec-summaries {padding:12px;}
+}

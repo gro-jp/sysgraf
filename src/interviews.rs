@@ -234,6 +234,25 @@ pub(crate) async fn get(app: &App, id: &str) -> Result<Interview> {
     }
     Ok(session)
 }
+/// Read durable interview records while the caller holds the project writes lock.
+/// This does not recover jobs or change the saved interview state.
+pub(crate) async fn capture_unlocked(app: &App) -> Result<Vec<Interview>> {
+    let mut entries = match tokio::fs::read_dir(directory(app)).await {
+        Ok(entries) => entries,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(error) => return Err(io(error)),
+    };
+    let mut records = Vec::new();
+    while let Some(entry) = entries.next_entry().await.map_err(io)? {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if let Some(id) = name.strip_suffix(".json")
+            && entry.file_type().await.map_err(io)?.is_file()
+        {
+            records.push(read(app, id).await?);
+        }
+    }
+    Ok(records)
+}
 pub(crate) async fn list(app: &App) -> Result<Vec<Value>> {
     let dir = directory(app);
     if !dir.exists() {
@@ -659,6 +678,7 @@ mod tests {
             projects: Default::default(),
             project_home: None,
             interview_jobs: Default::default(),
+            specification_jobs: Default::default(),
         };
         let project = projects::create(
             &base,
@@ -761,6 +781,7 @@ mod tests {
             projects: Default::default(),
             project_home: None,
             interview_jobs: Default::default(),
+            specification_jobs: Default::default(),
         };
         let project = projects::create(
             &base,
@@ -920,6 +941,7 @@ mod tests {
             projects: Default::default(),
             project_home: None,
             interview_jobs: Default::default(),
+            specification_jobs: Default::default(),
         };
         let project = projects::create(
             &base,

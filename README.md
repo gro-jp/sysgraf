@@ -60,6 +60,14 @@ To refine an existing model, open **Ask Codex**, choose **Refine model**, and tr
 
 SysGraf sends the current KCL workspace and your request through the locally installed CLI to its authenticated model provider. It validates the generated KCL and previews the changes. Nothing is saved until you select **Apply proposal**. This integration is not an entirely offline AI model and is not available merely by visiting a hosted website.
 
+## Generate specifications
+
+Open **Specifications → Generate with Codex** after saving your model. Review English/Japanese sections, follow citations to the exact captured evidence, and download Markdown or a JSON bundle containing the model, KCL sources and interview decisions. Review status belongs to the exact generated artifact; later model changes do not rewrite it.
+
+Generation uses your authenticated local Codex CLI. Source coverage is checked, but generated prose still needs your judgment and generated test descriptions are not executed tests. See [getting started](docs/getting-started.md#generate-and-review-specifications).
+
+![Bilingual specification review generated from the public task-lifecycle example](docs/screenshots/specifications.png)
+
 ## Build from source
 
 Install [Rust](https://rustup.rs/), then:
@@ -77,7 +85,7 @@ The repository pins Rust 1.100.1 and the KCL 0.13.4 Rust core. `setup.sh` builds
 
 KCL provides composition and validation; SysGraf provides modeling semantics and usable views. The first build combines files in a single KCL package. Versioned context packages, incremental indexing, richer typed API/data contracts, and large-graph virtualization remain planned work. There is no claim yet that this preview supports enterprise-sized models efficiently.
 
-The [project-centered roadmap](docs/product-direction.md) describes the full workflow. The current model supports Map, Outline, Swimlanes, Tree and Cards; richer shared DDD contracts, typed tests, specification export and Rust/HARM code generation remain ongoing work.
+The [project-centered roadmap](docs/product-direction.md) describes the full workflow. The current model supports Map, Outline, Swimlanes, Tree and Cards; traceable specification export is available, while richer shared DDD contracts, typed executable tests and Rust/HARM code generation remain ongoing work.
 
 Read the [product requirements](docs/prd.md), [technical specification](docs/technical-spec.md), and [architecture decisions](docs/adr/README.md). [Contributions](CONTRIBUTING.md) use test-first development and short-lived pull requests. Every merge to `main` gets a sequential release (`v0.0.1`, `v0.0.2`, …), after checks pass.
 
