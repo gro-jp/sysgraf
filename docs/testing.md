@@ -10,6 +10,8 @@ Write and run a failing test, implement the behavior, then refactor with checks 
 
 | Concern | Automated evidence |
 |---|---|
+| Specification capture, bounded dependencies, source coverage, provider failures, project isolation, durable jobs, review fingerprints and safe documents | Rust unit/API tests, subprocess fixtures, bilingual Markdown evidence checks |
+| Specification generation/review/download, historical source, draft protection and browser controls | Playwright with fixture Codex; English/Japanese touch and axe checks |
 | KCL contract, kinds, malformed input, semantic references | Rust unit/contract tests with the native KCL worker |
 | Revision protection, preview isolation, atomic replacement, backups, history | Rust API/persistence tests and Playwright save/reload/history |
 | Coordinated edits, deletion, symlink preservation, process-exit boundaries, publication/sync failures | Rust transaction/API tests; Playwright draft review, stale conflicts, restore/history; three-platform packaged CLI smoke |

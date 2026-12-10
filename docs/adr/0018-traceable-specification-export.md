@@ -16,10 +16,10 @@ Run local Codex sequentially with a strict bilingual response schema. Validate e
 
 Store jobs within their project, publish durable records atomically, and expose lightweight status responses separately from complete source bundles. A persisted generating job with no live runtime owner is interrupted. Ready output remains unreviewed. Source editing after capture does not rewrite the captured artifact.
 
-Expose generation, listing, status and bundle retrieval through the shared automation catalog as well as project-scoped HTTP endpoints. Review and human-readable document export will build on the same captured artifact.
+Expose generation, listing, status and bundle retrieval through the shared automation catalog as well as project-scoped HTTP endpoints. Record review against a fingerprint of the captured input identity and validated output. Export self-contained Markdown or a complete JSON bundle with explicit review status. Escape provider prose and isolate source evidence as code; source citations resolve inside the Markdown document. The bilingual panel uses the same review/export operations as automation.
 
 ## Consequences
 
 Exports can be inspected against the exact inputs seen by the generator, including all interview alternatives and actual choices. Failed jobs retain their captured inputs without changing the model. Large projects with many separate records can use multiple calls; one oversized scenario or record currently fails explicitly. There is no guarantee that coverage checks detect false prose, and generated behavior specifications are not executable test results.
 
-Typed contract extraction, semantic cross-batch reconciliation, resumable partial batches, a review screen, and formatted document downloads remain subsequent work. The backend foundation alone does not complete the specification-export product requirement.
+Typed contract extraction, semantic cross-batch reconciliation and resumable partial batches remain subsequent work. Source coverage alone does not complete the broader requirement for fully typed design artifacts.

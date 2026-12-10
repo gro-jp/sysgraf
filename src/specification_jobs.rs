@@ -12,12 +12,20 @@ struct Record {
     error: String,
     source: CapturedSource,
     drafts: Vec<Draft>,
+    #[serde(default)]
+    reviewed_at: Option<u64>,
 }
 impl Record {
+    fn artifact_hash(&self) -> String {
+        specifications::artifact_hash(&self.source, &self.drafts)
+    }
+    fn bundle(&self) -> Value {
+        json!({"id":self.id,"status":if self.reviewed_at.is_some(){"reviewed"}else{"unreviewed"},"reviewed_at":self.reviewed_at,"artifact_hash":self.artifact_hash(),"source":self.source,"drafts":self.drafts})
+    }
     fn summary(&self) -> Value {
         json!({"id":self.id,"status":self.status,"created_at":self.created_at,
             "error":self.error,"project":self.source.project,"revision":self.source.revision,
-            "input_hash":self.source.input_hash,"batches":self.drafts.len()})
+            "input_hash":self.source.input_hash,"artifact_hash":self.artifact_hash(),"reviewed_at":self.reviewed_at,"batches":self.drafts.len()})
     }
 }
 fn project(app: &App) -> Result<&str> {
@@ -51,6 +59,9 @@ async fn save_record(app: &App, record: &Record) -> Result<()> {
 }
 async fn record(app: &App, id: &str) -> Result<Record> {
     let _guard = app.writes.lock().await;
+    record_unlocked(app, id).await
+}
+async fn record_unlocked(app: &App, id: &str) -> Result<Record> {
     let bytes = tokio::fs::read(path(app, id)?).await.map_err(|error| {
         if error.kind() == std::io::ErrorKind::NotFound {
             ApiError(StatusCode::NOT_FOUND, "not_found", String::new())
@@ -99,6 +110,7 @@ pub(crate) async fn start(app: &App, input: Input) -> Result<Value> {
         error: String::new(),
         source,
         drafts: Vec::new(),
+        reviewed_at: None,
     };
     save_record(app, &record).await?;
     let summary = record.summary();
@@ -165,7 +177,7 @@ pub(crate) async fn bundle(app: &App, id: &str) -> Result<Value> {
     if record.status != "ready" {
         return Err(fail("not_ready", ""));
     }
-    Ok(json!({"id":record.id,"status":"unreviewed","source":record.source,"drafts":record.drafts}))
+    Ok(record.bundle())
 }
 pub(crate) async fn index(State(app): State<App>) -> Result<Json<Value>> {
     Ok(Json(list(&app).await?))
@@ -184,4 +196,83 @@ pub(crate) async fn bundle_http(
     Path(id): Path<String>,
 ) -> Result<Json<Value>> {
     Ok(Json(bundle(&app, &id).await?))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct ReviewInput {
+    pub artifact_hash: String,
+}
+pub(crate) async fn review(app: &App, id: &str, input: ReviewInput) -> Result<Value> {
+    let _guard = app.writes.lock().await;
+    let mut record = record_unlocked(app, id).await?;
+    if record.status != "ready" {
+        return Err(fail("not_ready", ""));
+    }
+    if input.artifact_hash != record.artifact_hash() {
+        return Err(ApiError(
+            StatusCode::CONFLICT,
+            "spec_artifact_conflict",
+            String::new(),
+        ));
+    }
+    if record.reviewed_at.is_none() {
+        record.reviewed_at = Some(
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap_or_default()
+                .as_secs(),
+        );
+        save_record(app, &record).await?;
+    }
+    Ok(record.summary())
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct ExportInput {
+    pub format: String,
+    pub locale: String,
+}
+pub(crate) async fn export(app: &App, id: &str, input: ExportInput) -> Result<Value> {
+    if !["en", "ja", "en-ja", "ja-en"].contains(&input.locale.as_str()) {
+        return Err(fail("invalid_arguments", "locale"));
+    }
+    let record = record(app, id).await?;
+    if record.status != "ready" {
+        return Err(fail("not_ready", ""));
+    }
+    let (extension, mime, content) = match input.format.as_str() {
+        "json" => (
+            "json",
+            "application/json",
+            serde_json::to_string_pretty(&record.bundle()).map_err(io)?,
+        ),
+        "markdown" => (
+            "md",
+            "text/markdown",
+            specifications::document::markdown(
+                &record.source,
+                &record.drafts,
+                record.reviewed_at,
+                &input.locale,
+            )
+            .map_err(|error| fail("spec_document", error))?,
+        ),
+        _ => return Err(fail("invalid_arguments", "format")),
+    };
+    Ok(json!({"file":format!("specification-{id}.{extension}"),"mime":mime,"content":content}))
+}
+pub(crate) async fn review_http(
+    State(app): State<App>,
+    Path(id): Path<String>,
+    Json(input): Json<ReviewInput>,
+) -> Result<Json<Value>> {
+    Ok(Json(review(&app, &id, input).await?))
+}
+pub(crate) async fn export_http(
+    State(app): State<App>,
+    Path(id): Path<String>,
+    Json(input): Json<ExportInput>,
+) -> Result<Json<Value>> {
+    Ok(Json(export(&app, &id, input).await?))
 }

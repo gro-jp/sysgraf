@@ -1,6 +1,7 @@
 //! Structured, traceable specification drafts generated from a captured project revision.
 
 pub mod batches;
+pub mod document;
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -405,6 +406,15 @@ pub fn response_schema() -> Value {
         "status":{"type":"string","enum":["source_based","proposed"]},"title":text,"content":text,"sources":{"type":"array","items":reference}
     }});
     json!({"type":"object","additionalProperties":false,"required":["title","summary","sections"],"properties":{"title":text,"summary":text,"sections":{"type":"array","items":section}}})
+}
+
+/// Bind review and exports to the exact captured inputs and validated output.
+pub fn artifact_hash(source: &CapturedSource, drafts: &[Draft]) -> String {
+    use sha2::{Digest, Sha256};
+    format!(
+        "{:x}",
+        Sha256::digest(serde_json::to_vec(&(&source.input_hash, drafts)).unwrap())
+    )
 }
 
 /// Provider calls are sequential and every batch must pass reference/coverage validation.

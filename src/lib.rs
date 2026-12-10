@@ -684,6 +684,14 @@ fn router(app: App) -> Router {
             "/api/specifications/{id}/bundle",
             get(specification_jobs::bundle_http),
         )
+        .route(
+            "/api/specifications/{id}/review",
+            post(specification_jobs::review_http),
+        )
+        .route(
+            "/api/specifications/{id}/export",
+            post(specification_jobs::export_http),
+        )
         .route("/api/jobs/{id}", get(job))
         .route("/api/jobs/{id}/accept", post(accept))
         .route("/api/history", get(history))
@@ -1688,6 +1696,60 @@ PYCODE"#).await;
         assert_eq!(status, StatusCode::OK);
         assert_eq!(bundle["source"]["revision"], before.revision);
         assert_eq!(bundle["source"]["files"], json!(before.files));
+        let (status, exported) = request(
+            app.clone(),
+            "POST",
+            &format!("{path}/export"),
+            json!({"format":"markdown","locale":"ja-en"}),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{exported}");
+        assert_eq!(exported["mime"], "text/markdown");
+        assert!(
+            exported["content"]
+                .as_str()
+                .unwrap()
+                .contains(&before.revision)
+        );
+        let (status, _) = request(
+            app.clone(),
+            "POST",
+            &format!("{path}/review"),
+            json!({"artifact_hash":"wrong"}),
+        )
+        .await;
+        assert_eq!(status, StatusCode::CONFLICT);
+        let (status, reviewed) = request(
+            app.clone(),
+            "POST",
+            &format!("{path}/review"),
+            json!({"artifact_hash":bundle["artifact_hash"]}),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{reviewed}");
+        assert!(reviewed["reviewed_at"].as_u64().is_some());
+        let (_, reviewed_bundle) =
+            request(app.clone(), "GET", &format!("{path}/bundle"), Value::Null).await;
+        assert_eq!(reviewed_bundle["status"], "reviewed");
+        assert_eq!(reviewed_bundle["source"], bundle["source"]);
+        let (_, exported) = request(
+            app.clone(),
+            "POST",
+            &format!("{path}/export"),
+            json!({"format":"json","locale":"en"}),
+        )
+        .await;
+        let downloaded: Value =
+            serde_json::from_str(exported["content"].as_str().unwrap()).unwrap();
+        assert_eq!(downloaded, reviewed_bundle);
+        for input in [
+            json!({"format":"html","locale":"en"}),
+            json!({"format":"markdown","locale":"fr"}),
+        ] {
+            let (status, _) = request(app.clone(), "POST", &format!("{path}/export"), input).await;
+            assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+        }
+
         assert_eq!(
             bundle["source"]["decisions"][0]["alternatives"],
             alternatives
