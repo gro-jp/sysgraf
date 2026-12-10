@@ -19,7 +19,7 @@ pub async fn index() -> Markup {
      script src="/static/vendor/htmx.min.js" defer {} script type="module" src="/static/app.js" {}
     }
     body {
-     a .skip href="#canvas" {(t("skip","Skip to model"))}
+     a .skip href="#canvas" id="skip-model" {(t("skip","Skip to model"))}
      header .topbar {
       a .brand href="/" aria-label="SysGraf" {span .brand-mark aria-hidden="true" {"s"} "sysgraf" span .beta {(t("local","LOCAL"))}}
       div .breadcrumb {span {"◈"} span id="workspace-name" {"Care, connected"} span .crumb-separator {"/"} span {(t("architecture","Architecture"))}}
@@ -44,11 +44,14 @@ pub async fn index() -> Markup {
       }
       section .model-area {
        div .model-heading {div {div .eyebrow {(t("architecture_map","ARCHITECTURE MAP"))} h1 #context-title {"Identity & access"} p #context-description {(t("map_description","Follow the intent. Understand the system."))}} div .heading-actions {button #open-decisions disabled type="button" {(t("decisions","Decisions"))} (button("open-source","source","〈 〉 KCL source")) button #open-chat .primary disabled type="button" {"✧ " (t("ask_codex","Ask Codex"))}}}
-       div .model-toolbar {div .segmented role="group" aria-label="Model presentation" data-i18n-aria="presentation" {button #graph-tab .active disabled type="button" aria-pressed="true" {(t("map","Map"))} button #list-tab disabled type="button" aria-pressed="false" {(t("outline","Outline"))} button #swimlane-tab disabled type="button" aria-pressed="false" {(t("swimlane","Swimlanes"))}} span #model-count .small-mono {} div .toolbar-spacer {} label .compact-toggle {input #show-labels type="checkbox" checked; (t("relationships","Relationships"))} (button("fit","fit","Fit to view"))}
+       div .model-toolbar {div .segmented role="group" aria-label="Model presentation" data-i18n-aria="presentation" {button #graph-tab .active disabled type="button" aria-pressed="true" {(t("map","Map"))} button #list-tab disabled type="button" aria-pressed="false" {(t("outline","Outline"))} button #swimlane-tab disabled type="button" aria-pressed="false" {(t("swimlane","Swimlanes"))} button #tree-tab disabled type="button" aria-pressed="false" {(t("tree","Tree"))} button #cards-tab disabled type="button" aria-pressed="false" {(t("cards","Cards"))}} span #model-count .small-mono {} div .toolbar-spacer {} label .compact-toggle {input #show-labels type="checkbox" checked; (t("relationships","Relationships"))} (button("fit","fit","Fit to view"))}
        div #proposal-banner hidden {div {strong {(t("proposal_preview","Proposed architecture"))} span #proposal-count {}} div {(button("discard-proposal","discard","Discard")) button #apply-proposal .primary type="button" {(t("apply","Apply proposal"))}}}
        div #canvas tabindex="0" role="region" aria-label="Architecture map. Tab to nodes; use arrow keys to pan." data-i18n-aria="canvas_label" {div #empty-project hidden {span .project-glyph aria-hidden="true" {"✧"} h2 {(t("start_story","Start with a user story"))} p {(t("empty_project_intro","Describe who needs to do what. Build your domain model through a guided conversation."))} button #start-story .primary disabled type="button" {(t("start_story","Start with a user story"))}} div #graph-world {} div #empty-state hidden {(t("empty","No matching elements. Try another search or context."))} div .canvas-note {span .status-dot {} (t("canvas_hint","Explore an element to see its story"))} div .zoom-controls {(button("zoom-out","zoom_out","−"))} }
-       div #outline hidden {}
+       div #outline hidden tabindex="0" {}
        div #swimlanes hidden tabindex="0" role="region" aria-label="Event-modeling timeline" data-i18n-aria="swimlane_region" {}
+       div #tree-controls hidden {button #tree-expand type="button" {(t("expand_all","Expand all"))} button #tree-collapse type="button" {(t("collapse_all","Collapse all"))}}
+       div #tree hidden tabindex="0" role="region" aria-label="Model hierarchy" data-i18n-aria="tree_region" {}
+       div #cards hidden tabindex="0" role="region" aria-label="Model cards" data-i18n-aria="cards_region" {}
        div .canvas-footer {div .legend {span .legend-item {i .principal {} (t("principal","Principal"))} span .legend-item {i .intent {} (t("intent","Intent"))} span .legend-item {i .command {} (t("command","Command"))} span .legend-item {i .event {} (t("event","Event"))} span .legend-item {i .service {} (t("service","Service"))} span .legend-item {i .aggregate {} (t("data","Data"))}} span #revision .small-mono {}}
       }
       aside #detail-panel .detail-panel aria-label="Element details" data-i18n-aria="details" {

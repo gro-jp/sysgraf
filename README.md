@@ -28,6 +28,7 @@ The archive includes the server, KCL validator, interface, and example models. N
 - Filter bounded contexts and intents; search elements; pan and zoom the map.
 - Inspect properties and relationships, or use the keyboard-accessible outline.
 - Follow UI, commands, events and read models in a type-by-time Swimlanes view.
+- Switch to Tree for context/intent ownership or Cards for a responsive bilingual overview.
 - Edit modular KCL, validate a proposal, and save it with a revision backup.
 - Ask your **local Codex CLI** to change an architecture, preview the proposed graph, and explicitly apply it.
 - Use English, Japanese, or both languages side by side in either order.
@@ -75,10 +76,16 @@ The repository pins Rust 1.100.1 and the KCL 0.13.4 Rust core. `setup.sh` builds
 
 KCL provides composition and validation; SysGraf provides modeling semantics and usable views. The first build combines files in a single KCL package. Versioned context packages, incremental indexing, richer typed API/data contracts, and large-graph virtualization remain planned work. There is no claim yet that this preview supports enterprise-sized models efficiently.
 
-The [project-centered roadmap](docs/product-direction.md) covers shared DDD concepts, swimlane/node/tree/card views, typed contracts and tests, specification export, and eventual Rust/HARM code generation. These are delivery stages, not completed features.
+The [project-centered roadmap](docs/product-direction.md) describes the full workflow. The current model supports Map, Outline, Swimlanes, Tree and Cards; richer shared DDD contracts, typed tests, specification export and Rust/HARM code generation remain ongoing work.
 
 Read the [product requirements](docs/prd.md), [technical specification](docs/technical-spec.md), and [architecture decisions](docs/adr/README.md). [Contributions](CONTRIBUTING.md) use test-first development and short-lived pull requests. Every merge to `main` gets a sequential release (`v0.0.1`, `v0.0.2`, …), after checks pass.
 
 ## License
 
 Licensed under **MIT OR Apache-2.0**, at your option. See [LICENSE-MIT](LICENSE-MIT), [LICENSE-APACHE](LICENSE-APACHE), and [third-party notices](THIRD_PARTY_NOTICES.md).
+
+Tree groups the same elements by bounded context and intent. Cards offers a responsive overview, including side-by-side meeting languages.
+
+![Context and intent hierarchy](docs/screenshots/tree.png)
+
+![Bilingual card overview](docs/screenshots/cards-bilingual.png)

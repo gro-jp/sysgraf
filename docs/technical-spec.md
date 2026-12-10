@@ -1,6 +1,6 @@
 # Technical specification
 
-Status: implementation contract through v0.0.2. Product scope is owned by the [PRD](prd.md); design rationale is owned by [ADRs](adr/README.md).
+Status: implementation contract through v0.0.4. Product scope is owned by the [PRD](prd.md); design rationale is owned by [ADRs](adr/README.md).
 
 ## Execution
 
@@ -115,3 +115,9 @@ Browser navigation sends an idempotent unregister request. The server enforces t
 `static/projections.js` ranks the filtered dependency graph after condensing strongly connected components. `static/swimlanes.js` renders type rows with sticky labels, native scrolling, shared bilingual cards and SVG relationships. These coordinates are view-only. UI screens use `view`; query projections use `read_model`. The `browser_view` enum adds `swimlane`; view preference is project-scoped.
 
 Source snapshots expose the app-owned `schema.k` embedded in the running version, without overwriting stored schema copies. Compiler-contract upgrades therefore change the revision and reject proposals created against an older contract.
+
+## Tree and card projections
+
+`static/collections.js` renders Tree with native disclosures and Cards with responsive semantic lists. `contextTree` groups visible nodes by context then intent; intent nodes belong to their own group. Elements without an intent use Shared elements. Group labels can reference filtered-out concepts without including those concepts as visible members.
+
+Project-local browser storage retains collapsed group IDs as JSON-serialized context/intent tuples. Search expands matches; direct selection opens the selected node's ancestors. `browser_state.treeGroups` returns visible hierarchy groups with `{id, open}`. `browser_tree_expand` requires Tree view and string `value` (`true`/`false`); optional `id` addresses one group, otherwise all rendered groups. Invalid group IDs fail without a mutation. `browser_view` additionally accepts `tree` and `cards`; `browser_pan` scrolls them. Source revision, filters and selection remain shared across presentations.

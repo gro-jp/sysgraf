@@ -71,3 +71,23 @@ export function swimlaneLayout(model,nodes,mode='en') {
   }
   return {nodes:placed,lanes,card,axisWidth,headerHeight,columnWidth,columnInset,columns:nodes.length?maxRank+1:0,width:axisWidth+(maxRank+1)*columnWidth+columnInset,height:y};
 }
+
+// Ownership and intent membership, not a second graph or inferred causality.
+export function contextTree(model, nodes) {
+  const contexts = new Map();
+  for (const entry of nodes) {
+    const [id, node] = entry;
+    const intent = node.kind === 'intent' ? id : node.intent || '';
+    if (!contexts.has(node.context)) contexts.set(node.context, new Map());
+    const groups = contexts.get(node.context);
+    if (!groups.has(intent)) groups.set(intent, []);
+    groups.get(intent).push(entry);
+  }
+  return [...contexts].map(([id, intents]) => ({
+    id, key: JSON.stringify([id]), name: model.contexts[id] || {en:id},
+    intents: [...intents].map(([intent, entries]) => ({
+      id: intent, key: JSON.stringify([id, intent]),
+      name: model.nodes[intent]?.name || {en:intent}, nodes: entries,
+    })),
+  }));
+}
