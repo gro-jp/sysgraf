@@ -23,4 +23,4 @@ for i in $(seq 1 60); do
   sleep 1
 done
 if [ "$ready" -ne 1 ]; then cat "$test_root/server.log"; exit 1; fi
-npm run test:e2e
+npm run test:e2e -- "$@"

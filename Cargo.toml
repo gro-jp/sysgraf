@@ -22,5 +22,4 @@ sha2 = "0.10"
 rmcp = { version = "3.13", default-features = false, features = ["server", "transport-io"] }
 reqwest = { version = "0.12", default-features = false, features = ["json"] }
 
-[dev-dependencies]
 tower = { version = "0.5", features = ["util"] }

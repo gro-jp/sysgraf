@@ -2,6 +2,10 @@
 """Deterministic CLI-boundary fixture, never used by production by default."""
 import json, sys
 prompt = sys.stdin.read()
+if prompt.startswith('SYSGRAF_INTERVIEW'):
+    from interview_codex import respond
+    respond(prompt)
+    sys.exit(0)
 files = json.loads(prompt.split('CURRENT CUE FILES:\n', 1)[1])
 source = files['identity.cue'] + '''
 model: {

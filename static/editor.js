@@ -67,10 +67,7 @@ async function perform(save) {
     if (save) {
       delete ctx.state.drafts[ctx.state.file];
       try {
-        localStorage.setItem(
-          "sysgraf.drafts",
-          JSON.stringify(ctx.state.drafts),
-        );
+        ctx.storageSet("sysgraf.drafts", ctx.state.drafts);
       } catch {}
       ctx.setSnapshot(data);
       $("#validation-result").textContent = ctx.t("saved");

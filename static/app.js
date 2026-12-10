@@ -7,6 +7,9 @@ import {
   primaryLocale,
 } from "./i18n.js";
 const $ = (s) => document.querySelector(s);
+export const projectId = decodeURIComponent(location.pathname.match(/^\/projects\/([^/]+)$/)?.[1] || "demo");
+export const apiPath = path => path.startsWith('/api/') ? `/api/projects/${encodeURIComponent(projectId)}/${path.slice(5)}` : path;
+const storageKey = key => `sysgraf.project.${projectId}.${key.replace(/^sysgraf\./, '')}`;
 export const state = {
   snapshot: null,
   model: null,
@@ -21,14 +24,14 @@ export const state = {
 };
 export function storageGet(key, fallback = null) {
   try {
-    return JSON.parse(localStorage.getItem(key)) ?? fallback;
+    return JSON.parse(localStorage.getItem(storageKey(key)) ?? (projectId === "demo" ? localStorage.getItem(key) : null)) ?? fallback;
   } catch {
     return fallback;
   }
 }
 export function storageSet(key, value) {
   try {
-    localStorage.setItem(key, JSON.stringify(value));
+    localStorage.setItem(storageKey(key), JSON.stringify(value));
     return true;
   } catch {
     return false;
@@ -37,6 +40,7 @@ export function storageSet(key, value) {
 let graph,
   graphModule,
   editor,
+  interviews,
   toastTimer,
   running = false;
 export function toast(message) {
@@ -48,7 +52,7 @@ export function toast(message) {
 export async function api(path, body) {
   let response;
   try {
-    response = await fetch(path, {
+    response = await fetch(apiPath(path), {
       method: body ? "POST" : "GET",
       headers: body ? { "Content-Type": "application/json" } : {},
       body: body ? JSON.stringify(body) : undefined,
@@ -97,6 +101,8 @@ export function saveDraft(file, source) {
 export function setSnapshot(snapshot) {
   state.snapshot = snapshot;
   state.model = snapshot.model;
+  if(state.context !== 'all' && !Object.hasOwn(snapshot.model.contexts,state.context))state.context='all';
+  if(!Object.hasOwn({...snapshot.files,...state.drafts},state.file))state.file=Object.keys(snapshot.files).find(file=>file!=='schema.cue')||'workspace.cue';
   state.proposal = null;
   storageSet("sysgraf.snapshot", snapshot);
   render();
@@ -108,7 +114,6 @@ export function setSnapshot(snapshot) {
     "locale",
     "search",
     "new-module",
-    "open-chat",
     "graph-tab",
     "list-tab",
   ])
@@ -126,6 +131,7 @@ export async function openSource(file = state.file) {
     draft,
     edit,
     saveDraft,
+    storageSet,
     setSnapshot,
     preview,
     render,
@@ -156,6 +162,8 @@ export function render() {
   translate();
   $("#locale").value = locale;
   $("#workspace-name").textContent = label(state.model.name);
+  $("#project-name-label").textContent = label(state.model.name);
+  $("#empty-project").hidden = Object.keys(state.model.nodes).length > 0;
   $("#context-title").textContent =
     state.context === "all"
       ? t("all_contexts")
@@ -402,7 +410,7 @@ export function preview(model, proposal) {
   graph.fit();
 }
 function openChat() {
-  if (state.file === "schema.cue" || state.file === "workspace.cue")
+  if ((state.file === "schema.cue" || state.file === "workspace.cue") && state.snapshot.files["identity.cue"])
     state.file =
       state.context === "scheduling" ? "scheduling.cue" : "identity.cue";
   $("#chat-context").textContent = t("context_included", { file: state.file });
@@ -463,6 +471,7 @@ async function poll(id, bubble) {
 }
 async function sendChat(event) {
   event.preventDefault();
+  if(interviews?.active)return interviews.send(event);
   if (running) return;
   if (state.offline) return toast(t("offline_write"));
   if (state.proposal) return toast(t("pending_proposal"));
@@ -513,6 +522,7 @@ async function start() {
     });
     render();
     editor?.localize();
+    interviews?.localize();
     graph.fit();
   });
   $("#connection").setAttribute(
@@ -569,10 +579,12 @@ async function start() {
     b.disabled = true;
     try {
       const file = state.proposal.file,
-        s = await api(`/api/jobs/${state.proposal.id}/accept`, {});
+        s = await api(state.proposal.kind === "interview" ? `/api/interviews/${state.proposal.id}/apply` : `/api/jobs/${state.proposal.id}/accept`, {});
       delete state.drafts[file];
       storageSet("sysgraf.drafts", state.drafts);
+      state.file = file;
       setSnapshot(s);
+      await interviews?.applied();
       graph.fit();
       toast(t("applied"));
     } catch (e) {
@@ -614,8 +626,11 @@ async function start() {
   }
   graph.fit();
   if (state.snapshot && !state.offline) {
+    const interviewModule=await import('./interviews.js');
+    interviews=await interviewModule.create({projectId,state,api,label,t,toast,storageGet,storageSet,preview,openChat,closeChat,saveDraft,openSource});
+    for(const id of ['open-chat','new-story','start-story'])$('#'+id).disabled=false;
     const automation = await import("./automation.js");
-    automation.connect({control, viewState, api, setSnapshot, toast, t}).catch(() => {});
+    automation.connect({control, viewState, api, apiPath, setSnapshot, toast, t}).catch(() => {});
   }
   if ("serviceWorker" in navigator)
     navigator.serviceWorker.register("/sw.js").catch(() => {});
@@ -649,6 +664,8 @@ export async function control(args) {
   const saveDrafts=()=>storageSet('sysgraf.drafts',state.drafts);
   switch(action) {
     case 'state': break;
+    case 'new_story': requireValue(Boolean(interviews));interviews.newStory();break;
+    case 'story_open': requireValue(Boolean(interviews));await interviews.open(args.id);break;
     case 'refresh': setSnapshot(await api('/api/workspace')); graph.fit(); break;
     case 'locale':
       requireValue(['en','ja','en-ja','ja-en'].includes(value));
@@ -690,5 +707,5 @@ export async function control(args) {
   return viewState();
 }
 export function viewState() {
-  return {locale,context:state.context,intent:state.intent,search:state.search,selected:state.selected,file:state.file,revision:state.snapshot?.revision,proposal:state.proposal?.id??null,view:$('#outline').hidden?'graph':'list',offline:state.offline,sourceOpen:$('#source-dialog').open,chatOpen:!$('#chat-panel').hidden};
+  return {project:projectId,locale,context:state.context,intent:state.intent,search:state.search,selected:state.selected,file:state.file,revision:state.snapshot?.revision,proposal:state.proposal?.id??null,view:$('#outline').hidden?'graph':'list',offline:state.offline,sourceOpen:$('#source-dialog').open,chatOpen:!$('#chat-panel').hidden};
 }

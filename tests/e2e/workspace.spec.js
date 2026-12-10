@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 test.beforeEach(async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/projects/demo");
   await expect(page.locator(".graph-node")).toHaveCount(8);
 });
 test("explores contexts, details, intent focus and accessible outline", async ({
@@ -258,7 +258,7 @@ test("assistant and source dialogs pass automated accessibility checks in Japane
 test("source actions wait for workspace readiness after reload", async ({
   page,
 }) => {
-  await page.route("**/api/workspace", async (route) => {
+  await page.route("**/api/**/workspace", async (route) => {
     await new Promise((resolve) => setTimeout(resolve, 900));
     await route.continue();
   });
@@ -312,7 +312,7 @@ test("bilingual meeting views show both languages side by side in the chosen ord
 });
 
 test('bilingual cards identify missing translations instead of duplicating English', async ({page}) => {
-  await page.route('**/api/workspace', async route => {
+  await page.route('**/api/**/workspace', async route => {
     const response=await route.fetch();
     const data=await response.json();
     data.model.nodes.patient.name={en:'Patient'};
@@ -393,10 +393,10 @@ test('native Chromium WebMCP accepts the full tool catalog', async ({baseURL})=>
   const browser=await chromium.launch({args:['--enable-features=WebMCP,WebMCPTesting']});
   try {
     const page=await browser.newPage();
-    await page.goto(baseURL);
+    await page.goto(baseURL+'/projects/demo');
     await expect.poll(()=>page.evaluate(()=>window.sysgraf?.native)).toBe(true);
     expect(await page.evaluate(()=>Boolean(document.modelContext||navigator.modelContext))).toBe(true);
-    expect(await page.evaluate(()=>window.sysgraf.tools.length)).toBe(41);
+    expect(await page.evaluate(async()=>(await document.modelContext.getTools()).length)).toBe(await page.evaluate(()=>window.sysgraf.tools.length));
     const result=await page.evaluate(async()=>{
       const native=document.modelContext||navigator.modelContext;
       const tool=(await native.getTools()).find(tool=>tool.name==='browser_locale');

@@ -19,3 +19,5 @@ New here? Start with [what SysGraf is for](../intent.md), then [getting started]
 The planned hosted demo is [sysgraf.com](https://sysgraf.com). Local installation is the supported execution mode for this first release.
 
 [Automation: CLI, MCP and WebMCP](automation.md) exposes all available app capabilities through one discoverable tool catalog.
+
+[Project-centered product direction and delivery stages](product-direction.md) describes the expanded workflow beyond v0.0.1.
