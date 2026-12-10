@@ -14,7 +14,8 @@ for directory in ['static','models','docs']:
     shutil.copytree(root/directory,stage/directory)
 for file in ['README.md','CHANGELOG.md','CONTRIBUTING.md','SECURITY.md','AGENTS.md','intent.md','LICENSE','LICENSE-MIT','LICENSE-APACHE','THIRD_PARTY_NOTICES.md','start.sh','Start SysGraf.command']:
     shutil.copy2(root/file,stage/file)
-shutil.copy2(root/'target/release/sysgraf',stage/'sysgraf')
+for binary in ['sysgraf','sgf']:
+    shutil.copy2(root/'target/release'/binary,stage/binary)
 (stage/'.tools').mkdir()
 shutil.copy2(root/'.tools/cue',stage/'.tools/cue')
 licenses=stage/'dependency-licenses'

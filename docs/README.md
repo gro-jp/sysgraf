@@ -17,3 +17,5 @@ New here? Start with [what SysGraf is for](../intent.md), then [getting started]
 | [Changelog](../CHANGELOG.md) | What changed for users? |
 
 The planned hosted demo is [sysgraf.com](https://sysgraf.com). Local installation is the supported execution mode for this first release.
+
+[Automation: CLI, MCP and WebMCP](automation.md) exposes all available app capabilities through one discoverable tool catalog.

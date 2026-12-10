@@ -19,6 +19,8 @@ Software architects and developers need to explain intent, events, APIs, and dat
 | P07 | Localized interface | English and Japanese cover UI labels, error summaries, accessible names, and notifications. Model content uses locale maps with English fallback. Raw external tool diagnostics retain their original language. |
 | P08 | Useful offline behavior | The previously loaded model and drafts remain viewable; server-dependent operations clearly require reconnection. |
 | P09 | Easy trial | Downloadable local archives, startup script, example model, installation instructions, and screenshots. |
+| P11 | Bilingual meetings | Each graph card shows English and Japanese side by side in either order; language choice persists and missing translations are explicit. |
+| P12 | Complete automation access | CLI, MCP and WebMCP expose every current product capability; browser actions acknowledge real execution and unavailable tabs fail clearly. |
 | P10 | Trustworthy evolution | Test-first changes, passing CI before merge, practical changelog, short-lived PR branches, and sequential releases. |
 
 ## Deliberate first-release limits

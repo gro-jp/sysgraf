@@ -2,6 +2,7 @@
 name = "sysgraf"
 version = "0.0.1"
 edition = "2024"
+default-run = "sysgraf"
 rust-version = "1.100"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/gro-jp/sysgraf"
@@ -17,6 +18,9 @@ tower-http = { version = "0.6", features = ["fs", "set-header"] }
 uuid = { version = "1", features = ["v4"] }
 tempfile = "3"
 sha2 = "0.10"
+
+rmcp = { version = "3.13", default-features = false, features = ["server", "transport-io"] }
+reqwest = { version = "0.12", default-features = false, features = ["json"] }
 
 [dev-dependencies]
 tower = { version = "0.5", features = ["util"] }

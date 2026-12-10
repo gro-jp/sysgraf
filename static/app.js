@@ -1,4 +1,11 @@
-import { t, label, locale, setLocale, translate } from "./i18n.js";
+import {
+  t,
+  label,
+  locale,
+  setLocale,
+  translate,
+  primaryLocale,
+} from "./i18n.js";
 const $ = (s) => document.querySelector(s);
 export const state = {
   snapshot: null,
@@ -468,7 +475,11 @@ async function sendChat(event) {
   $("#chat-input").value = "";
   const bubble = message(t("generating"), "pending");
   try {
-    const result = await api("/api/chat", { ...edit(), prompt, locale });
+    const result = await api("/api/chat", {
+      ...edit(),
+      prompt,
+      locale: primaryLocale(),
+    });
     storageSet("sysgraf.job", result.id);
     await poll(result.id, bubble);
   } catch (error) {
@@ -491,16 +502,23 @@ async function start() {
   $("#locale").value = locale;
   $("#locale").addEventListener("change", (e) => {
     setLocale(e.target.value);
-    $("#connection").setAttribute("hx-get", `/fragments/status?lang=${locale}`);
+    $("#connection").setAttribute(
+      "hx-get",
+      `/fragments/status?lang=${primaryLocale()}`,
+    );
     window.htmx?.process($("#connection"));
-    window.htmx?.ajax("GET", `/fragments/status?lang=${locale}`, {
+    window.htmx?.ajax("GET", `/fragments/status?lang=${primaryLocale()}`, {
       target: "#connection",
       swap: "innerHTML",
     });
     render();
     editor?.localize();
+    graph.fit();
   });
-  $("#connection").setAttribute("hx-get", `/fragments/status?lang=${locale}`);
+  $("#connection").setAttribute(
+    "hx-get",
+    `/fragments/status?lang=${primaryLocale()}`,
+  );
   window.htmx?.process($("#connection"));
   $("#search").addEventListener("input", (e) => {
     state.search = e.target.value;
@@ -595,6 +613,10 @@ async function start() {
     toast(error.message);
   }
   graph.fit();
+  if (state.snapshot && !state.offline) {
+    const automation = await import("./automation.js");
+    automation.connect({control, viewState, api, setSnapshot, toast, t}).catch(() => {});
+  }
   if ("serviceWorker" in navigator)
     navigator.serviceWorker.register("/sw.js").catch(() => {});
   window.addEventListener("offline", () => {
@@ -618,3 +640,55 @@ async function start() {
   }
 }
 start().catch((e) => toast(e.message));
+
+// Product actions shared by the local bridge and native WebMCP. No script evaluation.
+export async function control(args) {
+  if (!state.snapshot) throw new Error(t('working'));
+  const {action,value,file=state.file}=args;
+  const requireValue=(condition)=>{if(!condition)throw new Error(t('invalid_arguments'));};
+  const saveDrafts=()=>storageSet('sysgraf.drafts',state.drafts);
+  switch(action) {
+    case 'state': break;
+    case 'refresh': setSnapshot(await api('/api/workspace')); graph.fit(); break;
+    case 'locale':
+      requireValue(['en','ja','en-ja','ja-en'].includes(value));
+      $('#locale').value=value; $('#locale').dispatchEvent(new Event('change')); break;
+    case 'context': requireValue(value==='all'||Object.hasOwn(state.model.contexts,value));changeContext(value);break;
+    case 'intent': requireValue(value===''||state.model.nodes[value]?.kind==='intent');state.intent=value;render();graph.fit();break;
+    case 'search': requireValue(typeof value==='string');$('#search').value=value;$('#search').dispatchEvent(new Event('input'));break;
+    case 'select': requireValue(Object.hasOwn(state.model.nodes,value));select(value);break;
+    case 'details_close': $('#close-details').click();break;
+    case 'view': requireValue(['graph','list'].includes(value));$(`#${value}-tab`).click();break;
+    case 'labels': requireValue(['true','false'].includes(value));$('#show-labels').checked=value==='true';render();break;
+    case 'fit': graph.fit();break;
+    case 'zoom': requireValue(['in','out'].includes(value));$(`#zoom-${value}`).click();break;
+    case 'pan': requireValue(Number.isFinite(args.x)&&Number.isFinite(args.y));graph.pan(args.x,args.y);break;
+    case 'source_open': requireValue(Object.hasOwn({...state.snapshot.files,...state.drafts},value||file));await openSource(value||file);break;
+    case 'source_close': $('#source-dialog').close();$('#small-dialog').close();break;
+    case 'draft_get': requireValue(Object.hasOwn({...state.snapshot.files,...state.drafts},file));return edit(file);
+    case 'draft_set':
+    case 'module_create':
+      requireValue(/^[a-zA-Z0-9][a-zA-Z0-9_.-]*\.cue$/.test(file)&&!file.includes('..')&&file.length<100&&!['schema.cue','sysgraf_contract.cue'].includes(file));
+      if(action==='module_create')requireValue(!Object.hasOwn({...state.snapshot.files,...state.drafts},file));
+      requireValue(action==='module_create'||typeof args.source==='string');
+      saveDraft(file,args.source??'package architecture\n\nmodel: {}\n');render();
+      if($('#source-dialog').open)await openSource(file);
+      return edit(file);
+    case 'draft_discard': delete state.drafts[file];saveDrafts();render();if($('#source-dialog').open)await openSource();break;
+    case 'draft_validate': {const result=await api('/api/preview',edit(file));preview(result.model,{id:null});return result;}
+    case 'draft_save': {const result=await api('/api/save',edit(file));delete state.drafts[file];saveDrafts();setSnapshot(result);graph.fit();if($('#source-dialog').open)await openSource(file);return result;}
+    case 'history_open': await openSource(file);await editor.showHistory();break;
+    case 'history_restore': {const files=await api(`/api/history/${encodeURIComponent(args.revision)}`);requireValue(Object.hasOwn(files,file));saveDraft(file,files[file]);await openSource(file);return edit(file);}
+    case 'chat_open': openChat();break;
+    case 'chat_close': closeChat();break;
+    case 'chat_prompt': requireValue(typeof value==='string');openChat();$('#chat-input').value=value;break;
+    case 'proposal_preview': {const job=await api(`/api/jobs/${encodeURIComponent(args.id)}`);requireValue(job.status==='ready');preview(job.model,job);break;}
+    case 'proposal_discard': $('#discard-proposal').click();break;
+    case 'export': return {file,source:draft(file),model:state.model};
+    default: throw new Error(t('invalid_arguments'));
+  }
+  return viewState();
+}
+export function viewState() {
+  return {locale,context:state.context,intent:state.intent,search:state.search,selected:state.selected,file:state.file,revision:state.snapshot?.revision,proposal:state.proposal?.id??null,view:$('#outline').hidden?'graph':'list',offline:state.offline,sourceOpen:$('#source-dialog').open,chatOpen:!$('#chat-panel').hidden};
+}

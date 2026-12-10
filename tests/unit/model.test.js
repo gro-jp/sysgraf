@@ -84,3 +84,22 @@ test("model IDs that match JavaScript prototype names remain ordinary IDs", () =
   const placed = layoutNodes(Object.entries(after.nodes), "all");
   assert.ok(placed.every(([, node]) => Number.isFinite(node.y)));
 });
+
+test("bilingual layout makes room for paired cards without changing saved coordinates", () => {
+  const original = structuredClone(model);
+  const single = layoutNodes(visibleNodes(model, { context: "a" }), "a", "en");
+  const paired = layoutNodes(
+    visibleNodes(model, { context: "a" }),
+    "a",
+    "en-ja",
+  );
+  assert.ok(
+    paired.find(([id]) => id === "login")[1].x >
+      single.find(([id]) => id === "login")[1].x,
+  );
+  assert.deepEqual(
+    layoutNodes(visibleNodes(model, { context: "a" }), "a", "ja-en"),
+    paired,
+  );
+  assert.deepEqual(model, original);
+});

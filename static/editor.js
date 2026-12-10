@@ -41,7 +41,7 @@ export function open(context) {
     });
     $("#validate-source").addEventListener("click", () => perform(false));
     $("#save-source").addEventListener("click", () => perform(true));
-    $("#history").addEventListener("click", history);
+    $("#history").addEventListener("click", showHistory);
   }
   const select = $("#source-file");
   select.replaceChildren();
@@ -114,7 +114,7 @@ export function newModule({ state, t, toast, saveDraft, openSource }) {
   dialog.showModal();
   $("#small-input").focus();
 }
-async function history() {
+export async function showHistory() {
   const dialog = $("#small-dialog");
   $("#small-title").textContent = ctx.t("history");
   $("#small-label").hidden = true;

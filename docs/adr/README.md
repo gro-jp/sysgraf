@@ -8,3 +8,4 @@ ADRs record choices, alternatives, and consequences. Current mechanics belong in
 - [0004 — Local-first persistence and offline shell](0004-local-first.md)
 - [0005 — Accessibility and localization as product contracts](0005-accessibility.md)
 - [0006 — Main-only history, tested PRs, sequential releases](0006-delivery.md)
+- [0007 — Shared CLI, MCP and WebMCP operations](0007-automation-interfaces.md)

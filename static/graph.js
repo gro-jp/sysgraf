@@ -1,4 +1,12 @@
-import { t, label } from "./i18n.js";
+import {
+  t,
+  label,
+  locale,
+  languages,
+  primaryLocale,
+  tFor,
+  localizedEntries,
+} from "./i18n.js";
 export function visibleNodes(
   model,
   { context = "all", intent = "", search = "" } = {},
@@ -34,16 +42,32 @@ export function diffModels(before, after) {
     links: diff(before.links, after.links),
   };
 }
-export function layoutNodes(nodes, context) {
-  if (context !== "all") return nodes.map(([id, n]) => [id, { ...n }]);
+export function cardMetrics(mode = "en") {
+  return mode.includes("-")
+    ? { width: 280, height: 180, scaleX: 1.3, scaleY: 1.3 }
+    : { width: 212, height: 132, scaleX: 1, scaleY: 1 };
+}
+export function layoutNodes(nodes, context, mode = "en") {
+  const metrics = cardMetrics(mode),
+    offsets = Object.create(null);
   let offset = 0;
-  const offsets = Object.create(null);
-  for (const c of [...new Set(nodes.map(([, n]) => n.context))]) {
-    offsets[c] = offset;
-    const group = nodes.filter(([, n]) => n.context === c);
-    offset += Math.max(...group.map(([, n]) => n.y)) + 260;
+  if (context === "all") {
+    for (const c of [...new Set(nodes.map(([, n]) => n.context))]) {
+      offsets[c] = offset;
+      offset +=
+        Math.max(
+          ...nodes.filter(([, n]) => n.context === c).map(([, n]) => n.y),
+        ) + 260;
+    }
   }
-  return nodes.map(([id, n]) => [id, { ...n, y: n.y + offsets[n.context] }]);
+  return nodes.map(([id, n]) => [
+    id,
+    {
+      ...n,
+      x: n.x * metrics.scaleX,
+      y: (n.y + (offsets[n.context] || 0)) * metrics.scaleY,
+    },
+  ]);
 }
 export function moduleForNode(id, files) {
   const escaped = id.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -81,6 +105,7 @@ function svg(tag, attrs = {}) {
 export function createGraph({ onSelect }) {
   const canvas = document.querySelector("#canvas"),
     world = document.querySelector("#graph-world");
+  let metrics = cardMetrics(locale);
   let nodes = [],
     scale = 1,
     x = 0,
@@ -116,8 +141,8 @@ export function createGraph({ onSelect }) {
     if (!nodes.length) return;
     const minX = Math.min(...nodes.map(([, n]) => n.x)),
       minY = Math.min(...nodes.map(([, n]) => n.y));
-    const maxX = Math.max(...nodes.map(([, n]) => n.x + 212)),
-      maxY = Math.max(...nodes.map(([, n]) => n.y + 132));
+    const maxX = Math.max(...nodes.map(([, n]) => n.x + metrics.width)),
+      maxY = Math.max(...nodes.map(([, n]) => n.y + metrics.height));
     scale = Math.min(
       1.15,
       Math.max(
@@ -141,7 +166,9 @@ export function createGraph({ onSelect }) {
     });
   }
   function render(model, filters, diff) {
-    nodes = layoutNodes(visibleNodes(model, filters), filters.context);
+    metrics = cardMetrics(locale);
+    const bilingual = languages().length === 2;
+    nodes = layoutNodes(visibleNodes(model, filters), filters.context, locale);
     world.replaceChildren();
     minus.setAttribute("aria-label", t("zoom_out"));
     plus.setAttribute("aria-label", t("zoom_in"));
@@ -174,18 +201,18 @@ export function createGraph({ onSelect }) {
       let ax, ay, bx, by, d;
       if (Math.abs(a.y - b.y) < 90) {
         const forward = b.x > a.x;
-        ax = a.x + (forward ? 212 : 0);
-        ay = a.y + 66;
-        bx = b.x + (forward ? 0 : 212);
-        by = b.y + 66;
+        ax = a.x + (forward ? metrics.width : 0);
+        ay = a.y + metrics.height / 2;
+        bx = b.x + (forward ? 0 : metrics.width);
+        by = b.y + metrics.height / 2;
         const mid = (ax + bx) / 2;
         d = `M${ax},${ay} C${mid},${ay} ${mid},${by} ${bx},${by}`;
       } else {
         const down = b.y > a.y;
-        ax = a.x + 106;
-        ay = a.y + (down ? 132 : 0);
-        bx = b.x + 106;
-        by = b.y + (down ? 0 : 132);
+        ax = a.x + metrics.width / 2;
+        ay = a.y + (down ? metrics.height : 0);
+        bx = b.x + metrics.width / 2;
+        by = b.y + (down ? 0 : metrics.height);
         const mid = (ay + by) / 2;
         d = `M${ax},${ay} C${ax},${mid} ${bx},${mid} ${bx},${by}`;
       }
@@ -199,14 +226,32 @@ export function createGraph({ onSelect }) {
           "text-anchor": ax === bx ? "start" : "middle",
           class: "link-label",
         });
-        text.textContent = label(link.label);
+        if (bilingual) {
+          const entries = localizedEntries(link.label).filter(
+            (part) => part.text,
+          );
+          entries.forEach((part, index) => {
+            const line = svg("tspan", {
+              x: text.getAttribute("x"),
+              dy: index ? 13 : 0,
+              lang: part.lang,
+            });
+            line.textContent = part.text;
+            text.append(line);
+          });
+        } else text.textContent = label(link.label);
         layer.append(text);
       }
     }
     world.append(layer);
     const fragment = document.createDocumentFragment();
     for (const [id, node] of nodes) {
-      const b = element("button", `graph-node ${node.kind}`);
+      const b = element(
+        "button",
+        `graph-node ${node.kind}${bilingual ? " bilingual" : ""}`,
+      );
+      b.style.width = `${metrics.width}px`;
+      b.style.height = `${metrics.height}px`;
       b.type = "button";
       b.dataset.id = id;
       b.style.left = `${node.x}px`;
@@ -220,11 +265,52 @@ export function createGraph({ onSelect }) {
         element("span", "node-icon", icons[node.kind] || "◇"),
         element("span", "", t(node.kind)),
       );
-      b.append(
-        kind,
-        element("span", "node-name", label(node.name)),
-        element("span", "node-description", label(node.description)),
-      );
+      b.append(kind);
+      if (bilingual) {
+        const columns = element("span", "node-columns");
+        for (const part of localizedEntries(node.name)) {
+          const column = element("span", "node-copy");
+          column.lang = part.lang;
+          column.append(
+            element(
+              "span",
+              "node-language",
+              part.lang === "ja" ? "日本語" : "English",
+            ),
+          );
+          const name = element(
+            "span",
+            "node-name",
+            part.text ?? t("missing_translation"),
+          );
+          if (part.text === null) {
+            name.classList.add("translation-missing");
+            name.lang = primaryLocale();
+          }
+          column.append(name);
+          if (node.description?.[part.lang])
+            column.append(
+              element("span", "node-description", node.description[part.lang]),
+            );
+          columns.append(column);
+        }
+        b.append(columns);
+        kind.lastChild.textContent = languages()
+          .map((lang) => tFor(node.kind, lang))
+          .join(" · ");
+      } else {
+        const name = element("span", "node-name", label(node.name));
+        name.lang = node.name?.[primaryLocale()] ? primaryLocale() : "en";
+        const description = element(
+          "span",
+          "node-description",
+          label(node.description),
+        );
+        description.lang = node.description?.[primaryLocale()]
+          ? primaryLocale()
+          : "en";
+        b.append(name, description);
+      }
       b.addEventListener("click", () => {
         select(id);
         onSelect(id);
@@ -286,5 +372,5 @@ export function createGraph({ onSelect }) {
     if (e.key === "0") fit();
   });
   new ResizeObserver(() => fit()).observe(canvas);
-  return { render, fit, select };
+  return { render, fit, select, pan(dx,dy) { x+=dx; y+=dy; transform(); } };
 }

@@ -19,6 +19,11 @@ Write and run a failing test, implement the behavior, then refactor with checks 
 | Translation parity, fallback, interpolation, accessible names | JS unit tests and Japanese browser checks |
 | Keyboard, dialogs, mobile layout, contrast | Playwright and axe WCAG A/AA checks |
 | Draft recovery, export, service-worker exclusions, offline reload, and slow-start readiness | Playwright |
+| Bilingual ordering, missing translations, wider card layout | JS unit tests and Playwright meeting/mobile/axe checks |
+| Shared tool catalog, argument validation, loopback client, CLI JSON/errors | Rust integration tests |
+| Current and legacy MCP stdio discovery and failures | Real `sgf mcp` subprocess protocol tests |
+| Browser bridge acknowledgements, missing/ambiguous/stale tabs | Rust bridge tests and Playwright actual view controls |
+| Native WebMCP registration and execution adapter | Browser registration/execution tests; native Chromium verification |
 | Sequential versions and rollover | Python unit tests |
 | Documentation links and packaged startup | CI documentation validation and platform package smoke tests |
 

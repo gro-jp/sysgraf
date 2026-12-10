@@ -13,6 +13,9 @@ Versions are sequential release numbers, not semantic-version compatibility prom
 - English/Japanese interface and example labels, keyboard interaction, reduced-motion support, and offline model viewing.
 - Downloadable local bundles, contributor and architecture docs, screenshots, test pipeline, and sequential-release automation.
 
+- Bilingual meeting views: English/Japanese side-by-side cards in either order, with explicit missing-translation states.
+- `sgf` CLI, stdio SysGraf MCP server, and progressive native WebMCP support share a validated feature catalog and an acknowledged browser control bridge.
+
 ### Known limitations
 
 - This is a local preview; sysgraf.com hosting is planned and not deployed by this release.

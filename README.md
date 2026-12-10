@@ -26,10 +26,19 @@ The archive includes the server, CUE validator, interface, and example models. N
 - Inspect properties and relationships, or use the keyboard-accessible outline.
 - Edit modular CUE, validate a proposal, and save it with a revision backup.
 - Ask your **local Codex CLI** to change an architecture, preview the proposed graph, and explicitly apply it.
-- Switch between English and Japanese. Model labels support locale maps.
+- Use English, Japanese, or both languages side by side in either order.
+- Automate every available capability with `sgf`, the SysGraf MCP server, or WebMCP.
 - Recover browser drafts and view the last loaded model when the server is offline.
 
 All application JavaScript is vanilla ES modules, loaded dynamically where useful. Server-rendered HTML uses **Rust + Axum + Maud + HTMX**. No React, JSX, frontend framework, or JavaScript build step is used by the app.
+
+[Automation: CLI, MCP and WebMCP](docs/automation.md) exposes all available app capabilities through one discoverable tool catalog.
+
+### Meetings in two languages
+
+Choose English, Japanese, English → Japanese, or Japanese → English. Bilingual cards place both languages side by side while the first language controls interface labels.
+
+![English and Japanese side-by-side domain cards](docs/screenshots/bilingual.png)
 
 ## Ask Codex
 

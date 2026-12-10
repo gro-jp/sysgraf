@@ -66,3 +66,13 @@ Planned, not implemented:
 7. Benchmarks for compilation, memory, first render, navigation, and incremental change at agreed sizes.
 
 Do not bypass source preservation by converting arbitrary CUE back from JSON: definitions, comments, references, and constraints would be lost. Package-aware source edits and provenance must be designed before enabling rich visual mutation.
+
+## Bilingual meeting views
+
+Locale modes are `en`, `ja`, `en-ja` and `ja-en`. The first language selects interface messages and document language. Bilingual cards use two individually language-tagged columns, matching the selected order, with wider layout spacing and two-row edge labels. These view coordinates do not modify CUE. Missing translations are marked explicitly rather than repeating English in the Japanese column. Monolingual views retain English fallback.
+
+## Automation contract
+
+See [automation](automation.md) for the catalog, arguments, and transports. `src/automation.rs` owns tool definitions, schema validation, domain dispatch and browser queues. `sgf` is both CLI and stdio MCP entry point; domain tools reuse the application functions. The Rust MCP SDK handles protocol negotiation. Browser registration/poll/ack endpoints share the loopback security middleware. Commands expire after 15 seconds without acknowledgement; idle tabs expire after 30 seconds. Limits: 32 registered tabs and 32 pending commands per tab. No arbitrary script evaluation is offered.
+
+`static/automation.js` loads dynamically, registers native WebMCP when available, and services the local bridge. Model-changing WebMCP calls refresh that tab's snapshot. External CLI/MCP model mutations can be followed by `browser_refresh`; they do not silently overwrite another tab's proposal or drafts.

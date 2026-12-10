@@ -1,4 +1,13 @@
 export const messages = {
+  invalid_arguments: ["Invalid automation arguments", "自動操作の引数が無効です"],
+  browser_ambiguous: ["Choose a browser tab using its client ID", "クライアントIDでブラウザーのタブを選んでください"],
+  browser_busy: ["This tab has too many pending commands", "このタブには待機中の操作が多すぎます"],
+  browser_error: ["The browser action failed", "ブラウザーの操作に失敗しました"],
+  browser_limit: ["Too many browser tabs are connected", "接続中のブラウザータブが多すぎます"],
+  browser_timeout: ["No acknowledgement received. Check the current state before retrying.", "応答を受信できませんでした。再試行する前に現在の状態を確認してください。"],
+  browser_unavailable: ["Open the app in a browser to use this action", "この操作にはアプリをブラウザーで開いてください"],
+  automation_action: ["Automation: {name}", "自動操作：{name}"],
+  missing_translation: ["Translation not available", "翻訳がありません"],
   page_title: [
     "SysGraf · Architecture, with intent",
     "SysGraf · 意図から描くアーキテクチャ",
@@ -315,23 +324,44 @@ export const messages = {
 };
 export let locale = "en";
 export function setLocale(value) {
-  locale = value === "ja" ? "ja" : "en";
-  document.documentElement.lang = locale;
+  locale = ["en", "ja", "en-ja", "ja-en"].includes(value) ? value : "en";
+  document.documentElement.lang = primaryLocale();
   document.title = t("page_title");
   try {
     localStorage.setItem("sysgraf.locale", locale);
   } catch {}
 }
+export function languages() {
+  return locale.split("-");
+}
+export function primaryLocale() {
+  return languages()[0];
+}
+export function tFor(key, lang) {
+  return messages[key]?.[lang === "ja" ? 1 : 0] ?? key;
+}
+export function localizedEntries(value) {
+  const map = typeof value === "string" ? { en: value } : value;
+  return languages().map((lang) => ({ lang, text: map?.[lang] ?? null }));
+}
 export function t(key, vars = {}) {
-  let text = messages[key]?.[locale === "ja" ? 1 : 0] ?? key;
+  let text = tFor(key, primaryLocale());
   for (const [name, value] of Object.entries(vars))
     text = text.replaceAll(`{${name}}`, String(value));
   return text;
 }
 export function label(value) {
-  return typeof value === "string"
-    ? value
-    : (value?.[locale] ?? value?.en ?? "");
+  if (typeof value === "string") return value;
+  if (languages().length === 1)
+    return value?.[primaryLocale()] ?? value?.en ?? "";
+  return (
+    localizedEntries(value)
+      .map((part) => part.text)
+      .filter(Boolean)
+      .join(" / ") ||
+    value?.en ||
+    ""
+  );
 }
 export function translate(root = document) {
   for (const el of root.querySelectorAll("[data-i18n]"))
