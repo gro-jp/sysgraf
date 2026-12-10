@@ -1,6 +1,6 @@
 # ADR 0018: Specification drafts retain captured inputs and explicit references
 
-Status: proposed. Date: 2026-12-11.
+Status: accepted. Date: 2026-12-11.
 
 ## Problem
 

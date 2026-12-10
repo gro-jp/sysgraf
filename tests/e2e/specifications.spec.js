@@ -137,3 +137,27 @@ test('specification cards have readable spacing, language dividers and reachable
     await expect(page.locator('#spec-review')).toBeInViewport();
   }
 });
+
+test('polling preserves citation focus and does not download unchanged captured bundles',async({page,request})=>{
+  const fixture=await project(request);
+  await page.goto(`/projects/${fixture.id}`);
+  await page.locator('#open-specifications').click();
+  await page.locator('#spec-generate').click();
+  await expect(page.locator('#spec-status')).toContainText('Unreviewed draft');
+  await page.locator('#close-specifications').click();
+  const jobs=await (await request.get(fixture.base+'/specifications')).json();
+  const pending={...jobs.specifications[0],id:'a41ad781-262d-43dd-9502-119e5fa7c541',status:'generating',artifact_hash:'pending',created_at:jobs.specifications[0].created_at+1};
+  let polls=0,bundles=0;
+  await page.route('**/specifications',async route=>{
+    if(route.request().method()==='GET'){
+      polls++;await route.fulfill({contentType:'application/json',body:JSON.stringify({specifications:[...jobs.specifications,pending]})});
+    }else await route.continue();
+  });
+  await page.route('**/specifications/*/bundle',async route=>{bundles++;await route.continue();});
+  await page.locator('#open-specifications').click();
+  const citation=page.locator('#spec-sections [data-source]').first();
+  await citation.focus();
+  await expect.poll(()=>polls).toBeGreaterThanOrEqual(3);
+  await expect(citation).toBeFocused();
+  expect(bundles).toBe(0);
+});

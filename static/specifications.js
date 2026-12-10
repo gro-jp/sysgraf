@@ -3,7 +3,7 @@ const $=selector=>document.querySelector(selector);
 const el=(tag,text='',className='')=>{const node=document.createElement(tag);node.textContent=text;node.className=className;return node;};
 export function create({api,state,toast}){
   const dialog=$('#specifications-dialog');
-  let jobs=[],selected='',bundle=null,busy=false,error=null,timer,serial=0,limit=30,evidence='';
+  let jobs=[],selected='',bundle=null,busy=false,error=null,timer,serial=0,limit=30,evidence='',renderedContent='';
   const current=()=>jobs.find(job=>job.id===selected);
   const blocked=()=>state.offline||Object.keys(state.drafts).length>0||Boolean(state.proposal);
   function status(job){
@@ -45,6 +45,9 @@ export function create({api,state,toast}){
     $('#spec-notice').textContent=notices.join(' ');
     $('#spec-status').textContent=error?(error.code?t(error.code):error.message):busy?t('spec_loading'):status(job)+(job?.status==='failed'?`: ${t(job.error||'failed')}`:'');
     $('#spec-provenance').textContent=job?`${t('spec_revision')}: ${job.revision}`:'';
+    const contentKey=JSON.stringify([bundle?.id,bundle?.artifact_hash,locale,limit]);
+    if(contentKey===renderedContent)return;
+    const focusedCitation=document.activeElement?.dataset?.source;
     const summaries=$('#spec-summaries');summaries.replaceChildren();
     for(const draft of bundle?.drafts||[]){const heading=el('h3');heading.append(columns(draft.title));const summary=el('p');summary.append(columns(draft.summary));summaries.append(heading,summary);}
     const sections=$('#spec-sections');sections.replaceChildren();
@@ -66,6 +69,8 @@ export function create({api,state,toast}){
     for(const reference of bundle?.source.catalog||[])evidenceSelect.append(new Option(`${t('spec_ref_'+reference.kind)} · ${reference.id}`,key(reference)));
     if(!bundle?.source.catalog.some(item=>key(item)===evidence))evidence=bundle?.source.catalog[0]?key(bundle.source.catalog[0]):'';
     showEvidence(evidence);
+    renderedContent=contentKey;
+    if(focusedCitation)[...sections.querySelectorAll('[data-source]')].find(button=>button.dataset.source===focusedCitation)?.focus();
   }
   function schedule(){
     clearTimeout(timer);
@@ -76,7 +81,8 @@ export function create({api,state,toast}){
     const result=await api('/api/specifications');
     const next=result.specifications.sort((a,b)=>b.created_at-a.created_at||b.id.localeCompare(a.id));
     const chosen=next.find(job=>job.id===preferred)||next[0];
-    const nextBundle=chosen?.status==='ready'?await api(`/api/specifications/${chosen.id}/bundle`):null;
+    const unchanged=chosen?.id===bundle?.id&&chosen?.artifact_hash===bundle?.artifact_hash&&chosen?.reviewed_at===bundle?.reviewed_at;
+    const nextBundle=chosen?.status==='ready'?(unchanged?bundle:await api(`/api/specifications/${chosen.id}/bundle`)):null;
     if(token!==serial)return;
     jobs=next;selected=chosen?.id||'';bundle=nextBundle;error=null;render();schedule();
   }
