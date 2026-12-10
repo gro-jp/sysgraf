@@ -183,6 +183,31 @@ export function createNodeCard(id, node, {metrics=cardMetrics(locale), selected=
   return b;
 }
 
+// Decorative model previews: no authored HTML or interactive form controls.
+export function createSketch(sketch,{preview=false}={}) {
+  const root=element('span',`ui-sketch${preview?' sketch-preview':''}`);
+  const columns=element('span','sketch-columns');
+  columns.style.gridTemplateColumns=`repeat(${languages().length},minmax(0,1fr))`;
+  for(const lang of languages()){
+    const column=element('span','sketch-column');column.lang=lang;
+    const title=element('span','sketch-title',sketch.title?.[lang]??tFor('missing_translation',lang));
+    title.title=title.textContent;column.append(title);
+    const elements=preview?sketch.elements.slice(0,3):sketch.elements;
+    for(const item of elements){
+      const row=element('span',`sketch-element sketch-${item.kind}`);row.dataset.sketchElement=item.id;
+      const label=element('span','sketch-label',item.label?.[lang]??tFor('missing_translation',lang));
+      label.title=label.textContent;row.append(label);
+      if(item.kind==='field'||item.value?.[lang]){
+        const value=element('span','sketch-value',item.value?.[lang]??'');value.title=value.textContent;row.append(value);
+      }
+      column.append(row);
+    }
+    if(preview&&sketch.elements.length>3)column.append(element('span','sketch-more',tFor('sketch_more',lang).replace('{n}',String(sketch.elements.length-3))));
+    columns.append(column);
+  }
+  root.append(columns);return root;
+}
+
 export function createLinks(model,nodes,metrics,{markerId="arrow",showLabels=true}={}) {
   const bilingual=languages().length===2;
   const nodeMap = new Map(nodes);
@@ -211,26 +236,27 @@ export function createLinks(model,nodes,metrics,{markerId="arrow",showLabels=tru
   for (const [, link] of links) {
     const a = nodeMap.get(link.from),
       b = nodeMap.get(link.to);
+    const ah=a.cardHeight??metrics.height,bh=b.cardHeight??metrics.height;
     let ax, ay, bx, by, d;
     if (link.from === link.to) {
       ax = bx = a.x + metrics.width;
-      ay = a.y + metrics.height * 0.3;
-      by = a.y + metrics.height * 0.7;
+      ay = a.y + ah * 0.3;
+      by = a.y + ah * 0.7;
       d = `M${ax},${ay} C${ax + 48},${ay} ${bx + 48},${by} ${bx},${by}`;
     } else if (Math.abs(a.y - b.y) < 90) {
       const forward = b.x > a.x;
       ax = a.x + (forward ? metrics.width : 0);
-      ay = a.y + metrics.height / 2;
+      ay = a.y + ah / 2;
       bx = b.x + (forward ? 0 : metrics.width);
-      by = b.y + metrics.height / 2;
+      by = b.y + bh / 2;
       const mid = (ax + bx) / 2;
       d = `M${ax},${ay} C${mid},${ay} ${mid},${by} ${bx},${by}`;
     } else {
       const down = b.y > a.y;
       ax = a.x + metrics.width / 2;
-      ay = a.y + (down ? metrics.height : 0);
+      ay = a.y + (down ? ah : 0);
       bx = b.x + metrics.width / 2;
-      by = b.y + (down ? 0 : metrics.height);
+      by = b.y + (down ? 0 : bh);
       const mid = (ay + by) / 2;
       d = `M${ax},${ay} C${ax},${mid} ${bx},${mid} ${bx},${by}`;
     }

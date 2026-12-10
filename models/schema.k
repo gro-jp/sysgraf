@@ -3,6 +3,20 @@ schema Text:
     en: str
     [str]: str
 
+schema SketchElement:
+    id: str
+    kind: "text" | "field" | "action"
+    label: Text
+    value: Text = {en: "", ja: ""}
+    check:
+        1 <= len(id) <= 120
+
+schema UISketch:
+    title: Text
+    elements: [SketchElement]
+    check:
+        len(elements) <= 32
+
 schema DomainNode:
     kind: "principal" | "intent" | "command" | "event" | "service" | "aggregate" | "entity" | "api" | "view" | "policy" | "read_model"
     name: Text
@@ -12,6 +26,7 @@ schema DomainNode:
     x: int | float
     y: int | float
     properties: {str:str}
+    sketch?: UISketch
     check:
         0 <= x <= 100000
         0 <= y <= 100000
@@ -22,6 +37,7 @@ schema DomainLink:
     label: Text
 
 schema ScenarioStep:
+    sketch?: UISketch
     node: str
     order: int
     description: Text = {en: "", ja: ""}

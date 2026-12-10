@@ -59,17 +59,17 @@ export function swimlaneLayout(model,nodes,mode='en',axisWidth=140) {
   return rankedLayout(nodes,mode,flowRanks(nodes,model.links),axisWidth);
 }
 function rankedLayout(nodes,mode,ranks,axisWidth=140) {
-  const card=cardMetrics(mode),headerHeight=44,columnWidth=card.width+48,columnInset=20;
+  const card={...cardMetrics(mode)},headerHeight=44,columnWidth=card.width+48,columnInset=20;
   let y=headerHeight,maxRank=0;
   const placed=[],lanes=[];
   for(const lane of typeLanes(nodes)) {
-    const slots=new Map();let maxSlots=1;
+    const slots=new Map();let maxDepth=0;
     for(const [id,node] of lane.nodes) {
-      const rank=ranks.get(id),slot=slots.get(rank)||0;
-      slots.set(rank,slot+1);maxSlots=Math.max(maxSlots,slot+1);maxRank=Math.max(maxRank,rank);
-      placed.push([id,{...node,x:axisWidth+columnInset+rank*columnWidth,y:y+12+slot*(card.height+24)}]);
+      const rank=ranks.get(id),offset=slots.get(rank)||0,cardHeight=card.height+(node.sketch?240:0);
+      slots.set(rank,offset+cardHeight+24);maxDepth=Math.max(maxDepth,offset+cardHeight+24);maxRank=Math.max(maxRank,rank);
+      placed.push([id,{...node,cardHeight,x:axisWidth+columnInset+rank*columnWidth,y:y+12+offset}]);
     }
-    const height=maxSlots*(card.height+24);
+    const height=maxDepth;
     lanes.push({id:lane.id,y,height});y+=height;
   }
   return {nodes:placed,lanes,card,axisWidth,headerHeight,columnWidth,columnInset,columns:nodes.length?maxRank+1:0,width:axisWidth+(maxRank+1)*columnWidth+columnInset,height:y};
@@ -100,7 +100,7 @@ export function scenarioLayout(model,visible,scenarioId,mode='en',axisWidth=140)
   const scenario=Object.hasOwn(model.scenarios||{},scenarioId)?model.scenarios[scenarioId]:null;
   if(!scenario)throw new Error('invalid_scenario');
   const allowed=new Set(visible.map(([id])=>id));
-  const nodes=Object.entries(scenario.steps).filter(([,step])=>allowed.has(step.node)).sort(([a,x],[b,y])=>x.order-y.order||a.localeCompare(b)).map(([id,step])=>[id,{...model.nodes[step.node],concept:step.node,order:step.order,description:Object.values(step.description||{}).some(Boolean)?step.description:model.nodes[step.node].description}]);
+  const nodes=Object.entries(scenario.steps).filter(([,step])=>allowed.has(step.node)).sort(([a,x],[b,y])=>x.order-y.order||a.localeCompare(b)).map(([id,step])=>[id,{...model.nodes[step.node],concept:step.node,order:step.order,sketch:step.sketch??model.nodes[step.node].sketch,description:Object.values(step.description||{}).some(Boolean)?step.description:model.nodes[step.node].description}]);
   const columnLabels=[...new Set(nodes.map(([,node])=>node.order))].sort((a,b)=>a-b);
   const columns=new Map(columnLabels.map((order,index)=>[order,index]));
   const ranks=new Map(nodes.map(([id,node])=>[id,columns.get(node.order)]));

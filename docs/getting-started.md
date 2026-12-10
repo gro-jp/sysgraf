@@ -97,10 +97,18 @@ Reviewing source does not replace your drafts. If you edited a draft after sendi
 
 In the bundled example, choose **Swimlanes → Scenario → Sign-in journey**. The same portal appears before and after authentication. Selecting either occurrence opens the one shared domain concept; switching to Map shows that concept once. Choose **Dependency flow** to return to the graph-derived timeline.
 
-The [task scenario example](examples/task-scenario.k) shows one board three times and one read model twice. To try it, create an empty project, replace its `workspace.k` in **KCL source** with that example, validate and save, then select **Add and finish a task** in Swimlanes. Existing projects receive the new contract without rewriting their models; they show the scenario selector once scenarios have been authored or generated. Step order can currently be changed through KCL or the assistant; drag reordering is not yet available.
+The [task scenario example](examples/task-scenario.k) shows one board three times and one read model twice. To try it, create an empty project, replace its `workspace.k` in **KCL source** with that example, validate and save, then select **Add and finish a task** in Swimlanes. Existing projects receive the new contract without rewriting their models; they show the scenario selector once scenarios have been authored or generated. Change step order through the inspector, KCL or the assistant; drag reordering is not yet available.
 
 ![Authored task scenario with repeated UI and read-model occurrences](screenshots/scenarios.png)
 
+
+## See screen sketches in a workflow
+
+The task example above includes a task-entry field and an Add action, then separate pending and completed screen states. Each appearance references the same board concept. Swimlanes show the first three sketch elements; select the screen to read complete content in the inspector, including authored occurrence overrides. English/Japanese meeting modes keep paired sketch columns in the selected order. The pictures are illustrations, not working forms.
+
+Ask the assistant to add a screen sketch or author `sketch` in KCL. A sketch has `title` and ordered `elements`; each element has `id`, `kind` (`text`, `field` or `action`), `label` and optional `value`, with bilingual text maps. Put a default on a `view` node or a complete state-specific override on its scenario step. Validate and review before saving. Existing projects are not modified automatically. Tables, interactive prototypes and a dedicated visual sketch editor are not yet available.
+
+![Task-entry screen sketch in an authored workflow](screenshots/screen-sketches.png)
 
 ## Generate and review specifications
 

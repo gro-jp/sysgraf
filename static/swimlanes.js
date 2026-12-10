@@ -1,4 +1,4 @@
-import {element,createNodeCard,createLinks,visibleNodes} from './graph.js';
+import {element,createNodeCard,createSketch,createLinks,visibleNodes} from './graph.js';
 import {swimlaneLayout,scenarioLayout} from './projections.js';
 import {t,locale} from './i18n.js';
 
@@ -49,8 +49,9 @@ export function createSwimlanes({onSelect}) {
       title.id=`swimlane-title-${lane.id}`;title.style.width=`${layout.axisWidth}px`;
       row.setAttribute('aria-labelledby',title.id);row.append(title);
       for(const [id,node] of layout.nodes.filter(([,node])=>node.kind===lane.id)) {
-        const card=createNodeCard(node.concept??id,{...node,y:node.y-lane.y},{metrics:layout.card,selected,diff,onSelect});
+        const card=createNodeCard(node.concept??id,{...node,y:node.y-lane.y},{metrics:{...layout.card,height:node.cardHeight??layout.card.height},selected,diff,onSelect});
         card.classList.remove('graph-node');card.classList.add('swimlane-card');
+        if(node.sketch){card.classList.add('with-sketch');card.append(createSketch(node.sketch,{preview:true}));}
         if(scenario)card.dataset.occurrence=id;
         const column=Math.round((node.x-layout.axisWidth-layout.columnInset)/layout.columnWidth);
         card.dataset.step=String(node.order??column+1);

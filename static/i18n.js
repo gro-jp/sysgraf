@@ -1,4 +1,8 @@
 export const messages = {
+  ui_sketch: ["Screen sketch", "画面スケッチ"],
+  sketch_help: ["Illustrative screen content, not a live form.", "画面内容のイメージです。操作できるフォームではありません。"],
+  sketch_more: ["{n} more element(s) in details", "詳細にあと{n}項目"],
+  invalid_sketch: ["Sketches must belong to UI screens and have unique element identifiers.", "スケッチはUI画面に属し、各要素の識別子は一意である必要があります。"],
   refinement_context: ["Model context", "モデルのコンテキスト"],
   refinement_transcript: ["Discussion transcript", "ディスカッションの記録"],
   refinement_discussion: ["Discussion", "ディスカッション"],

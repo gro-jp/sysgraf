@@ -1,6 +1,11 @@
 //! Explicit scenario occurrences reference shared domain concepts.
 use super::*;
 pub(super) fn validate(model: &Value) -> Result<()> {
+    if let Some(nodes) = model["nodes"].as_object() {
+        for (id, node) in nodes {
+            validate_sketch(node.get("sketch"), node, id)?;
+        }
+    }
     let Some(value) = model.get("scenarios") else {
         return Ok(());
     };
@@ -34,6 +39,13 @@ pub(super) fn validate(model: &Value) -> Result<()> {
                 return Err(invalid(format!("{id}/{step}: node or order")));
             }
         }
+        for (step, occurrence) in steps {
+            validate_sketch(
+                occurrence.get("sketch"),
+                &nodes[occurrence["node"].as_str().unwrap()],
+                &format!("{id}/{step}"),
+            )?;
+        }
         let links = scenario["transitions"]
             .as_object()
             .ok_or_else(|| invalid(format!("{id}: transitions")))?;
@@ -45,6 +57,28 @@ pub(super) fn validate(model: &Value) -> Result<()> {
             {
                 return Err(invalid(format!("{id}/{link}: transition")));
             }
+        }
+    }
+    Ok(())
+}
+
+fn validate_sketch(sketch: Option<&Value>, node: &Value, id: &str) -> Result<()> {
+    let Some(sketch) = sketch else {
+        return Ok(());
+    };
+    let invalid = || fail("invalid_sketch", id);
+    if node["kind"] != "view" {
+        return Err(invalid());
+    }
+    let elements = sketch["elements"].as_array().ok_or_else(invalid)?;
+    if elements.len() > 32 {
+        return Err(invalid());
+    }
+    let mut ids = std::collections::BTreeSet::new();
+    for element in elements {
+        let key = element["id"].as_str().unwrap_or("");
+        if key.is_empty() || key.len() > 120 || !ids.insert(key) {
+            return Err(invalid());
         }
     }
     Ok(())
@@ -78,6 +112,40 @@ mod tests {
             "after":{"node":"portal","order":4,"description":{"en":"After sign in","ja":"ログイン後"}}
         },"transitions":{"send":{"from":"before","to":"submit","label":{"en":"Sends","ja":"送信"}},"display":{"from":"submit","to":"after","label":{"en":"Displays","ja":"表示"}}}})
     }
+    #[test]
+    fn sketches_belong_to_views_and_have_unique_element_ids() {
+        let sketch = json!({"title":{"en":"Sign in"},"elements":[{"id":"name","kind":"field","label":{"en":"Name"},"value":{"en":"Ada"}}]});
+        let mut value = base();
+        value["nodes"]["portal"]["sketch"] = sketch.clone();
+        value["scenarios"] = json!({"login":scenario()});
+        value["scenarios"]["login"]["steps"]["after"]["sketch"] = sketch.clone();
+        validate_model(&value).unwrap();
+        let mut bad = value.clone();
+        bad["nodes"]["authenticate"]["sketch"] = sketch.clone();
+        assert!(
+            validate_model(&bad).is_err(),
+            "command accepted a UI sketch"
+        );
+        let mut bad = value.clone();
+        bad["scenarios"]["login"]["steps"]["submit"]["sketch"] = sketch.clone();
+        assert!(
+            validate_model(&bad).is_err(),
+            "command occurrence accepted a UI sketch"
+        );
+        for path in [
+            "/nodes/portal/sketch/elements",
+            "/scenarios/login/steps/after/sketch/elements",
+        ] {
+            let mut bad = value.clone();
+            let elements = bad.pointer_mut(path).unwrap().as_array_mut().unwrap();
+            elements.push(elements[0].clone());
+            assert!(
+                validate_model(&bad).is_err(),
+                "duplicate element IDs accepted at {path}"
+            );
+        }
+    }
+
     #[test]
     fn authored_scenarios_repeat_concepts_without_copying_them_and_legacy_models_still_compile() {
         let mut value = base();

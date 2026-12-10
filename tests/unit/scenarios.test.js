@@ -52,3 +52,17 @@ test('a compact lane axis leaves room for a complete bilingual card on a 390px p
   assert.equal(layout.axisWidth,90);
   assert.ok(layout.nodes.find(([id])=>id==='before')[1].x+layout.card.width<=390);
 });
+
+test('screen sketches inherit from concepts but occurrence overrides remain independent',()=>{
+  const value=structuredClone(model);
+  value.nodes.screen.sketch={title:{en:'Default'},elements:[{id:'save',kind:'action',label:{en:'Save'}}]};
+  value.scenarios.flow.steps.after.sketch={title:{en:'Done'},elements:[]};
+  const original=structuredClone(value);
+  const layout=scenarioLayout(value,Object.entries(value.nodes),'flow');
+  assert.deepEqual(layout.nodes.find(([id])=>id==='before')[1].sketch,value.nodes.screen.sketch);
+  assert.deepEqual(layout.nodes.find(([id])=>id==='after')[1].sketch,value.scenarios.flow.steps.after.sketch);
+  assert.deepEqual(value,original);
+  assert.ok(layout.nodes.find(([id])=>id==='before')[1].cardHeight>180,'sketches need space separate from concept descriptions');
+  assert.equal(layout.nodes.find(([id])=>id==='send')[1].cardHeight,layout.card.height,'commands must retain compact dimensions');
+  for(const lane of layout.lanes)for(const [,node] of layout.nodes.filter(([,n])=>n.kind===lane.id))assert.ok(node.y+(node.cardHeight??layout.card.height)<=lane.y+lane.height);
+});

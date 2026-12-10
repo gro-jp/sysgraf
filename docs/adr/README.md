@@ -33,3 +33,5 @@ ADRs record choices, alternatives, and consequences. Current mechanics belong in
 - [0018 — Traceable specification export](0018-traceable-specification-export.md)
 
 - [0019 — Persistent refinement conversations](0019-persistent-refinement-conversations.md)
+
+- [0020 — Declarative screen sketches](0020-declarative-screen-sketches.md)

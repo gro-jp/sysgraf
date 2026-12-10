@@ -46,7 +46,35 @@ model: Project {
             "intent": "manage_tasks",
             "x": 0,
             "y": 180,
-            "properties": {}
+            "properties": {},
+            "sketch": {
+                "title": {
+                    "en": "My tasks",
+                    "ja": "自分のタスク"
+                },
+                "elements": [
+                    {
+                        "id": "name",
+                        "kind": "field",
+                        "label": {
+                            "en": "New task",
+                            "ja": "新しいタスク"
+                        },
+                        "value": {
+                            "en": "Review proposal",
+                            "ja": "提案を確認"
+                        }
+                    },
+                    {
+                        "id": "add",
+                        "kind": "action",
+                        "label": {
+                            "en": "Add task",
+                            "ja": "追加"
+                        }
+                    }
+                ]
+            }
         },
         "add": {
             "kind": "command",
@@ -248,6 +276,34 @@ model: Project {
                     "description": {
                         "en": "Show the pending task",
                         "ja": "未完了のタスクを表示"
+                    },
+                    "sketch": {
+                        "title": {
+                            "en": "My tasks",
+                            "ja": "自分のタスク"
+                        },
+                        "elements": [
+                            {
+                                "id": "todo",
+                                "kind": "text",
+                                "label": {
+                                    "en": "To do",
+                                    "ja": "未完了"
+                                },
+                                "value": {
+                                    "en": "Review proposal",
+                                    "ja": "提案を確認"
+                                }
+                            },
+                            {
+                                "id": "finish",
+                                "kind": "action",
+                                "label": {
+                                    "en": "Finish task",
+                                    "ja": "完了"
+                                }
+                            }
+                        ]
                     }
                 },
                 "complete": {
@@ -280,6 +336,26 @@ model: Project {
                     "description": {
                         "en": "Show the completed task",
                         "ja": "完了したタスクを表示"
+                    },
+                    "sketch": {
+                        "title": {
+                            "en": "My tasks",
+                            "ja": "自分のタスク"
+                        },
+                        "elements": [
+                            {
+                                "id": "done",
+                                "kind": "text",
+                                "label": {
+                                    "en": "Done",
+                                    "ja": "完了"
+                                },
+                                "value": {
+                                    "en": "Review proposal",
+                                    "ja": "提案を確認"
+                                }
+                            }
+                        ]
                     }
                 }
             },
