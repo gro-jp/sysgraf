@@ -3189,7 +3189,7 @@ dependencies = [
 
 [[package]]
 name = "sysgraf"
-version = "0.0.15"
+version = "0.0.16"
 dependencies = [
  "axum",
  "kcl-ast",
