@@ -93,6 +93,19 @@ export function setSnapshot(snapshot) {
   state.proposal = null;
   storageSet("sysgraf.snapshot", snapshot);
   render();
+  $(".workspace").setAttribute("aria-busy", "false");
+  for (const id of [
+    "open-source",
+    "export",
+    "fit",
+    "locale",
+    "search",
+    "new-module",
+    "open-chat",
+    "graph-tab",
+    "list-tab",
+  ])
+    $("#" + id).disabled = false;
 }
 export async function openSource(file = state.file) {
   state.file = file;

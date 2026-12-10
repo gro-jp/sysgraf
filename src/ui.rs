@@ -5,7 +5,7 @@ fn t(key: &str, text: &str) -> Markup {
     html! {span data-i18n=(key) {(text)}}
 }
 fn button(id: &str, key: &str, text: &str) -> Markup {
-    html! {button id=(id) type="button" {(t(key,text))}}
+    html! {button id=(id) type="button" disabled[(id == "open-source" || id == "export" || id == "fit")] {(t(key,text))}}
 }
 pub async fn status(Query(q): Query<HashMap<String, String>>) -> Markup {
     html! {span .status-dot {} span { (if q.get("lang").is_some_and(|x|x=="ja") {"ローカル接続済み"}else{"Local workspace connected"}) }}
@@ -24,26 +24,26 @@ pub async fn index() -> Markup {
       a .brand href="/" aria-label="SysGraf" {span .brand-mark aria-hidden="true" {"s"} "sysgraf" span .beta {(t("local","LOCAL"))}}
       div .breadcrumb {span {"◈"} span id="workspace-name" {"Care, connected"} span .crumb-separator {"/"} span {(t("architecture","Architecture"))}}
       div .top-actions {span #connection hx-get="/fragments/status" hx-trigger="load, every 30s" {"…"}
-       label .sr-only for="locale" {(t("language","Language"))} select #locale aria-label="Language" {option value="en" {"English"} option value="ja" {"日本語"}}
+       label .sr-only for="locale" {(t("language","Language"))} select #locale disabled aria-label="Language" {option value="en" {"English"} option value="ja" {"日本語"}}
        (button("export","export","Export CUE"))
       }
      }
-     main .workspace {
+     main .workspace aria-busy="true" {
       aside .sidebar aria-label="Workspace navigation" data-i18n-aria="navigation" {
        div .sidebar-heading {span .eyebrow {(t("workspace","WORKSPACE"))} span .small-mono {"01"}}
        div .workspace-card {div .project-icon {"✳"} div {strong {(t("care_platform","Care platform"))} small {(t("intent_driven","Intent-driven architecture"))}}}
-       label .search-box {span aria-hidden="true" {"⌕"} input #search type="search" data-i18n-placeholder="search" placeholder="Find in this model…" aria-label="Find in this model" data-i18n-aria="search"; kbd {"/"}}
+       label .search-box {span aria-hidden="true" {"⌕"} input #search disabled type="search" data-i18n-placeholder="search" placeholder="Find in this model…" aria-label="Find in this model" data-i18n-aria="search"; kbd {"/"}}
        nav aria-label="Bounded contexts" data-i18n-aria="contexts" {div .nav-heading {(t("contexts","BOUNDED CONTEXTS"))} div #contexts {}}
        div .nav-heading {(t("intents","INTENTS"))} div #intents {}
        div .sidebar-bottom {
         div .nav-heading {(t("source_files","SOURCE FILES"))} div #files {}
-        button #new-module type="button" .text-button {"+ " (t("new_module","New module"))}
+        button #new-module disabled type="button" .text-button {"+ " (t("new_module","New module"))}
         div .source-note {span .cue-badge {"CUE"} p {(t("source_truth","One model. Every perspective."))}}
        }
       }
       section .model-area {
-       div .model-heading {div {div .eyebrow {(t("architecture_map","ARCHITECTURE MAP"))} h1 #context-title {"Identity & access"} p #context-description {(t("map_description","Follow the intent. Understand the system."))}} div .heading-actions {(button("open-source","source","〈 〉 CUE source")) button #open-chat .primary type="button" {"✧ " (t("ask_codex","Ask Codex"))}}}
-       div .model-toolbar {div .segmented role="group" aria-label="Model presentation" data-i18n-aria="presentation" {button #graph-tab .active type="button" aria-pressed="true" {(t("map","Map"))} button #list-tab type="button" aria-pressed="false" {(t("outline","Outline"))}} span #model-count .small-mono {} div .toolbar-spacer {} label .compact-toggle {input #show-labels type="checkbox" checked; (t("relationships","Relationships"))} (button("fit","fit","Fit to view"))}
+       div .model-heading {div {div .eyebrow {(t("architecture_map","ARCHITECTURE MAP"))} h1 #context-title {"Identity & access"} p #context-description {(t("map_description","Follow the intent. Understand the system."))}} div .heading-actions {(button("open-source","source","〈 〉 CUE source")) button #open-chat .primary disabled type="button" {"✧ " (t("ask_codex","Ask Codex"))}}}
+       div .model-toolbar {div .segmented role="group" aria-label="Model presentation" data-i18n-aria="presentation" {button #graph-tab .active disabled type="button" aria-pressed="true" {(t("map","Map"))} button #list-tab disabled type="button" aria-pressed="false" {(t("outline","Outline"))}} span #model-count .small-mono {} div .toolbar-spacer {} label .compact-toggle {input #show-labels type="checkbox" checked; (t("relationships","Relationships"))} (button("fit","fit","Fit to view"))}
        div #proposal-banner hidden {div {strong {(t("proposal_preview","Proposed architecture"))} span #proposal-count {}} div {(button("discard-proposal","discard","Discard")) button #apply-proposal .primary type="button" {(t("apply","Apply proposal"))}}}
        div #canvas tabindex="0" role="region" aria-label="Architecture map. Tab to nodes; use arrow keys to pan." data-i18n-aria="canvas_label" {div #graph-world {} div #empty-state hidden {(t("empty","No matching elements. Try another search or context."))} div .canvas-note {span .status-dot {} (t("canvas_hint","Explore an element to see its story"))} div .zoom-controls {(button("zoom-out","zoom_out","−"))} }
        div #outline hidden {}

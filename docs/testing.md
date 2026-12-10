@@ -18,7 +18,7 @@ Write and run a failing test, implement the behavior, then refactor with checks 
 | Context/intent/search, diffs, module ownership | JS unit tests plus browser interaction tests |
 | Translation parity, fallback, interpolation, accessible names | JS unit tests and Japanese browser checks |
 | Keyboard, dialogs, mobile layout, contrast | Playwright and axe WCAG A/AA checks |
-| Draft recovery, export, service-worker exclusions and offline reload | Playwright |
+| Draft recovery, export, service-worker exclusions, offline reload, and slow-start readiness | Playwright |
 | Sequential versions and rollover | Python unit tests |
 | Documentation links and packaged startup | CI documentation validation and platform package smoke tests |
 

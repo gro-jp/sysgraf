@@ -41,7 +41,9 @@ test("validates invalid source without changing saved graph; retains drafts", as
   page,
 }) => {
   await page.locator("#open-source").click();
-  await expect(page.getByRole("dialog", { name: "CUE workspace" })).toBeVisible();
+  await expect(
+    page.getByRole("dialog", { name: "CUE workspace" }),
+  ).toBeVisible();
   await page
     .locator("#cue-editor")
     .fill("package architecture\nmodel: invalid: [");
@@ -249,4 +251,20 @@ test("assistant and source dialogs pass automated accessibility checks in Japane
         .analyze()
     ).violations,
   ).toEqual([]);
+});
+
+test("source actions wait for workspace readiness after reload", async ({
+  page,
+}) => {
+  await page.route("**/api/workspace", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 900));
+    await route.continue();
+  });
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await expect(page.locator("#open-source")).toBeDisabled();
+  await page.locator("#open-source").click();
+  await expect(
+    page.getByRole("dialog", { name: "CUE workspace" }),
+  ).toBeVisible();
+  await expect(page.locator("#cue-editor")).toHaveValue(/package architecture/);
 });
