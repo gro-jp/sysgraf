@@ -39,7 +39,7 @@ Select a card to read its explanation, inspect its properties, and follow relate
 
 ### Edit a card
 
-Select a card in any view, then choose **Edit card**. Change its English/Japanese name or description, edit existing properties, or add a property. Both languages remain visible, with the selected language order first. Select **Validate changes**, review the generated source changes, then **Save changes**. Saving updates every view of the shared concept. Escape closes the editor without saving.
+Select a card in any view, then choose **Edit card**. Change its English/Japanese name or description, edit existing properties, or add a property. If the card owns a screen sketch, the same form also edits its title, element labels and example values. These changes affect every occurrence that inherits the sketch. Both languages remain visible, with the selected language order first. Select **Validate changes**, review the generated source changes, then **Save changes**. Saving updates every view of the shared concept. Escape closes the editor without saving.
 
 ![Japanese-first bilingual card editor on a touch screen](screenshots/card-editor.png)
 
@@ -47,7 +47,7 @@ Save or discard source drafts and finish any proposal preview before opening the
 
 ### Adjust connections and scenario order
 
-In the card inspector, select **Edit relationship** beneath a connection to choose its source/destination and edit its bilingual label. In **Swimlanes**, choose an authored scenario and select a card. The inspector lists each occurrence of that concept and its transitions. **Edit scenario step** changes that occurrence's logical order, referenced element, or English/Japanese description. Use descriptions to explain different states of the same screen, such as entering credentials and showing a signed-in session; other occurrences and the shared concept stay unchanged. Equal orders remain parallel. **Edit scenario transition** chooses from occurrence IDs, so two appearances of the same screen stay distinguishable. Every form uses **Validate changes**, source review, then **Save changes**.
+In the card inspector, select **Edit relationship** beneath a connection to choose its source/destination and edit its bilingual label. In **Swimlanes**, choose an authored scenario and select a card. The inspector lists each occurrence of that concept and its transitions. **Edit scenario step** changes that occurrence's logical order, referenced element, or English/Japanese description. An occurrence with its own sketch also exposes its sketch text and example values here; those changes affect only that occurrence. Use descriptions to explain different states of the same screen, such as entering credentials and showing a signed-in session; other occurrences and the shared concept stay unchanged. Equal orders remain parallel. **Edit scenario transition** chooses from occurrence IDs, so two appearances of the same screen stay distinguishable. Every form uses **Validate changes**, source review, then **Save changes**.
 
 ![Japanese-first bilingual scenario step editing on a touch viewport](screenshots/step-editor.png)
 
@@ -106,9 +106,11 @@ The [task scenario example](examples/task-scenario.k) shows one board three time
 
 The task example above includes a task-entry field and an Add action, then separate pending and completed screen states. Each appearance references the same board concept. Swimlanes show the first three sketch elements; select the screen to read complete content in the inspector, including authored occurrence overrides. English/Japanese meeting modes keep paired sketch columns in the selected order. The pictures are illustrations, not working forms.
 
-Ask the assistant to add a screen sketch or author `sketch` in KCL. A sketch has `title` and ordered `elements`; each element has `id`, `kind` (`text`, `field` or `action`), `label` and optional `value`, with bilingual text maps. Put a default on a `view` node or a complete state-specific override on its scenario step. Validate and review before saving. Existing projects are not modified automatically. Tables, interactive prototypes and a dedicated visual sketch editor are not yet available.
+Ask the assistant to add a screen sketch or author `sketch` in KCL. A sketch has `title` and ordered `elements`; each element has `id`, `kind` (`text`, `field` or `action`), `label` and optional `value`, with bilingual text maps. Put a default on a `view` node or a complete state-specific override on its scenario step. Validate and review before saving. Existing projects are not modified automatically. Tables, interactive prototypes and visual creation/removal of sketch elements are not yet available.
 
 ![Task-entry screen sketch in an authored workflow](screenshots/screen-sketches.png)
+
+![Japanese-first editing of sketch labels and examples](screenshots/sketch-editor.png)
 
 ## Generate and review specifications
 

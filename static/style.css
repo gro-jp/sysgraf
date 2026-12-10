@@ -1671,3 +1671,7 @@ dialog::backdrop {
 .sketch-preview .sketch-title, .sketch-preview .sketch-label, .sketch-preview .sketch-value { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .sketch-preview .sketch-title { max-height:20px; }
 .occurrence-sketch { margin:10px 0 18px; }
+
+.sketch-edit-section {margin-block:24px;}
+.sketch-edit-element {min-width:0;border:1px solid var(--line);border-radius:8px;margin-block:16px;padding:12px;}
+.sketch-edit-element legend {font-weight:650;overflow-wrap:anywhere;max-width:100%;}

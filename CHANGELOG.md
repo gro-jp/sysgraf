@@ -2,6 +2,12 @@
 
 Versions are sequential release numbers, not semantic-version compatibility promises. Each entry describes what users can do differently and what still needs work.
 
+## v0.0.15 — 2026-12-11
+
+- Edit existing screen sketch titles, element labels and example values from the card or occurrence inspector, including English/Japanese pairs and previously empty examples.
+- Preserve comments and other elements while editing literal KCL lists. Keep the same validation, source review, revision checks and CLI/MCP/WebMCP operations; support up to 256 edits in one batch for full bilingual sketches.
+- Sketch/element creation, deletion and computed list editing still use the source or assistant workflow.
+
 ## v0.0.14 — 2026-12-11
 
 - Show declarative screen sketches in swimlanes, with ordered text, fields and action illustrations. Reuse a shared screen while showing different before/after sketches at its scenario occurrences.

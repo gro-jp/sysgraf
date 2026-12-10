@@ -1,4 +1,9 @@
 export const messages = {
+  sketch_title: ["Screen title", "画面タイトル"],
+  sketch_label: ["Element label", "要素のラベル"],
+  sketch_value: ["Example value", "表示例"],
+  sketch_edit_shared: ["Changes affect every occurrence that inherits this screen sketch.", "変更は、この画面スケッチを継承するすべての出現箇所に適用されます。"],
+  sketch_edit_occurrence: ["Changes affect only this occurrence's screen sketch.", "変更は、この出現箇所の画面スケッチにのみ適用されます。"],
   ui_sketch: ["Screen sketch", "画面スケッチ"],
   sketch_help: ["Illustrative screen content, not a live form.", "画面内容のイメージです。操作できるフォームではありません。"],
   sketch_more: ["{n} more element(s) in details", "詳細にあと{n}項目"],
