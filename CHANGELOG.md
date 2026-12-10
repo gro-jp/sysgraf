@@ -2,7 +2,7 @@
 
 Versions are sequential release numbers, not semantic-version compatibility promises. Each entry describes what users can do differently and what still needs work.
 
-## Unreleased
+## v0.0.13 — 2026-12-11
 
 - Keep refinement discussions inside their project, with complete requests, scopes, source revisions, summaries and apply/discard outcomes. Follow-ups use current scoped KCL alongside earlier decisions.
 - Reopen discussions and pending proposals after reload, switch discussions, and receive explanations without an unnecessary Apply action. Expose these actions through HTTP, `sgf`, MCP and WebMCP.
