@@ -1,6 +1,6 @@
 # Technical specification
 
-Status: implementation contract through v0.0.5. Product scope is owned by the [PRD](prd.md); design rationale is owned by [ADRs](adr/README.md).
+Status: implementation contract through v0.0.10. Product scope is owned by the [PRD](prd.md); design rationale is owned by [ADRs](adr/README.md).
 
 ## Execution
 
@@ -74,6 +74,10 @@ Planned, not implemented:
 7. Benchmarks for compilation, memory, first render, navigation, and incremental change at agreed sizes.
 
 Do not bypass source preservation by converting arbitrary KCL back from JSON: definitions, comments, references, and constraints would be lost. Package-aware source edits and provenance must be designed before enabling rich visual mutation.
+
+## Direct authored-field edits
+
+POST `/api/edits/preview` and `/api/edits/save` accept a revision and an array of model-key paths with replacement JSON values. The isolated worker's `--edit` mode locates authored values using KCL AST spans, changes only their source ranges, and inserts missing leaf keys into unambiguously owned literal maps. It does not reconstruct KCL from compiled JSON. Candidate source is evaluated against the immutable contract and checked for domain-reference integrity before returning. Save reuses the multi-module transaction path and rechecks the revision under the publication lock. Empty edit batches, ambiguous targets and invalid candidates fail without publication. Browser drafts are not part of these requests; clients must resolve them before using direct save. The card dialog enforces this before opening and saving, shows ordered bilingual name/description fields and properties, and requires revalidation after each form change. Saving uses the exact reviewed module replacements through the atomic changes endpoint. Relationship forms select existing node endpoints; scenario forms edit one occurrence order/node or transition endpoints/labels. Transition options are occurrence IDs within the selected scenario. Scenario order is an integer from 1 to 100000 and permits parallel steps. Browser automation exposes the same form state, valid endpoint options and actions. Occurrence descriptions and structural creation/deletion continue to use source/assistant workflows.
 
 ## Bilingual meeting views
 

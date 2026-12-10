@@ -1,8 +1,10 @@
 // Supported catalog schema subset, shared by native WebMCP and browser bridge calls.
 export function validArguments(schema,value) {
+  if(schema&&typeof schema==='object'&&!Array.isArray(schema)&&Object.keys(schema).length===0)return true;
   const types=Array.isArray(schema.type)?schema.type:[schema.type];
   const matches=type=>{
     switch(type){
+      case 'array':return Array.isArray(value);
       case 'string':return typeof value==='string';
       case 'number':return typeof value==='number'&&Number.isFinite(value);
       case 'null':return value===null;
@@ -11,6 +13,10 @@ export function validArguments(schema,value) {
     }
   };
   if(!types.some(matches)||(schema.enum&&!schema.enum.includes(value)))return false;
+  if(Array.isArray(value)){
+    if((schema.minItems!==undefined&&value.length<schema.minItems)||(schema.maxItems!==undefined&&value.length>schema.maxItems))return false;
+    return value.every(item=>validArguments(schema.items,item));
+  }
   if(value!==null&&typeof value==='object'){
     if((schema.required||[]).some(key=>!Object.hasOwn(value,key)))return false;
     for(const [key,item] of Object.entries(value)){

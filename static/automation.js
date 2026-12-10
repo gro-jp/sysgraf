@@ -30,7 +30,7 @@ export async function connect({control,viewState,api,apiPath,setSnapshot,toast,t
     const response=await fetch(apiPath('/api/tools/call'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,arguments:args}),signal:options.signal});
     const result=await response.json();
     if(!response.ok)throw new Error(t(result.error)+'\n'+result.detail);
-    if((name==='model_save'||name==='model_changes_save'||name==='proposal_apply'||name==='interview_apply')&&(!args.project||args.project===viewState().project))setSnapshot(result);
+    if((name==='model_save'||name==='model_changes_save'||name==='model_edits_save'||name==='proposal_apply'||name==='interview_apply')&&(!args.project||args.project===viewState().project))setSnapshot(result);
     await onResult(name,result);
     return result;
   };

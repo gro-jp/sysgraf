@@ -1579,3 +1579,19 @@ dialog::backdrop {
 @media(max-width:700px){#scenario-controls {padding:8px 14px;} #scenario {flex:1 1 200px;}}
 
 .model-toolbar, #scenario-controls {flex-shrink:0;}
+
+#model-edit-dialog { width:min(820px,94vw);max-height:92dvh;overflow:auto; }
+#model-edit-form {padding:0 24px 24px;}
+#model-edit-fields {border:0;padding:0;margin:0;min-width:0;}
+#model-edit-dialog label {display:block;margin-block:12px 6px;}
+#model-edit-dialog :is(input,textarea,select) {width:100%;min-height:44px;box-sizing:border-box;}
+#model-edit-dialog button {min-height:44px;}
+.model-edit-languages {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;}
+#model-edit-review pre {max-height:260px;overflow:auto;white-space:pre;padding:12px;background:var(--surface);border:1px solid var(--line);}
+#model-edit-status {white-space:pre-wrap;overflow-wrap:anywhere;}
+.property-add {margin-top:18px;padding-top:8px;border-top:1px solid var(--line);}
+.property-add button {margin-top:12px;}
+@media(max-width:480px) {.model-edit-languages {gap:10px;} #model-edit-form {padding-inline:14px;}}
+
+.relationship-item {border-bottom:1px solid var(--line);padding-block:6px;}
+.relationship-item button {min-height:44px;}

@@ -13,6 +13,16 @@ pub const ACTIONS: &[&str] = &[
     "search",
     "select",
     "details_close",
+    "card_edit_open",
+    "relationship_edit_open",
+    "step_edit_open",
+    "transition_edit_open",
+    "card_edit_state",
+    "card_edit_set",
+    "card_edit_property",
+    "card_edit_validate",
+    "card_edit_save",
+    "card_edit_close",
     "view",
     "scenario",
     "tree_expand",
@@ -117,6 +127,15 @@ pub fn catalog() -> Vec<Value> {
             "Validate a complete KCL change set; save atomically with revision check and backup when requested. Map filenames to replacement source or null to delete.",
             json!({"changes":{"type":"object","additionalProperties":{"type":["string","null"]}},"revision":string}),
             vec!["changes", "revision"],
+            read,
+        );
+    }
+    for (name, read) in [("model_edits_preview", true), ("model_edits_save", false)] {
+        add(
+            name,
+            "Edit authored KCL fields by model path. Preview returns validated source changes; save rechecks revision and publishes atomically with backup. Ambiguous or computed ownership is rejected.",
+            json!({"revision":string,"edits":{"type":"array","minItems":1,"maxItems":100,"items":{"type":"object","properties":{"path":{"type":"array","minItems":1,"items":{"type":"string"}},"value":{}},"required":["path","value"],"additionalProperties":false}}}),
+            vec!["revision", "edits"],
             read,
         );
     }
@@ -284,6 +303,46 @@ pub fn catalog() -> Vec<Value> {
                 "Filter visible nodes using text in value; empty string clears search.",
                 vec!["value"],
             ),
+            "step_edit_open" => (
+                "Open a scenario occurrence editor. Scenario ID in id, step ID in value. Shared card_edit tools read/edit/validate/save the form.",
+                vec!["id", "value"],
+            ),
+            "transition_edit_open" => (
+                "Open a scenario transition editor. Scenario ID in id, transition ID in value. Endpoint options are occurrence IDs; use shared card_edit tools for the form.",
+                vec!["id", "value"],
+            ),
+            "relationship_edit_open" => (
+                "Open the relationship editor for link ID in value. Use card_edit_state/set/validate/save/close for the shared form; endpoint fields list valid options.",
+                vec!["value"],
+            ),
+            "card_edit_open" => (
+                "Open the card editor for node ID in value. Resolve drafts and proposal previews first.",
+                vec!["value"],
+            ),
+            "card_edit_state" => (
+                "Read the open card form, field IDs, model paths, values and validation status.",
+                vec![],
+            ),
+            "card_edit_set" => (
+                "Set field id from card_edit_state to string value; invalidates the reviewed candidate.",
+                vec!["id", "value"],
+            ),
+            "card_edit_property" => (
+                "Add a new property with key in id and string value to the open card form.",
+                vec!["id", "value"],
+            ),
+            "card_edit_validate" => (
+                "Validate the current card form and prepare source changes for review without saving.",
+                vec![],
+            ),
+            "card_edit_save" => (
+                "Save the validated card candidate atomically; requires card_edit_validate after the last edit.",
+                vec![],
+            ),
+            "card_edit_close" => (
+                "Close the card editor without saving pending form values.",
+                vec![],
+            ),
             "select" => (
                 "Inspect the node ID in value and its relationships.",
                 vec!["value"],
@@ -429,16 +488,23 @@ pub fn catalog() -> Vec<Value> {
             description,
             props,
             required,
-            matches!(*action, "state" | "draft_get" | "export"),
+            matches!(
+                *action,
+                "state" | "card_edit_state" | "draft_get" | "export"
+            ),
         );
     }
     tools
 }
 
 fn valid_value(schema: &Value, value: &Value) -> bool {
+    if schema.as_object().is_some_and(|object| object.is_empty()) {
+        return true;
+    }
     let matches = |kind: &Value| match kind.as_str() {
         Some("string") => value.is_string(),
         Some("number") => value.is_number(),
+        Some("array") => value.is_array(),
         Some("null") => value.is_null(),
         Some("object") => value.is_object(),
         _ => false,
@@ -453,6 +519,15 @@ fn valid_value(schema: &Value, value: &Value) -> bool {
             .is_some_and(|items| !items.contains(value))
     {
         return false;
+    }
+    if let Some(items) = value.as_array() {
+        return schema["minItems"]
+            .as_u64()
+            .is_none_or(|min| items.len() >= min as usize)
+            && schema["maxItems"]
+                .as_u64()
+                .is_none_or(|max| items.len() <= max as usize)
+            && items.iter().all(|item| valid_value(&schema["items"], item));
     }
     if let Some(object) = value.as_object() {
         if schema["required"].as_array().is_some_and(|keys| {
@@ -580,6 +655,16 @@ async fn dispatch(app: &App, name: &str, mut args: Value) -> Result<Value> {
             serde_json::to_value(persist(app, serde_json::from_value(args).map_err(io)?).await?)
                 .map_err(io)
         }
+        "model_edits_preview" => Ok(direct_edits::preview(
+            State(app.clone()),
+            Json(serde_json::from_value(args).map_err(io)?),
+        )
+        .await?
+        .0),
+        "model_edits_save" => serde_json::to_value(
+            direct_edits::persist(app, serde_json::from_value(args).map_err(io)?).await?,
+        )
+        .map_err(io),
         "model_changes_preview" => Ok(preview_changes(
             State(app.clone()),
             Json(serde_json::from_value(args).map_err(io)?),
@@ -1058,6 +1143,27 @@ mod tests {
                 )
                 .is_err()
             );
+        }
+    }
+    #[test]
+    fn direct_edit_tools_validate_paths_values_and_batch_limits() {
+        for name in ["model_edits_preview", "model_edits_save"] {
+            assert!(validate(name, &json!({"revision":"base","edits":[{"path":["nodes","n","name","ja"],"value":"日本語"}]})).is_ok());
+            assert!(validate(name, &json!({"revision":"base","edits":[{"path":["nodes","n"],"value":{"name":{"en":"New"}}}]})).is_ok());
+            for edits in [
+                json!([]),
+                json!({}),
+                json!([{"path":[],"value":1}]),
+                json!([{"path":[1],"value":1}]),
+                json!([{"path":["name"]}]),
+                json!([{"path":["name"],"value":"Name","typo":true}]),
+                json!(vec![json!({"path":["name"],"value":"x"}); 101]),
+            ] {
+                assert!(
+                    validate(name, &json!({"revision":"base","edits":edits})).is_err(),
+                    "{edits}"
+                );
+            }
         }
     }
     #[test]

@@ -81,32 +81,33 @@ pub fn evaluate(files: &BTreeMap<String, String>) -> Result<Value, String> {
 }
 
 /// Serialize data as native KCL without allowing string interpolation.
-pub fn source(model: &Value) -> String {
-    fn literal(value: &Value) -> String {
-        match value {
-            Value::Null => "None".into(),
-            Value::Bool(true) => "True".into(),
-            Value::Bool(false) => "False".into(),
-            Value::String(text) => serde_json::to_string(text).unwrap().replace("${", "\\${"),
-            Value::Number(number) => number.to_string(),
-            Value::Array(items) => format!(
-                "[{}]",
-                items.iter().map(literal).collect::<Vec<_>>().join(", ")
-            ),
-            Value::Object(fields) => format!(
-                "{{{}}}",
-                fields
-                    .iter()
-                    .map(|(key, value)| format!(
-                        "{}: {}",
-                        literal(&Value::String(key.clone())),
-                        literal(value)
-                    ))
-                    .collect::<Vec<_>>()
-                    .join(", ")
-            ),
-        }
+pub(crate) fn literal(value: &Value) -> String {
+    match value {
+        Value::Null => "None".into(),
+        Value::Bool(true) => "True".into(),
+        Value::Bool(false) => "False".into(),
+        Value::String(text) => serde_json::to_string(text).unwrap().replace("${", "\\${"),
+        Value::Number(number) => number.to_string(),
+        Value::Array(items) => format!(
+            "[{}]",
+            items.iter().map(literal).collect::<Vec<_>>().join(", ")
+        ),
+        Value::Object(fields) => format!(
+            "{{{}}}",
+            fields
+                .iter()
+                .map(|(key, value)| format!(
+                    "{}: {}",
+                    literal(&Value::String(key.clone())),
+                    literal(value)
+                ))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ),
     }
+}
+
+pub fn source(model: &Value) -> String {
     format!("model: Project {}\n", literal(model))
 }
 

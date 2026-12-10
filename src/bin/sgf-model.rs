@@ -12,12 +12,19 @@ fn run() -> Result<(), String> {
     if input.len() as u64 > LIMIT {
         return Err("Model source exceeds 16 MiB".into());
     }
-    let files: BTreeMap<String, String> =
-        serde_json::from_slice(&input).map_err(|e| e.to_string())?;
-    let model = if std::env::args().nth(1).as_deref() == Some("--index") {
-        serde_json::to_value(sysgraf::scope::index(&files)?).map_err(|error| error.to_string())?
+    let mode = std::env::args().nth(1);
+    let model = if mode.as_deref() == Some("--edit") {
+        let request = serde_json::from_slice(&input).map_err(|e| e.to_string())?;
+        sysgraf::source_edits::apply(request)?
     } else {
-        sysgraf::model::evaluate(&files)?
+        let files: BTreeMap<String, String> =
+            serde_json::from_slice(&input).map_err(|e| e.to_string())?;
+        if mode.as_deref() == Some("--index") {
+            serde_json::to_value(sysgraf::scope::index(&files)?)
+                .map_err(|error| error.to_string())?
+        } else {
+            sysgraf::model::evaluate(&files)?
+        }
     };
     let output = serde_json::to_vec(&model).map_err(|e| e.to_string())?;
     std::io::stdout()

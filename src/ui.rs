@@ -74,6 +74,17 @@ pub async fn index() -> Markup {
       form #chat-form {label for="chat-input" {(t("your_change","What would you like to change?"))} textarea #chat-input rows="4" required maxlength="16000" data-i18n-placeholder="chat_placeholder" placeholder="Change the login flow to add WebAuthn…" {} div .chat-form-footer {small {(t("preview_first","Preview first. You decide what to keep."))} button #send-chat .primary type="submit" {(t("generate","Generate proposal"))}}}
       p .privacy-note {(t("codex_note","Uses your local Codex CLI and its authenticated model provider. Included model context is sent with your request."))}
      }
+     dialog #model-edit-dialog aria-labelledby="model-edit-title" {
+      div .panel-title {h2 #model-edit-title {(t("edit_card","Edit card"))} button #model-edit-close .icon-button type="button" aria-label="Close editor" data-i18n-aria="close_model_edit" {"×"}}
+      form #model-edit-form {
+       fieldset #model-edit-fields {legend .sr-only {(t("card_values","Card values"))} div #model-edit-values {} div #model-edit-properties {}
+        div .property-add {label for="model-edit-key" {(t("property_key","Property key"))} input #model-edit-key; label for="model-edit-value" {(t("property_value","Property value"))} input #model-edit-value; button #model-edit-add type="button" {(t("add_property","Add property"))}}
+       }
+       p #model-edit-status role="status" aria-live="polite" {}
+       details #model-edit-review hidden {summary {(t("review_source_changes","Review source changes"))} div #model-edit-sources {}}
+       div .dialog-actions {button #model-edit-validate type="submit" {(t("validate_model_edits","Validate changes"))} button #model-edit-save .primary type="button" disabled {(t("save_model_edits","Save changes"))}}
+      }
+     }
      dialog #proposal-source-dialog aria-labelledby="proposal-source-title" {
       div .panel-title {h2 #proposal-source-title {(t("review_proposed_source","Review proposed source"))} button #close-proposal-source .icon-button type="button" aria-label="Close proposal source" data-i18n-aria="close_proposal_source" {"×"}}
       div .source-toolbar {label for="proposal-source-file" {(t("module","Module"))} select #proposal-source-file {} span #proposal-source-status {}}

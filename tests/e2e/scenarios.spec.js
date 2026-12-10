@@ -64,3 +64,83 @@ test('scenario controls support bilingual touch, keyboard, automation and offlin
   await expect(page.locator('.swimlane-card')).toHaveCount(5);
   await page.context().setOffline(false);
 });
+
+test('scenario occurrence edits change time and referenced concepts without copying domain nodes',async({page,request})=>{
+  const {id,base,snapshot}=await project(request);
+  await page.goto(`/projects/${id}`);
+  await page.locator('#swimlane-tab').click();
+  await page.locator('#scenario').selectOption('repeated_journey');
+  await page.locator('[data-occurrence="after"]').click();
+  await page.locator('[data-edit-step="after"]').click();
+  const dialog=page.locator('#model-edit-dialog');
+  await dialog.getByLabel('Step order',{exact:true}).fill('2');
+  await dialog.getByLabel('Step element',{exact:true}).selectOption('identity_read');
+  await dialog.getByRole('button',{name:'Validate changes',exact:true}).click();
+  await expect(dialog.getByRole('button',{name:'Save changes',exact:true})).toBeEnabled();
+  await dialog.getByRole('button',{name:'Save changes',exact:true}).click();
+  await expect(dialog).not.toBeVisible();
+  await expect(page.locator('[data-occurrence="after"]')).toHaveAttribute('data-step','2');
+  await expect(page.locator('[data-occurrence="after"]')).toHaveAttribute('data-id','identity_read');
+  await expect(page.locator('[data-occurrence="before"]')).toHaveAttribute('data-step','1');
+  const saved=await (await request.get(base+'/workspace')).json();
+  expect(saved.model.nodes).toEqual(snapshot.model.nodes);
+  expect(saved.model.scenarios.repeated_journey.steps.before).toEqual(snapshot.model.scenarios.repeated_journey.steps.before);
+  expect(saved.model.scenarios.repeated_journey.steps.after.description).toEqual(snapshot.model.scenarios.repeated_journey.steps.after.description);
+  await page.reload();
+  await expect(page.locator('[data-occurrence="after"]')).toHaveAttribute('data-step','2');
+});
+
+test('scenario transitions connect occurrences rather than shared concept IDs',async({page,request})=>{
+  const {id,base,snapshot}=await project(request);
+  await page.goto(`/projects/${id}`);
+  await page.locator('#swimlane-tab').click();
+  await page.locator('#scenario').selectOption('repeated_journey');
+  await page.locator('[data-occurrence="after"]').click();
+  await page.locator('[data-edit-transition="display"]').click();
+  const dialog=page.locator('#model-edit-dialog');
+  await dialog.getByLabel('To occurrence',{exact:true}).selectOption('before');
+  await dialog.getByLabel('Relationship label · English',{exact:true}).fill('Return to the same screen');
+  await dialog.getByRole('button',{name:'Validate changes',exact:true}).click();
+  await expect(dialog.getByRole('button',{name:'Save changes',exact:true})).toBeEnabled();
+  await dialog.getByRole('button',{name:'Save changes',exact:true}).click();
+  await expect(dialog).not.toBeVisible();
+  const after=await (await request.get(base+'/workspace')).json();
+  expect(after.model.scenarios.repeated_journey.transitions.display.to).toBe('before');
+  expect(after.model.scenarios.repeated_journey.steps).toEqual(snapshot.model.scenarios.repeated_journey.steps);
+  expect(after.model.nodes).toEqual(snapshot.model.nodes);
+  expect(after.model.links).toEqual(snapshot.model.links);
+  await expect(page.locator('#swimlanes')).toContainText('Return to the same screen');
+});
+
+test('scenario edit automation rejects invalid orders and exposes occurrence options on touch screens',async({page,request})=>{
+  const {id,base,snapshot}=await project(request);
+  await page.setViewportSize({width:390,height:844});
+  await page.goto(`/projects/${id}`);await page.waitForFunction(()=>window.sysgraf);
+  const form=await page.evaluate(()=>window.sysgraf.call('browser_step_edit_open',{id:'repeated_journey',value:'after'}));
+  const order=form.fields.find(field=>field.path.at(-1)==='order');
+  for(const value of ['0','100001','1.5','']){
+    await page.evaluate(args=>window.sysgraf.call('browser_card_edit_set',args),{id:order.id,value});
+    await expect(page.evaluate(()=>window.sysgraf.call('browser_card_edit_validate'))).rejects.toThrow();
+  }
+  expect((await (await request.get(base+'/workspace')).json()).revision).toBe(snapshot.revision);
+  await page.evaluate(args=>window.sysgraf.call('browser_card_edit_set',args),{id:order.id,value:'2'});
+  await page.evaluate(()=>window.sysgraf.call('browser_locale',{value:'ja-en'}));
+  await expect(page.locator('#model-edit-dialog').getByLabel('ステップの順序',{exact:true})).toHaveValue('2');
+  expect((await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21aa']).analyze()).violations).toEqual([]);
+  await page.locator('#model-edit-dialog').screenshot({path:'/tmp/sysgraf-step-editor-touch.png'});
+  await page.evaluate(()=>window.sysgraf.call('browser_card_edit_validate'));
+  await page.evaluate(()=>window.sysgraf.call('browser_card_edit_save'));
+  const transition=await page.evaluate(()=>window.sysgraf.call('browser_transition_edit_open',{id:'repeated_journey',value:'display'}));
+  const endpoint=transition.fields.find(field=>field.path.at(-1)==='to');
+  expect(endpoint.options.map(option=>option.value)).toContain('before');
+  expect(endpoint.options.map(option=>option.value)).toContain('after');
+  await expect(page.evaluate(args=>window.sysgraf.call('browser_card_edit_set',args),{id:endpoint.id,value:'portal'})).rejects.toThrow();
+  await page.evaluate(args=>window.sysgraf.call('browser_card_edit_set',args),{id:endpoint.id,value:'before'});
+  expect((await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21aa']).analyze()).violations).toEqual([]);
+  await page.evaluate(()=>window.sysgraf.call('browser_card_edit_validate'));
+  await page.evaluate(()=>window.sysgraf.call('browser_card_edit_save'));
+  const after=await (await request.get(base+'/workspace')).json();
+  expect(after.model.scenarios.repeated_journey.steps.after.order).toBe(2);
+  expect(after.model.scenarios.repeated_journey.transitions.display.to).toBe('before');
+  expect(after.model.nodes).toEqual(snapshot.model.nodes);
+});

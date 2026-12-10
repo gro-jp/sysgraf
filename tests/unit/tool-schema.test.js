@@ -14,3 +14,9 @@ test('required fields must be own properties; finite numbers and enums are enfor
   assert.equal(validArguments({type:'string',enum:['en','ja']},'xx'),false);
   assert.equal(validArguments({type:'unsupported'},'value'),false);
 });
+test('direct edit arrays validate nested paths, required values and item limits',()=>{
+  const edit={type:'array',minItems:1,maxItems:100,items:{type:'object',properties:{path:{type:'array',minItems:1,items:{type:'string'}},value:{}},required:['path','value'],additionalProperties:false}};
+  assert.equal(validArguments(edit,[{path:['name','ja'],value:'日本語'}]),true);
+  assert.equal(validArguments(edit,[{path:['nodes','n'],value:{nested:[true,null,42]}}]),true);
+  for(const value of [[],{},[{path:[],value:1}],[{path:[1],value:1}],[{path:['name']}],[{path:['name'],value:1,typo:true}],Array.from({length:101},()=>({path:['name'],value:1}))])assert.equal(validArguments(edit,value),false);
+});
