@@ -58,6 +58,7 @@ schema BehaviorCase:
     intent: str
     nodes: [str]
     scenarios: [str] = []
+    decision_ids: [str] = []
     level: "acceptance" | "unit" | "integration"
     status: "proposed" | "accepted" = "proposed"
     given: [Text]
@@ -66,6 +67,7 @@ schema BehaviorCase:
     check:
         1 <= len(nodes) <= 128
         len(scenarios) <= 32
+        len(decision_ids) <= 32
         1 <= len(given) <= 32
         1 <= len(then) <= 32
 

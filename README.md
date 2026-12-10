@@ -32,7 +32,7 @@ The archive includes the server, KCL validator, interface, and example models. N
 - Switch to Tree for context/intent ownership or Cards for a responsive bilingual overview.
 - Edit card text/properties, relationship endpoints and scenario sequences through validated forms with source review.
 - Illustrate screens with bilingual fields, text and actions, including different sketches for repeated workflow occurrences. Edit their titles, labels and examples through the inspector.
-- Describe Given/When/Then behavior cases in KCL, inspect them bilingually beside their concepts, and include their dependencies in specification exports. These are expectations, not executed tests.
+- Describe Given/When/Then behavior cases in KCL, inspect them bilingually beside their concepts, and trace them to recorded interview decisions. Specification exports retain the linked evidence. These are expectations, not executed tests.
 - Edit modular KCL, validate a proposal, and save it with a revision backup.
 - Ask your **local Codex CLI** to change an architecture, preview the proposed graph, and explicitly apply it.
 - Reopen project-owned refinement discussions with their earlier requests and decisions; follow up using fresh model context.

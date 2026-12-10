@@ -1,7 +1,7 @@
 //! Structured behavior expectations; never evidence of executed tests.
 use crate::*;
 
-pub(crate) const MODEL_RULES: &str = "Author structured behavior expectations in model.behaviors with stable IDs, owning context/intent, existing node and optional scenario references, acceptance/unit/integration level, bilingual name/description, given conditions, one when trigger and then outcomes. Use status proposed for generated cases; accepted means a user-agreed expectation, never an executed or passing test. Derive cases from the actual interview choices, not unselected alternatives; include invalid and boundary expectations where justified, and identify unresolved behavior rather than inventing a decision.";
+pub(crate) const MODEL_RULES: &str = "Author structured behavior expectations in model.behaviors with stable IDs, owning context/intent, existing node and optional scenario references, acceptance/unit/integration level, bilingual name/description, given conditions, one when trigger and then outcomes. Use status proposed for generated cases; accepted means a user-agreed expectation, never an executed or passing test. Derive cases from the actual interview choices, not unselected alternatives; include invalid and boundary expectations where justified, and identify unresolved behavior rather than inventing a decision. For expectations derived from recorded interview choices, set decision_ids to the supplied exact ADR IDs that justify each case. Preserve existing decision_ids. Never invent an ID, cite an unanswered question, or substitute a recommended option for the actual choice. Leave decision_ids empty for source-derived or otherwise unlinked expectations.";
 
 pub(crate) fn catalog(model: &Value) -> Value {
     Value::Object(
@@ -57,6 +57,19 @@ pub(crate) fn validate(model: &Value) -> Result<()> {
                     || model[collection].get(reference).is_none()
                     || (key == "scenarios" && model[collection][reference]["intent"] != intent)
                 {
+                    return Err(invalid(id));
+                }
+            }
+        }
+        if let Some(value) = case.get("decision_ids") {
+            let ids = value.as_array().ok_or_else(|| invalid(id))?;
+            let mut seen = std::collections::BTreeSet::new();
+            if ids.len() > 32 {
+                return Err(invalid(id));
+            }
+            for reference in ids {
+                let reference = reference.as_str().ok_or_else(|| invalid(id))?;
+                if decisions::reference(reference).is_none() || !seen.insert(reference) {
                     return Err(invalid(id));
                 }
             }
@@ -279,5 +292,56 @@ mod tests {
                     .contains(&serde_json::from_value(json!({"kind":kind,"id":id})).unwrap())
             );
         }
+    }
+    #[test]
+    fn decision_links_compile_but_reject_duplicate_or_malformed_references() {
+        let mut m = model();
+        let id = "ADR-81fe84a7-4db1-4aa3-a5f3-83de4de874f1-0001";
+        let mut linked = case();
+        linked["decision_ids"] = json!([id]);
+        m["behaviors"] = json!({"add":linked});
+        let files = BTreeMap::from([("workspace.k".into(), model::source(&m))]);
+        let compiled = model::evaluate(&files).unwrap();
+        assert_eq!(compiled["behaviors"]["add"]["decision_ids"], json!([id]));
+        validate_model(&compiled).unwrap();
+        for ids in [
+            json!([id, id]),
+            json!([""]),
+            json!(["ADR-../other-0001"]),
+            json!(["ADR-81fe84a7-4db1-4aa3-a5f3-83de4de874f1-0000"]),
+            json!(vec![id; 33]),
+        ] {
+            let mut bad = compiled.clone();
+            bad["behaviors"]["add"]["decision_ids"] = ids;
+            assert!(validate_model(&bad).is_err());
+        }
+    }
+    #[test]
+    fn behavior_batches_retain_the_exact_linked_decision_as_dependency() {
+        let mut m = model();
+        let id = "ADR-81fe84a7-4db1-4aa3-a5f3-83de4de874f1-0001";
+        let mut linked = case();
+        linked["decision_ids"] = json!([id]);
+        m["behaviors"] = json!({"aa_linked":linked});
+        for n in 0..40 {
+            m["behaviors"][format!("zz_{n:03}")] = case();
+        }
+        let decision = json!({"id":id,"question":{"en":"Who adds?","ja":"誰が追加？"},"selected":{"answer":"Staff"},"alternatives":[{"id":"patient","recommended":true},{"id":"staff","recommended":false}]});
+        let captured =
+            specifications::capture("demo", BTreeMap::new(), m, vec![decision.clone()]).unwrap();
+        let batches = specifications::batches::plan(&captured, 10_000).unwrap();
+        let reference: specifications::Reference =
+            serde_json::from_value(json!({"kind":"behavior","id":"aa_linked"})).unwrap();
+        assert!(batches.len() > 1);
+        let batch = batches
+            .iter()
+            .find(|batch| batch.required.contains(&reference))
+            .unwrap();
+        assert!(batch.records.iter().any(|record| record.reference.kind
+            == specifications::ReferenceKind::Decision
+            && record.value == decision));
+        let mut missing = captured.clone();
+        missing.decisions.clear();
+        assert!(specifications::batches::plan(&missing, 10_000).is_err());
     }
 }

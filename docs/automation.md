@@ -159,3 +159,7 @@ Screen sketches use the same edit operations. For example, `["nodes", "board", "
 `model_get` includes `model.behaviors`. Author cases through the existing revision-checked module/change-set tools; direct paths such as `["behaviors", "add_task", "when", "en"]` use the existing targeted edit API. These operations remain available through `sgf` and MCP.
 
 `browser_behavior_open` takes a case ID in `value`, selects its owning intent when needed, and expands the case in the inspector. `browser_behavior_close` collapses a visible case. `browser_state.behaviors` lists case IDs and `openBehaviors` lists expanded cases in the current inspector. Native WebMCP and the acknowledged browser bridge use the same actions. The offline UI remains readable; the server-backed automation bridge requires connectivity.
+
+### Open a case's recorded decision
+
+`browser_decision_open` accepts `value` containing an exact project decision ID from `decision_list` or a case's `decision_ids`. It focuses that ADR in the Decisions panel; `browser_state.decision` returns its ID while open. `browser_decisions_open` opens the full list, and `browser_decisions_close` closes it. These actions are available through `sgf`, MCP and WebMCP. Existing model edit/source tools can change `behaviors.<id>.decision_ids`; nonexistent project answers are rejected before persistence.

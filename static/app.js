@@ -418,7 +418,7 @@ function renderDetails() {
       ? pd
       : element("p", "", t("no_properties")),
   );
-  body.append(props,behaviorModule.renderCases(state.model,state.selected));
+  body.append(props,behaviorModule.renderCases(state.model,state.selected,{offline:state.offline,openDecision:id=>control({action:'decision_open',value:id}).catch(error=>toast(error.message))}));
   const links = element("div", "detail-section");
   links.append(element("h4", "", t("relationships")));
   for (const [linkId,l] of Object.entries(state.model.links).filter(
@@ -830,6 +830,7 @@ export async function control(args) {
     case 'specification_download': requireValue(Boolean(specifications)&&['markdown','json'].includes(value));return specifications.download(value);
     case 'specification_evidence': requireValue(Boolean(specifications));specifications.evidence(value);break;
     case 'specification_more': requireValue(Boolean(specifications));specifications.more();break;
+    case 'decision_open': requireValue(Boolean(decisions)&&!state.offline);await decisions.open(value);break;
     case 'decisions_open': requireValue(Boolean(decisions));await decisions.open();break;
     case 'decisions_close': requireValue(Boolean(decisions));decisions.close();break;
     case 'new_story': requireValue(Boolean(interviews));interviews.newStory();break;
@@ -894,5 +895,5 @@ export async function control(args) {
   return viewState();
 }
 export function viewState() {
-  return {behaviors:Object.keys(state.model?.behaviors||{}),openBehaviors:[...document.querySelectorAll('[data-behavior-id][open]')].map(item=>item.dataset.behaviorId),project:projectId,scenario:state.scenario,scenarios:Object.keys(state.model?.scenarios||{}),scope:refinement?.scope??null,conversation:refinement?.conversations.id??null,locale,context:state.context,intent:state.intent,search:state.search,selected:state.selected,file:state.file,revision:state.snapshot?.revision,proposal:state.proposal?.id??null,view:state.view,treeGroups:state.view==='tree'?collections.groups():[],offline:state.offline,sourceOpen:$('#source-dialog').open,chatOpen:!$('#chat-panel').hidden};
+  return {decision:decisions?.selected()??null,behaviors:Object.keys(state.model?.behaviors||{}),openBehaviors:[...document.querySelectorAll('[data-behavior-id][open]')].map(item=>item.dataset.behaviorId),project:projectId,scenario:state.scenario,scenarios:Object.keys(state.model?.scenarios||{}),scope:refinement?.scope??null,conversation:refinement?.conversations.id??null,locale,context:state.context,intent:state.intent,search:state.search,selected:state.selected,file:state.file,revision:state.snapshot?.revision,proposal:state.proposal?.id??null,view:state.view,treeGroups:state.view==='tree'?collections.groups():[],offline:state.offline,sourceOpen:$('#source-dialog').open,chatOpen:!$('#chat-panel').hidden};
 }

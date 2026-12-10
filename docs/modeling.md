@@ -79,3 +79,11 @@ Add [task-behaviors.k](examples/task-behaviors.k) alongside [task-scenario.k](ex
 Author and refine cases with the source editor, Codex or shared source/edit tools. The inspector currently reads cases; dedicated case-edit forms and typed fixtures remain future work. Specification exports preserve cases as cited source records together with their owning context, intent, concepts and scenarios. Interview ADRs are captured separately in the same export; case-to-ADR identifiers are not yet modeled.
 
 ![Bilingual Given/When/Then behavior cases beside their domain concepts](screenshots/behaviors.png)
+
+### Why does a behavior case exist?
+
+Cases can list `decision_ids` from the project's recorded interview answers. Open a case and choose **Open decision** to inspect the exact question, all alternatives and the user's actual choice. The recommendation may differ from the selection. Codex receives stable IDs during interviews; you can also edit references through KCL or the shared model-edit tools. Source-derived cases may leave this list empty.
+
+Links show provenance; review whether the expectation correctly follows the decision. They do not show that tests ran. Keep interview records with the project when backing it up: exporting KCL alone does not preserve this evidence. Specification exports include captured decisions. Offline views retain IDs; reconnect to open the records.
+
+![A synthetic task example showing a selected choice that differs from the recommendation, in English and Japanese](screenshots/decision-evidence.png)

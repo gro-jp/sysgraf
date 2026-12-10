@@ -1,6 +1,59 @@
 use crate::*;
 
-fn records(session: &interviews::Interview) -> Vec<Value> {
+pub(crate) fn reference(id: &str) -> Option<(&str, usize)> {
+    let (interview, number) = id.strip_prefix("ADR-")?.rsplit_once('-')?;
+    let uuid = Uuid::parse_str(interview).ok()?;
+    let index: usize = number.parse().ok()?;
+    (uuid.to_string() == interview && index > 0 && format!("{index:04}") == number)
+        .then(|| (interview, index - 1))
+}
+
+/// Resolve only linked records. Atomic interview writes preserve earlier answers;
+/// this read does not acquire the writes lock or recover/mutate interview jobs.
+pub(crate) async fn linked(app: &App, model: &Value) -> Result<Vec<Value>> {
+    let ids: std::collections::BTreeSet<_> = model["behaviors"]
+        .as_object()
+        .into_iter()
+        .flat_map(|cases| cases.values())
+        .flat_map(|case| case["decision_ids"].as_array().into_iter().flatten())
+        .filter_map(Value::as_str)
+        .collect();
+    let mut sessions = BTreeMap::new();
+    let mut resolved = Vec::new();
+    for id in ids {
+        let invalid = || fail("invalid_decision_reference", id);
+        let (session_id, index) = reference(id).ok_or_else(invalid)?;
+        if !sessions.contains_key(session_id) {
+            let session = interviews::read(app, session_id)
+                .await
+                .map_err(|_| invalid())?;
+            if session.id != session_id {
+                return Err(invalid());
+            }
+            sessions.insert(session_id, records(&session));
+        }
+        let record = sessions[session_id].get(index).ok_or_else(invalid)?;
+        if record["id"] != id {
+            return Err(invalid());
+        }
+        resolved.push(record.clone());
+    }
+    Ok(resolved)
+}
+
+pub(crate) async fn linked_for_cases(
+    app: &App,
+    model: &Value,
+    ids: &[String],
+) -> Result<Vec<Value>> {
+    let cases: BTreeMap<_, _> = ids
+        .iter()
+        .filter_map(|id| model["behaviors"].get(id).map(|case| (id, case)))
+        .collect();
+    linked(app, &json!({"behaviors":cases})).await
+}
+
+pub(crate) fn records(session: &interviews::Interview) -> Vec<Value> {
     session.answers.iter().enumerate().map(|(index, answer)| {
         let id=format!("ADR-{}-{:04}",session.id,index+1);
         let selected=answer.option.as_ref().and_then(|id|answer.question.options.iter().find(|choice|&choice.id==id));
@@ -59,7 +112,7 @@ fn markdown(decisions: &[Value], locale: &str) -> String {
                 "おすすめ",
                 "選択済み",
                 "出典",
-                "ユーザー自身の理由は別途記録されていません。結果・影響と振る舞い仕様は未策定です。",
+                "ユーザー自身の理由や結果・影響は別途記録されていません。この意思決定は振る舞いの期待を検討する根拠であり、テストの実行結果ではありません。",
             ]
         } else {
             [
@@ -69,7 +122,7 @@ fn markdown(decisions: &[Value], locale: &str) -> String {
                 "Recommended",
                 "Selected",
                 "Source",
-                "No separate user rationale was recorded. Consequences and behavior specifications still need formulation.",
+                "No separate user rationale or consequences were recorded. This decision is evidence for reviewing behavior expectations, not a test result.",
             ]
         };
         out.push_str(&format!(
@@ -195,5 +248,103 @@ mod tests {
         assert!(document.contains("Direct ownership"));
         assert!(document.contains("Assisted booking"));
         assert!(document.contains("Staff / スタッフ"));
+        assert!(!markdown(&data, "en").contains("still need formulation"));
+        assert!(!document.contains("振る舞い仕様は未策定です"));
+    }
+    #[tokio::test]
+    async fn case_decisions_are_project_local_and_rechecked_on_cache_hits() {
+        let temp = tempfile::tempdir().unwrap();
+        let mut app = crate::tests::app();
+        app.root = temp.path().into();
+        let session = session();
+        let record = records(&session).remove(0);
+        let id = record["id"].as_str().unwrap();
+        let dir = app.root.join(".sysgraf/interviews");
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join(format!("{}.json", session.id));
+        std::fs::write(&path, serde_json::to_vec(&session).unwrap()).unwrap();
+        let files = BTreeMap::from([
+            (
+                "workspace.k".into(),
+                include_str!("../docs/examples/task-scenario.k").into(),
+            ),
+            (
+                "cases.k".into(),
+                format!(
+                    "{}\nmodel: Project {{behaviors: {{add_task: {{decision_ids: [\"{}\"]}}}}}}",
+                    include_str!("../docs/examples/task-behaviors.k"),
+                    id
+                ),
+            ),
+        ]);
+        let model = compile(&app, &files).await.unwrap();
+        let mut scoped = model.clone();
+        scoped["behaviors"]["empty_title"]["decision_ids"] =
+            json!(["ADR-81fe84a7-4db1-4aa3-a5f3-83de4de874f1-0002"]);
+        assert_eq!(
+            linked_for_cases(&app, &scoped, &["add_task".into()])
+                .await
+                .unwrap(),
+            vec![record.clone()]
+        );
+        assert!(
+            linked_for_cases(&app, &scoped, &[])
+                .await
+                .unwrap()
+                .is_empty()
+        );
+        assert!(
+            linked_for_cases(&app, &scoped, &["empty_title".into()])
+                .await
+                .is_err()
+        );
+
+        assert_eq!(model["behaviors"]["add_task"]["decision_ids"], json!([id]));
+        use std::os::unix::fs::PermissionsExt;
+        let provider = app.root.join("provider.py");
+        std::fs::write(
+            &provider,
+            r#"#!/usr/bin/env python3
+import json,sys
+prompt=sys.stdin.read()
+evidence=json.loads(prompt.split('LINKED DECISIONS:\n',1)[1].split('\n\nCURRENT KCL FILES:',1)[0])
+assert evidence[0]['selected']['option_id']=='staff'
+assert evidence[0]['alternatives'][0]['recommended'] is True
+files=json.loads(prompt.split('CURRENT KCL FILES:\n',1)[1])
+json.dump({'kcl':files['cases.k'],'summary':'Preserved decision'},open('response.json','w'))
+"#,
+        )
+        .unwrap();
+        std::fs::set_permissions(&provider, std::fs::Permissions::from_mode(0o700)).unwrap();
+        app.codex = provider;
+        let input = Chat {
+            file: "cases.k".into(),
+            source: files["cases.k"].clone(),
+            revision: revision(&files),
+            prompt: "Keep this decision".into(),
+            locale: "en".into(),
+        };
+        run_codex(&app, &input, &files).await.unwrap();
+        std::fs::remove_file(&path).unwrap();
+        assert_eq!(
+            compile(&app, &files).await.unwrap_err().1,
+            "invalid_decision_reference"
+        );
+        std::fs::write(&path, serde_json::to_vec(&session).unwrap()).unwrap();
+        compile(&app, &files).await.unwrap();
+        let other = tempfile::tempdir().unwrap();
+        let mut other_app = app.clone();
+        other_app.root = other.path().into();
+        assert_eq!(
+            compile(&other_app, &files).await.unwrap_err().1,
+            "invalid_decision_reference"
+        );
+        let mut unanswered = session.clone();
+        unanswered.answers.clear();
+        std::fs::write(path, serde_json::to_vec(&unanswered).unwrap()).unwrap();
+        assert_eq!(
+            compile(&app, &files).await.unwrap_err().1,
+            "invalid_decision_reference"
+        );
     }
 }

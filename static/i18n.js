@@ -1,5 +1,9 @@
 export const messages = {
   behavior_cases: ["Behavior cases", "振る舞いケース"],
+  behavior_decisions: ["Recorded decisions", "記録された意思決定"],
+  open_decision: ["Open decision", "意思決定を開く"],
+  decision_offline: ["Decision IDs remain available offline. Reconnect to read the interview evidence.", "オフラインでも意思決定IDを確認できます。面談の記録を読むには再接続してください。"],
+  invalid_decision_reference: ["A linked decision is missing from this project's recorded answers.", "参照された意思決定が、このプロジェクトの回答記録にありません。"],
   behavior_expectations_help: ["Design expectations, not executed test results. Open a case to read its conditions and expected outcomes.", "設計上の期待であり、テストの実行結果ではありません。ケースを開いて条件と期待結果を確認できます。"],
   behavior_given: ["Given", "前提"],
   behavior_when: ["When", "操作・契機"],
@@ -174,7 +178,7 @@ export const messages = {
   all_alternatives: ["All alternatives and tradeoffs", "全ての選択肢とトレードオフ"],
   selected_choice: ["Selected", "選択済み"],
   decision_rationale_note: ["Option reasons were proposed by Codex. No separate user rationale was recorded.", "選択肢の理由はCodexが提案したものです。ユーザー自身の理由は別途記録されていません。"],
-  behavior_seed_note: ["This decision is a traceable input for behavior specifications and tests; those still need to be formulated.", "この決定を根拠として振る舞い仕様とテストを策定できます。仕様とテストの策定は今後の作業です。"],
+  behavior_seed_note: ["Use this decision as evidence when reviewing behavior expectations. A recorded choice does not prove that tests have run.", "この意思決定を振る舞いの期待を検討する根拠として利用できます。選択の記録はテストの実行を証明するものではありません。"],
   open_interview: ["Open source interview", "元の対話を開く"],
   export_decisions: ["Export ADRs", "ADRをエクスポート"],
   open_project_first: ["Open a project to use this action.", "この操作にはプロジェクトを開いてください。"],
