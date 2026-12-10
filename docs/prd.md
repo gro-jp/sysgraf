@@ -1,6 +1,6 @@
 # Product requirements
 
-Status: v0.0.1 shipped foundation; expanded project workflow in development. Product purpose lives in [`intent.md`](../intent.md). This document owns user needs and acceptance criteria, not implementation choices.
+Status: v0.0.2 project/interview foundation merged; swimlane increment in development. Product purpose lives in [`intent.md`](../intent.md). This document owns user needs and acceptance criteria, not implementation choices.
 
 ## Users and problems
 
@@ -53,3 +53,5 @@ The [product direction](product-direction.md) defines the full workflow and arti
 | P20 | Specification export | Exported specs identify their source revision and link requirements, concepts, contracts and tests. |
 | P21 | Test-first code generation | Rust/HARM generation produces tests, observes failure, implements, runs checks and exposes its results before outputs are accepted; generators have a plugin boundary. |
 | P22 | Large-project navigation | Project/use-case navigation and dependency selection support agreed benchmark fixtures with hundreds/thousands of use cases; performance claims require measured targets. |
+
+The swimlane increment implements the type/time projection portion of P17, with an explicit `read_model` kind and the same bilingual cards and automation boundary. Tree and card projections, authored scenario occurrences and direct sequence mutation remain incomplete.

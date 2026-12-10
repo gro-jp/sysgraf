@@ -109,3 +109,9 @@ An option's proposed tradeoff is not asserted to be the user's rationale. Separa
 `decision_export` returns `{file, mime, content}` for Markdown or JSON, optionally restricted to one decision ID. Markdown supports the four language modes. The Decisions dialog renders source text safely through DOM text nodes and can reopen the originating interview.
 
 Browser navigation sends an idempotent unregister request. The server enforces the tab's project scope before removal and retains timeout cleanup as a fallback. Returning from a cached page reloads its bridge registration.
+
+## Event-modeling projection
+
+`static/projections.js` ranks the filtered dependency graph after condensing strongly connected components. `static/swimlanes.js` renders type rows with sticky labels, native scrolling, shared bilingual cards and SVG relationships. These coordinates are view-only. UI screens use `view`; query projections use `read_model`. The `browser_view` enum adds `swimlane`; view preference is project-scoped.
+
+Source snapshots expose the app-owned `schema.k` embedded in the running version, without overwriting stored schema copies. Compiler-contract upgrades therefore change the revision and reject proposals created against an older contract.

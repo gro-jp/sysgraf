@@ -27,6 +27,7 @@ The archive includes the server, KCL validator, interface, and example models. N
 - Review/export the interview’s decisions as ADRs, with every alternative and a traceable foundation for future behavior specs and tests.
 - Filter bounded contexts and intents; search elements; pan and zoom the map.
 - Inspect properties and relationships, or use the keyboard-accessible outline.
+- Follow UI, commands, events and read models in a type-by-time Swimlanes view.
 - Edit modular KCL, validate a proposal, and save it with a revision backup.
 - Ask your **local Codex CLI** to change an architecture, preview the proposed graph, and explicitly apply it.
 - Use English, Japanese, or both languages side by side in either order.
@@ -42,6 +43,10 @@ All application JavaScript is vanilla ES modules, loaded dynamically where usefu
 Choose English, Japanese, English → Japanese, or Japanese → English. Bilingual cards place both languages side by side while the first language controls interface labels.
 
 ![English and Japanese side-by-side domain cards](docs/screenshots/bilingual.png)
+
+Swimlanes place element types on rows and logical flow steps on columns. Try the [task-lifecycle example](docs/examples/event-modeling.k).
+
+![Event-modeling swimlanes with UI, commands, events and read models](docs/screenshots/swimlanes.png)
 
 ## Ask Codex
 

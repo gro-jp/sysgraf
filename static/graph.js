@@ -88,6 +88,7 @@ export const icons = {
   entity: "▦",
   api: "⇄",
   view: "▣",
+  read_model: "▥",
   policy: "◇",
 };
 export function element(tag, className, text) {
@@ -102,6 +103,166 @@ function svg(tag, attrs = {}) {
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
   return el;
 }
+export function createNodeCard(id, node, {metrics=cardMetrics(locale), selected=null, diff=null, onSelect=()=>{}}={}) {
+  const bilingual=languages().length===2;
+  const b = element(
+    "button",
+    `graph-node ${node.kind}${bilingual ? " bilingual" : ""}`,
+  );
+  b.style.width = `${metrics.width}px`;
+  b.style.height = `${metrics.height}px`;
+  b.type = "button";
+  b.dataset.id = id;
+  b.style.left = `${node.x}px`;
+  b.style.top = `${node.y}px`;
+  b.setAttribute("aria-pressed", String(id === selected));
+  if (id === selected) b.classList.add("selected");
+  if (diff?.nodes.added.includes(id)) b.classList.add("added");
+  if (diff?.nodes.changed.includes(id)) b.classList.add("changed");
+  const kind = element("span", "node-type");
+  kind.append(
+    element("span", "node-icon", icons[node.kind] || "◇"),
+    element("span", "", t(node.kind)),
+  );
+  b.append(kind);
+  if (bilingual) {
+    const columns = element("span", "node-columns");
+    for (const part of localizedEntries(node.name)) {
+      const column = element("span", "node-copy");
+      column.lang = part.lang;
+      column.append(
+        element(
+          "span",
+          "node-language",
+          part.lang === "ja" ? "日本語" : "English",
+        ),
+      );
+      const name = element(
+        "span",
+        "node-name",
+        part.text ?? t("missing_translation"),
+      );
+      if (part.text === null) {
+        name.classList.add("translation-missing");
+        name.lang = primaryLocale();
+      }
+      column.append(name);
+      if (node.description?.[part.lang])
+        column.append(
+          element("span", "node-description", node.description[part.lang]),
+        );
+      columns.append(column);
+    }
+    b.append(columns);
+    kind.lastChild.textContent = languages()
+      .map((lang) => tFor(node.kind, lang))
+      .join(" · ");
+  } else {
+    const name = element("span", "node-name", label(node.name));
+    name.lang = node.name?.[primaryLocale()] ? primaryLocale() : "en";
+    const description = element(
+      "span",
+      "node-description",
+      label(node.description),
+    );
+    description.lang = node.description?.[primaryLocale()]
+      ? primaryLocale()
+      : "en";
+    b.append(name, description);
+  }
+  if(node.kind==='read_model'&&Object.keys(node.properties||{}).length) {
+    const data=element('span','node-data');
+    for(const [key,value] of Object.entries(node.properties).slice(0,2)) {
+      data.append(element('span','node-data-key',key),element('span','node-data-value',value));
+    }
+    b.append(data);b.classList.add('with-data');
+    for(const description of b.querySelectorAll('.node-description'))description.classList.add('sr-only');
+  }
+  b.addEventListener("click",()=>onSelect(id));
+  return b;
+}
+
+export function createLinks(model,nodes,metrics,{markerId="arrow",showLabels=true}={}) {
+  const bilingual=languages().length===2;
+  const nodeMap = new Map(nodes);
+  const links = Object.entries(model.links).filter(
+    ([, l]) => nodeMap.has(l.from) && nodeMap.has(l.to),
+  );
+  const layer = svg("svg", {
+    class: "links",
+    width: 1,
+    height: 1,
+    "aria-hidden": "true",
+  });
+  const defs = svg("defs"),
+    marker = svg("marker", {
+      id: markerId,
+      viewBox: "0 0 10 10",
+      refX: 9,
+      refY: 5,
+      markerWidth: 5,
+      markerHeight: 5,
+      orient: "auto-start-reverse",
+    });
+  marker.append(svg("path", { d: "M 0 0 L 10 5 L 0 10 z", fill: "#9cab97" }));
+  defs.append(marker);
+  layer.append(defs);
+  for (const [, link] of links) {
+    const a = nodeMap.get(link.from),
+      b = nodeMap.get(link.to);
+    let ax, ay, bx, by, d;
+    if (link.from === link.to) {
+      ax = bx = a.x + metrics.width;
+      ay = a.y + metrics.height * 0.3;
+      by = a.y + metrics.height * 0.7;
+      d = `M${ax},${ay} C${ax + 48},${ay} ${bx + 48},${by} ${bx},${by}`;
+    } else if (Math.abs(a.y - b.y) < 90) {
+      const forward = b.x > a.x;
+      ax = a.x + (forward ? metrics.width : 0);
+      ay = a.y + metrics.height / 2;
+      bx = b.x + (forward ? 0 : metrics.width);
+      by = b.y + metrics.height / 2;
+      const mid = (ax + bx) / 2;
+      d = `M${ax},${ay} C${mid},${ay} ${mid},${by} ${bx},${by}`;
+    } else {
+      const down = b.y > a.y;
+      ax = a.x + metrics.width / 2;
+      ay = a.y + (down ? metrics.height : 0);
+      bx = b.x + metrics.width / 2;
+      by = b.y + (down ? 0 : metrics.height);
+      const mid = (ay + by) / 2;
+      d = `M${ax},${ay} C${ax},${mid} ${bx},${mid} ${bx},${by}`;
+    }
+    layer.append(
+      svg("path", { d, class: "link-path", "marker-end": `url(#${markerId})` }),
+    );
+    if (showLabels) {
+      const text = svg("text", {
+        x: (ax + bx) / 2 + (link.from === link.to ? 40 : ax === bx ? 9 : 0),
+        y: (ay + by) / 2 - 8,
+        "text-anchor": ax === bx ? "start" : "middle",
+        class: "link-label",
+      });
+      if (bilingual) {
+        const entries = localizedEntries(link.label).filter(
+          (part) => part.text,
+        );
+        entries.forEach((part, index) => {
+          const line = svg("tspan", {
+            x: text.getAttribute("x"),
+            dy: index ? 13 : 0,
+            lang: part.lang,
+          });
+          line.textContent = part.text;
+          text.append(line);
+        });
+      } else text.textContent = label(link.label);
+      layer.append(text);
+    }
+  }
+  return {layer,links};
+}
+
 export function createGraph({ onSelect }) {
   const canvas = document.querySelector("#canvas"),
     world = document.querySelector("#graph-world");
@@ -172,151 +333,12 @@ export function createGraph({ onSelect }) {
     world.replaceChildren();
     minus.setAttribute("aria-label", t("zoom_out"));
     plus.setAttribute("aria-label", t("zoom_in"));
-    const nodeMap = new Map(nodes);
-    const links = Object.entries(model.links).filter(
-      ([, l]) => nodeMap.has(l.from) && nodeMap.has(l.to),
-    );
-    const layer = svg("svg", {
-      class: "links",
-      width: 1,
-      height: 1,
-      "aria-hidden": "true",
-    });
-    const defs = svg("defs"),
-      marker = svg("marker", {
-        id: "arrow",
-        viewBox: "0 0 10 10",
-        refX: 9,
-        refY: 5,
-        markerWidth: 5,
-        markerHeight: 5,
-        orient: "auto-start-reverse",
-      });
-    marker.append(svg("path", { d: "M 0 0 L 10 5 L 0 10 z", fill: "#9cab97" }));
-    defs.append(marker);
-    layer.append(defs);
-    for (const [, link] of links) {
-      const a = nodeMap.get(link.from),
-        b = nodeMap.get(link.to);
-      let ax, ay, bx, by, d;
-      if (Math.abs(a.y - b.y) < 90) {
-        const forward = b.x > a.x;
-        ax = a.x + (forward ? metrics.width : 0);
-        ay = a.y + metrics.height / 2;
-        bx = b.x + (forward ? 0 : metrics.width);
-        by = b.y + metrics.height / 2;
-        const mid = (ax + bx) / 2;
-        d = `M${ax},${ay} C${mid},${ay} ${mid},${by} ${bx},${by}`;
-      } else {
-        const down = b.y > a.y;
-        ax = a.x + metrics.width / 2;
-        ay = a.y + (down ? metrics.height : 0);
-        bx = b.x + metrics.width / 2;
-        by = b.y + (down ? 0 : metrics.height);
-        const mid = (ay + by) / 2;
-        d = `M${ax},${ay} C${ax},${mid} ${bx},${mid} ${bx},${by}`;
-      }
-      layer.append(
-        svg("path", { d, class: "link-path", "marker-end": "url(#arrow)" }),
-      );
-      if (document.querySelector("#show-labels").checked) {
-        const text = svg("text", {
-          x: (ax + bx) / 2 + (ax === bx ? 9 : 0),
-          y: (ay + by) / 2 - 8,
-          "text-anchor": ax === bx ? "start" : "middle",
-          class: "link-label",
-        });
-        if (bilingual) {
-          const entries = localizedEntries(link.label).filter(
-            (part) => part.text,
-          );
-          entries.forEach((part, index) => {
-            const line = svg("tspan", {
-              x: text.getAttribute("x"),
-              dy: index ? 13 : 0,
-              lang: part.lang,
-            });
-            line.textContent = part.text;
-            text.append(line);
-          });
-        } else text.textContent = label(link.label);
-        layer.append(text);
-      }
-    }
+    const {layer,links}=createLinks(model,nodes,metrics,{showLabels:document.querySelector("#show-labels").checked});
     world.append(layer);
     const fragment = document.createDocumentFragment();
-    for (const [id, node] of nodes) {
-      const b = element(
-        "button",
-        `graph-node ${node.kind}${bilingual ? " bilingual" : ""}`,
-      );
-      b.style.width = `${metrics.width}px`;
-      b.style.height = `${metrics.height}px`;
-      b.type = "button";
-      b.dataset.id = id;
-      b.style.left = `${node.x}px`;
-      b.style.top = `${node.y}px`;
-      b.setAttribute("aria-pressed", String(id === selected));
-      if (id === selected) b.classList.add("selected");
-      if (diff?.nodes.added.includes(id)) b.classList.add("added");
-      if (diff?.nodes.changed.includes(id)) b.classList.add("changed");
-      const kind = element("span", "node-type");
-      kind.append(
-        element("span", "node-icon", icons[node.kind] || "◇"),
-        element("span", "", t(node.kind)),
-      );
-      b.append(kind);
-      if (bilingual) {
-        const columns = element("span", "node-columns");
-        for (const part of localizedEntries(node.name)) {
-          const column = element("span", "node-copy");
-          column.lang = part.lang;
-          column.append(
-            element(
-              "span",
-              "node-language",
-              part.lang === "ja" ? "日本語" : "English",
-            ),
-          );
-          const name = element(
-            "span",
-            "node-name",
-            part.text ?? t("missing_translation"),
-          );
-          if (part.text === null) {
-            name.classList.add("translation-missing");
-            name.lang = primaryLocale();
-          }
-          column.append(name);
-          if (node.description?.[part.lang])
-            column.append(
-              element("span", "node-description", node.description[part.lang]),
-            );
-          columns.append(column);
-        }
-        b.append(columns);
-        kind.lastChild.textContent = languages()
-          .map((lang) => tFor(node.kind, lang))
-          .join(" · ");
-      } else {
-        const name = element("span", "node-name", label(node.name));
-        name.lang = node.name?.[primaryLocale()] ? primaryLocale() : "en";
-        const description = element(
-          "span",
-          "node-description",
-          label(node.description),
-        );
-        description.lang = node.description?.[primaryLocale()]
-          ? primaryLocale()
-          : "en";
-        b.append(name, description);
-      }
-      b.addEventListener("click", () => {
-        select(id);
-        onSelect(id);
-      });
-      fragment.append(b);
-    }
+    for (const [id,node] of nodes) fragment.append(createNodeCard(id,node,{
+      metrics,selected,diff,onSelect:(value)=>{select(value);onSelect(value);}
+    }));
     world.append(fragment);
     document.querySelector("#empty-state").hidden = nodes.length > 0;
     return { nodes: nodes.length, links: links.length };
@@ -372,5 +394,5 @@ export function createGraph({ onSelect }) {
     if (e.key === "0") fit();
   });
   new ResizeObserver(() => fit()).observe(canvas);
-  return { render, fit, select, pan(dx,dy) { x+=dx; y+=dy; transform(); } };
+  return { render, fit, select, clear() {nodes=[];world.replaceChildren();}, pan(dx,dy) { x+=dx; y+=dy; transform(); } };
 }

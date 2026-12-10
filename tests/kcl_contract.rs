@@ -84,3 +84,28 @@ fn generated_source_preserves_currency_without_interpolation() {
     .unwrap();
     assert_eq!(compiled, value);
 }
+#[test]
+fn event_models_distinguish_read_models_from_ui_views() {
+    let mut source = files();
+    source.insert(
+        "read-model.k".into(),
+        r#"model: Project {
+    nodes: {
+        available: {
+            kind: "read_model"
+            name: {en: "Available appointments", ja: "予約可能枠"}
+            description: {en: "Projection from availability events"}
+            context: "care"
+            intent: ""
+            x: 0
+            y: 0
+            properties: {source: "availability.changed"}
+        }
+    }
+}
+"#
+        .into(),
+    );
+    let model = sysgraf::model::evaluate(&source).unwrap();
+    assert_eq!(model["nodes"]["available"]["kind"], "read_model");
+}

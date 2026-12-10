@@ -244,7 +244,7 @@ pub fn catalog() -> Vec<Value> {
                 "Inspect the node ID in value and its relationships.",
                 vec!["value"],
             ),
-            "view" => ("Choose graph or list in value.", vec!["value"]),
+            "view" => ("Choose graph, list or swimlane in value.", vec!["value"]),
             "labels" => (
                 "Set edge labels; value is the string true or false.",
                 vec!["value"],
@@ -328,7 +328,7 @@ pub fn catalog() -> Vec<Value> {
         };
         let values = match *action {
             "locale" => Some(json!(["en", "ja", "en-ja", "ja-en"])),
-            "view" => Some(json!(["graph", "list"])),
+            "view" => Some(json!(["graph", "list", "swimlane"])),
             "labels" => Some(json!(["true", "false"])),
             "zoom" => Some(json!(["in", "out"])),
             _ => None,
