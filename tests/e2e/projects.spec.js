@@ -57,9 +57,22 @@ test('guided story interview asks one question, survives reload, and previews be
   await expect(page.locator('#proposal-banner')).toBeVisible();
   await expect(page.locator('.graph-node')).toHaveCount(1);
   await expect(page.locator('#chat-input')).toHaveAttribute('placeholder','As a patient, I want to book an appointment…');
+  await page.locator('#review-interview').click();
+  await page.locator('#open-decisions').click();
+  await expect(page.locator('#decisions-dialog')).toBeVisible();
+  await expect(page.locator('#decision-list')).toContainText('Who may book an appointment?');
+  await expect(page.locator('#decision-list')).toContainText('Supports assisted booking.');
+  await expect(page.locator('#decision-list [data-selected="true"]')).toHaveCount(1);
+  const decisions=await page.evaluate(()=>window.sysgraf.call('decision_list'));
+  expect(decisions.decisions).toHaveLength(1);
+  expect(decisions.decisions[0].selected.option_id).toBe('patients');
+  const downloadPromise=page.waitForEvent('download');
+  await page.locator('#export-decisions').click();
+  expect((await downloadPromise).suggestedFilename()).toBe('project-decisions.md');
+  expect((await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21aa']).analyze()).violations).toEqual([]);
+  await page.locator('#close-decisions').click();
   const before=await page.evaluate(()=>window.sysgraf.call('workspace_get'));
   expect(Object.keys(before.model.nodes)).toHaveLength(0);
-  await page.locator('#review-interview').click();
   await page.locator('#apply-proposal').click();
   await expect(page.locator('#proposal-banner')).not.toBeVisible();
   await page.reload();
@@ -110,4 +123,17 @@ test('interview choices show ordered language columns on touch screens',async({p
   expect((await choice.boundingBox()).height).toBeGreaterThanOrEqual(44);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   expect((await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21aa']).analyze()).violations).toEqual([]);
+});
+
+
+test('navigation releases the previous browser registration',async({page,request})=>{
+  await page.goto('/projects/demo');
+  await expect.poll(()=>page.evaluate(()=>Boolean(window.sysgraf))).toBe(true);
+  const previous=await page.evaluate(()=>window.sysgraf.client);
+  await page.goto('/');
+  await expect.poll(()=>page.evaluate(()=>Boolean(window.sysgraf))).toBe(true);
+  await expect.poll(async()=>{
+    const result=await (await request.post('/api/tools/call',{data:{name:'browser_list',arguments:{}}})).json();
+    return result.browsers.some(browser=>browser.id===previous);
+  }).toBe(false);
 });

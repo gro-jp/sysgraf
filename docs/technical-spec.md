@@ -99,3 +99,13 @@ An interview persists its story, locale, question/answers, status, version, gene
 The structured Codex response is either one bilingual question with 2–6 uniquely identified options (exactly one recommendation, every option has a reason), or a bilingual summary and one complete new CUE module. At least one answer is required before a proposal. The fixed app schema validates the combined source before preview. Applied records discard their compiled graph copy; authored source and interview decisions remain.
 
 The interview prompt includes all source and prior answers, capped at 2 MB. This is an explicit current limitation. It uses the same 240-second subprocess boundary as refinement. No automatic write replay occurs after reconnect; UI engine/automation initialization retries when the network returns. Project URLs fall back to the cached generic workspace shell offline, then load only that project's saved snapshot.
+
+## Interview decisions and ADR projections
+
+`decision_list` derives one accepted decision record from each persisted answer, using `ADR-<interview UUID>-<one-based answer index>` as its stable ID. The saved interview remains the source of truth; no second mutable transcript is maintained. Records preserve the story, bilingual question, every option and recommendation/tradeoff, the selected option ID (or null for free text), and the literal user answer. Old interviews require no migration.
+
+An option's proposed tradeoff is not asserted to be the user's rationale. Separate rationale and consequences remain null until explicitly authored. Each record has a `behavior_seed` referencing the decision and story with status `needs_specification`; this release does not synthesize or execute behavior tests from those seeds.
+
+`decision_export` returns `{file, mime, content}` for Markdown or JSON, optionally restricted to one decision ID. Markdown supports the four language modes. The Decisions dialog renders source text safely through DOM text nodes and can reopen the originating interview.
+
+Browser navigation sends an idempotent unregister request. The server enforces the tab's project scope before removal and retains timeout cleanup as a fallback. Returning from a cached page reloads its bridge registration.

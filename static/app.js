@@ -41,6 +41,7 @@ let graph,
   graphModule,
   editor,
   interviews,
+  decisions,
   toastTimer,
   running = false;
 export function toast(message) {
@@ -523,6 +524,7 @@ async function start() {
     render();
     editor?.localize();
     interviews?.localize();
+    decisions?.localize();
     graph.fit();
   });
   $("#connection").setAttribute(
@@ -633,7 +635,8 @@ async function start() {
         const module = await import("./interviews.js");
         interviews = await module.create({projectId,state,api,label,t,toast,storageGet,storageSet,preview,openChat,closeChat,saveDraft,openSource});
       }
-      for (const id of ["open-chat", "new-story", "start-story"]) $("#" + id).disabled = false;
+      if (!decisions) decisions = (await import("./decisions.js")).create({api,toast});
+      for (const id of ["open-chat", "new-story", "start-story", "open-decisions"]) $("#" + id).disabled = false;
       const automation = await import("./automation.js");
       await automation.connect({control, viewState, api, apiPath, setSnapshot, toast, t});
     })().catch(error => {
@@ -680,6 +683,8 @@ export async function control(args) {
       const data=await api('/api/projects');requireValue(data.projects.some(project=>project.id===value));
       return {navigate:`/projects/${encodeURIComponent(value)}`};
     }
+    case 'decisions_open': requireValue(Boolean(decisions));await decisions.open();break;
+    case 'decisions_close': requireValue(Boolean(decisions));decisions.close();break;
     case 'new_story': requireValue(Boolean(interviews));interviews.newStory();break;
     case 'story_open': requireValue(Boolean(interviews));await interviews.open(args.id);break;
     case 'refresh': setSnapshot(await api('/api/workspace')); graph.fit(); break;

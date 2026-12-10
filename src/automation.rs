@@ -37,6 +37,8 @@ pub const ACTIONS: &[&str] = &[
     "new_story",
     "story_open",
     "project_open",
+    "decisions_open",
+    "decisions_close",
 ];
 
 pub fn catalog() -> Vec<Value> {
@@ -184,6 +186,20 @@ pub fn catalog() -> Vec<Value> {
         vec!["id"],
         false,
     );
+    add(
+        "decision_list",
+        "Read project ADRs derived from complete saved interview answers, including every alternative and the actual choice.",
+        json!({}),
+        vec![],
+        true,
+    );
+    add(
+        "decision_export",
+        "Export project ADRs as Markdown or JSON with stable IDs and behavior-specification seeds; no model changes.",
+        json!({"id":string,"locale":{"type":"string","enum":["en","ja","en-ja","ja-en"]},"format":{"type":"string","enum":["markdown","json"]}}),
+        vec![],
+        true,
+    );
     let properties = json!({"client":string,"action":{"type":"string","enum":ACTIONS},"value":string,"file":string,"source":string,"revision":string,"id":string,"x":{"type":"number"},"y":{"type":"number"}});
     add(
         "browser_control",
@@ -303,6 +319,11 @@ pub fn catalog() -> Vec<Value> {
             "details_close" => ("Close element inspector and clear selection.", vec![]),
             "chat_open" => ("Open assistant panel.", vec![]),
             "chat_close" => ("Close assistant panel.", vec![]),
+            "decisions_open" => (
+                "Open project ADRs with all interview alternatives and decisions.",
+                vec![],
+            ),
+            "decisions_close" => ("Close project decision records.", vec![]),
             _ => unreachable!(),
         };
         let values = match *action {
@@ -392,6 +413,8 @@ async fn dispatch(app: &App, name: &str, mut args: Value) -> Result<Value> {
     let app = scoped.as_ref().unwrap_or(app);
     let string = |key: &str| args[key].as_str().unwrap_or("").to_string();
     match name {
+        "decision_list" => Ok(json!({"decisions":decisions::list(app).await?})),
+        "decision_export" => decisions::export(app, &args).await,
         "project_list" => Ok(json!({"projects":projects::list(app).await?})),
         "project_create" => serde_json::to_value(
             projects::create(app, serde_json::from_value(args).map_err(io)?).await?,
@@ -535,6 +558,19 @@ pub(crate) async fn register(State(app): State<App>) -> Result<Json<Value>> {
         },
     );
     Ok(Json(json!({"client":id})))
+}
+pub(crate) async fn unregister(
+    State(app): State<App>,
+    Path(id): Path<String>,
+) -> Result<Json<Value>> {
+    let mut bridge = app.bridge.lock().await;
+    if let Some(browser) = bridge.clients.get(&id)
+        && !browser.in_project(&app)
+    {
+        return Err(fail("browser_unavailable", ""));
+    }
+    bridge.clients.remove(&id);
+    Ok(Json(json!({"ok":true})))
 }
 pub(crate) async fn poll(
     State(app): State<App>,
@@ -772,6 +808,30 @@ mod tests {
             projects: Default::default(),
             project_home: None,
             interview_jobs: Default::default(),
+        }
+    }
+    #[tokio::test]
+    async fn departing_tabs_release_registration_capacity() {
+        use tower::ServiceExt;
+        let app = app();
+        for _ in 0..40 {
+            let id = register(State(app.clone())).await.unwrap().0["client"]
+                .as_str()
+                .unwrap()
+                .to_owned();
+            let response = crate::router(app.clone())
+                .oneshot(
+                    axum::http::Request::builder()
+                        .method("POST")
+                        .uri(format!("/api/browser/{id}/unregister"))
+                        .header("host", "localhost")
+                        .body(axum::body::Body::empty())
+                        .unwrap(),
+                )
+                .await
+                .unwrap();
+            assert_eq!(response.status(), StatusCode::OK);
+            assert!(!app.bridge.lock().await.clients.contains_key(&id));
         }
     }
     #[tokio::test]

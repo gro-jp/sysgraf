@@ -1,4 +1,5 @@
 pub mod automation;
+mod decisions;
 mod interviews;
 mod projects;
 mod ui;
@@ -483,6 +484,7 @@ fn router(app: App) -> Router {
         .route("/api/tools", get(automation::list))
         .route("/api/tools/call", post(automation::call))
         .route("/api/browser/register", post(automation::register))
+        .route("/api/browser/{id}/unregister", post(automation::unregister))
         .route("/api/browser/{id}/poll", post(automation::poll))
         .route("/api/browser/{id}/ack", post(automation::ack))
         .route("/api/workspace", get(workspace))

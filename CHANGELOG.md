@@ -9,6 +9,8 @@ Versions are sequential release numbers, not semantic-version compatibility prom
 - Create and open projects from the first screen. Each project keeps its own CUE, revision history, interview records, jobs and browser drafts.
 - Start a use case with a user story. Codex asks one question at a time, offers choices with one explained recommendation, and accepts a free-text answer.
 - Resume interviews after reload, retry interrupted runs, and review validated CUE and the proposed graph before applying.
+- Review every answered interview question as a project ADR, retaining all alternatives, recommendation reasons and the actual choice. Export Markdown/JSON with stable decision IDs and behavior-specification seeds.
+- Browser-agent registrations are released on navigation, preventing rapid browsing from exhausting the tab limit.
 - Project and interview operations across `sgf`, MCP and WebMCP, including browser-agent project creation and navigation.
 - Project-scoped offline snapshots and recovery of chat/automation after reconnecting.
 

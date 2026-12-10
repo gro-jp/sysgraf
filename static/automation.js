@@ -4,6 +4,14 @@ export async function connect({control,viewState,api,apiPath,setSnapshot,toast,t
   const lifetime=new AbortController();
   let client=(await api('/api/browser/register',{})).client;
   let stopped=false;
+  const disconnect=()=>{
+    if(stopped)return;
+    stopped=true;lifetime.abort();
+    navigator.sendBeacon(apiPath(`/api/browser/${client}/unregister`),new Blob(['{}'],{type:'application/json'}));
+  };
+  window.addEventListener('pagehide',disconnect,{once:true});
+  window.addEventListener('beforeunload',disconnect,{once:true});
+  window.addEventListener('pageshow',event=>{if(event.persisted)location.reload();});
   const call=async(name,args={},options={})=>{
     options.signal?.throwIfAborted();
     const definition=tools.find(tool=>tool.name===name);
@@ -47,7 +55,7 @@ export async function connect({control,viewState,api,apiPath,setSnapshot,toast,t
       facade.native=true;
     }catch{lifetime.abort();}
   }
-  window.addEventListener('pagehide',()=>{stopped=true;lifetime.abort();},{once:true});
+
   const tick=async()=>{
     if(stopped)return;
     try {

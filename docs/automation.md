@@ -58,6 +58,8 @@ Client configuration formats differ; the process command is always `sgf mcp`. It
 | Retry/apply interview | `interview_retry`, `interview_apply` | `id`, `version` / `id` |
 | Open project in browser | `browser_project_open` | Project ID in `value` |
 | Start/open story in browser | `browser_new_story`, `browser_story_open` | None / interview `id` |
+| Read/export decision ADRs | `decision_list`, `decision_export` | None / optional `id`, `locale` (four modes), `format` (`markdown` or `json`) |
+| Decision panel | `browser_decisions_open`, `browser_decisions_close` | None |
 | Read/export all CUE and graph | `workspace_get`, `model_export` | None |
 | Validate/save/create module | `model_preview`, `model_save` | `file`, `source`, `revision` |
 | Generate proposal | `proposal_create` | Edit fields plus `prompt`, `locale` (`en` or `ja`) |

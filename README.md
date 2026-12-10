@@ -24,6 +24,7 @@ The archive includes the server, CUE validator, interface, and example models. N
 - Create isolated projects, or open the clinical example with sign-in and appointment flows.
 - Describe a user story and answer Codex’s guided interview, one question at a time.
 - Resume saved interviews and review generated CUE before applying it.
+- Review/export the interview’s decisions as ADRs, with every alternative and a traceable foundation for future behavior specs and tests.
 - Filter bounded contexts and intents; search elements; pan and zoom the map.
 - Inspect properties and relationships, or use the keyboard-accessible outline.
 - Edit modular CUE, validate a proposal, and save it with a revision backup.

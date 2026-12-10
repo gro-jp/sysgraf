@@ -12,6 +12,8 @@ With an authenticated local Codex CLI, SysGraf starts a guided interview. Answer
 
 After the interview, select **Review model**, inspect the graph and CUE, then **Apply proposal**. Until you apply, the saved model remains unchanged. Add another story using **New user story** in the sidebar. Select a previous story to revisit its interview.
 
+Select **Decisions** to review the ADRs derived from your answers, including every option and its tradeoff. **Export ADRs** downloads Markdown; CLI/MCP also provide JSON. Older saved interviews appear here automatically. These records are inputs for later behavior specs and tests; they do not claim that tests have already been generated.
+
 ![Project entry screen](screenshots/projects.png)
 
 ## 2. Explore the example

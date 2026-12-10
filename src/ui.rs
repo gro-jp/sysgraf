@@ -43,7 +43,7 @@ pub async fn index() -> Markup {
        }
       }
       section .model-area {
-       div .model-heading {div {div .eyebrow {(t("architecture_map","ARCHITECTURE MAP"))} h1 #context-title {"Identity & access"} p #context-description {(t("map_description","Follow the intent. Understand the system."))}} div .heading-actions {(button("open-source","source","〈 〉 CUE source")) button #open-chat .primary disabled type="button" {"✧ " (t("ask_codex","Ask Codex"))}}}
+       div .model-heading {div {div .eyebrow {(t("architecture_map","ARCHITECTURE MAP"))} h1 #context-title {"Identity & access"} p #context-description {(t("map_description","Follow the intent. Understand the system."))}} div .heading-actions {button #open-decisions disabled type="button" {(t("decisions","Decisions"))} (button("open-source","source","〈 〉 CUE source")) button #open-chat .primary disabled type="button" {"✧ " (t("ask_codex","Ask Codex"))}}}
        div .model-toolbar {div .segmented role="group" aria-label="Model presentation" data-i18n-aria="presentation" {button #graph-tab .active disabled type="button" aria-pressed="true" {(t("map","Map"))} button #list-tab disabled type="button" aria-pressed="false" {(t("outline","Outline"))}} span #model-count .small-mono {} div .toolbar-spacer {} label .compact-toggle {input #show-labels type="checkbox" checked; (t("relationships","Relationships"))} (button("fit","fit","Fit to view"))}
        div #proposal-banner hidden {div {strong {(t("proposal_preview","Proposed architecture"))} span #proposal-count {}} div {(button("discard-proposal","discard","Discard")) button #apply-proposal .primary type="button" {(t("apply","Apply proposal"))}}}
        div #canvas tabindex="0" role="region" aria-label="Architecture map. Tab to nodes; use arrow keys to pan." data-i18n-aria="canvas_label" {div #empty-project hidden {span .project-glyph aria-hidden="true" {"✧"} h2 {(t("start_story","Start with a user story"))} p {(t("empty_project_intro","Describe who needs to do what. Build your domain model through a guided conversation."))} button #start-story .primary disabled type="button" {(t("start_story","Start with a user story"))}} div #graph-world {} div #empty-state hidden {(t("empty","No matching elements. Try another search or context."))} div .canvas-note {span .status-dot {} (t("canvas_hint","Explore an element to see its story"))} div .zoom-controls {(button("zoom-out","zoom_out","−"))} }
@@ -70,6 +70,12 @@ pub async fn index() -> Markup {
       label for="cue-editor" .sr-only {(t("cue_source","CUE source code"))} textarea #cue-editor spellcheck="false" autocapitalize="off" autocomplete="off" {}
       pre #validation-result role="status" aria-live="polite" {}
       div .dialog-actions {button #history type="button" {(t("history","Revision history"))} div .toolbar-spacer {} (button("validate-source","validate","Validate & preview")) button #save-source .primary type="button" {(t("save","Save module"))}}
+     }
+     dialog #decisions-dialog aria-labelledby="decisions-title" {
+      div .panel-title {h2 #decisions-title {(t("project_decisions","Project decisions"))} button #close-decisions .icon-button type="button" aria-label="Close decisions" data-i18n-aria="close_decisions" {"×"}}
+      p .decisions-intro {(t("decisions_intro","Every interview answer preserves the alternatives and actual choice as a project ADR."))}
+      div #decision-list {}
+      div .dialog-actions {button #export-decisions type="button" {(t("export_decisions","Export ADRs"))}}
      }
      dialog #small-dialog aria-labelledby="small-title" {form #small-form {h2 #small-title {} label #small-label for="small-input" {} input #small-input required; div #small-content {} div .dialog-actions {button #small-cancel type="button" {(t("cancel","Cancel"))} button #small-submit .primary type="submit" {(t("create","Create"))}}}}
      div #toast role="status" aria-live="polite" hidden {}

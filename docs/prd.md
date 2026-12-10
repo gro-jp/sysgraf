@@ -44,7 +44,7 @@ The [product direction](product-direction.md) defines the full workflow and arti
 | ID | Requirement | Acceptance criterion |
 |---|---|---|
 | P13 | Project-first entry | The first screen creates/opens projects; model data, interviews and outputs are isolated between projects. |
-| P14 | Guided story interview | Codex asks one question at a time, lists answer options and one explained recommendation, accepts free text, and preserves answers on reload. |
+| P14 | Guided story interview | Codex asks one question at a time, lists answer options and one explained recommendation, accepts free text, and preserves answers on reload. Each answer retains all alternatives and the actual choice as a traceable ADR for future behavior specs/tests. |
 | P15 | Shared DDD model | Contexts own reusable concepts; use cases reference them with validated stable IDs. |
 | P16 | Complete design artifacts | Generated CUE captures the requirements, data/UI/API/event contracts, handlers, tests and examples listed in the product direction. |
 | P17 | Multiple projections | Swimlane, node, tree and card views render the same model/revision and preserve selection and use-case focus when switched. |
