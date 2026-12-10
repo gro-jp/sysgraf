@@ -13,6 +13,11 @@ if 'sections' in json.load(open('response.schema.json')).get('properties', {}):
     sys.exit(0)
 
 if prompt.startswith('SYSGRAF_INTERVIEW'):
+    if 'diagnostic-aware retry fixture' in json.loads(prompt.split('INTERVIEW_JSON:\n', 1)[1])['story']:
+        import subprocess
+        from pathlib import Path
+        subprocess.run([sys.executable, str(Path(__file__).with_name('interview_retry_codex.py'))], input=prompt, text=True, check=True)
+        sys.exit(0)
     from interview_codex import respond
     respond(prompt)
     sys.exit(0)

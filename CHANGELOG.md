@@ -2,6 +2,10 @@
 
 Versions are sequential release numbers, not semantic-version compatibility promises. Each entry describes what users can do differently and what still needs work.
 
+## v0.0.20
+
+- Give Codex the prior model-validation diagnostic when retrying a failed interview, including across further clarification questions. Preserve recorded answers and project metadata; corrected proposals still require explicit acceptance. Provider stderr is excluded from retry context.
+
 ## v0.0.19
 
 - Link behavior expectations to recorded interview decisions. Open the exact ADR from a case to inspect every alternative and the actual choice, including choices that differ from the recommendation.

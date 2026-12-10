@@ -43,3 +43,5 @@ ADRs record choices, alternatives, and consequences. Current mechanics belong in
 - [0023 — Structured behavior cases](0023-structured-behavior-cases.md)
 
 - [0024 — Behavior decision traceability](0024-behavior-decision-traceability.md)
+
+- [0025 — Interview retry evidence](0025-interview-retry-evidence.md)
