@@ -1,0 +1,373 @@
+export const messages = {
+  invalid_arguments: ["Invalid automation arguments", "自動操作の引数が無効です"],
+  browser_ambiguous: ["Choose a browser tab using its client ID", "クライアントIDでブラウザーのタブを選んでください"],
+  browser_busy: ["This tab has too many pending commands", "このタブには待機中の操作が多すぎます"],
+  browser_error: ["The browser action failed", "ブラウザーの操作に失敗しました"],
+  browser_limit: ["Too many browser tabs are connected", "接続中のブラウザータブが多すぎます"],
+  browser_timeout: ["No acknowledgement received. Check the current state before retrying.", "応答を受信できませんでした。再試行する前に現在の状態を確認してください。"],
+  browser_unavailable: ["Open the app in a browser to use this action", "この操作にはアプリをブラウザーで開いてください"],
+  automation_action: ["Automation: {name}", "自動操作：{name}"],
+  missing_translation: ["Translation not available", "翻訳がありません"],
+  page_title: [
+    "SysGraf · Architecture, with intent",
+    "SysGraf · 意図から描くアーキテクチャ",
+  ],
+  local: ["LOCAL", "ローカル"],
+  skip: ["Skip to model", "モデルへ移動"],
+  architecture: ["Architecture", "アーキテクチャ"],
+  language: ["Language", "言語"],
+  export: ["Export CUE", "CUE を書き出す"],
+  navigation: ["Workspace navigation", "ワークスペースのナビゲーション"],
+  workspace: ["WORKSPACE", "ワークスペース"],
+  care_platform: ["Care platform", "医療プラットフォーム"],
+  intent_driven: ["Intent-driven architecture", "意図を中心とした設計"],
+  search: ["Find in this model…", "モデル内を検索…"],
+  contexts: ["BOUNDED CONTEXTS", "境界づけられたコンテキスト"],
+  intents: ["INTENTS", "意図"],
+  source_files: ["SOURCE FILES", "ソースファイル"],
+  new_module: ["New module", "新しいモジュール"],
+  source_truth: [
+    "One model. Every perspective.",
+    "ひとつのモデル。すべての視点。",
+  ],
+  architecture_map: ["ARCHITECTURE MAP", "アーキテクチャマップ"],
+  map_description: [
+    "Follow the intent. Understand the system.",
+    "意図をたどり、システムを理解する。",
+  ],
+  source: ["〈 〉 CUE source", "〈 〉 CUE ソース"],
+  ask_codex: ["Ask Codex", "Codex に相談"],
+  presentation: ["Model presentation", "モデルの表示形式"],
+  map: ["Map", "マップ"],
+  outline: ["Outline", "一覧"],
+  relationships: ["Relationships", "関係"],
+  fit: ["Fit to view", "全体を表示"],
+  proposal_preview: ["Proposed architecture", "アーキテクチャの提案"],
+  discard: ["Discard", "破棄"],
+  apply: ["Apply proposal", "提案を適用"],
+  canvas_label: [
+    "Architecture map. Tab to nodes; use arrow keys to pan.",
+    "アーキテクチャマップ。Tab で要素を選択し、矢印キーで移動します。",
+  ],
+  empty: [
+    "No matching elements. Try another search or context.",
+    "該当する要素がありません。検索条件やコンテキストを変更してください。",
+  ],
+  canvas_hint: [
+    "Explore an element to see its story",
+    "要素を選ぶと、その役割がわかります",
+  ],
+  zoom_out: ["Zoom out", "縮小"],
+  zoom_in: ["Zoom in", "拡大"],
+  principal: ["Principal", "主体"],
+  intent: ["Intent", "意図"],
+  command: ["Command", "コマンド"],
+  event: ["Event", "イベント"],
+  service: ["Service", "サービス"],
+  aggregate: ["Aggregate", "集約"],
+  entity: ["Entity", "エンティティ"],
+  api: ["API", "API"],
+  view: ["View", "画面"],
+  policy: ["Policy", "ポリシー"],
+  data: ["Data", "データ"],
+  details: ["Element details", "要素の詳細"],
+  close_details: ["Close details", "詳細を閉じる"],
+  see_connections: ["See how it connects", "つながりを見つける"],
+  select_element: [
+    "Select any element to explore its role, properties, and relationships.",
+    "要素を選択すると、役割、プロパティ、関係を確認できます。",
+  ],
+  assistant: ["Architecture assistant", "アーキテクチャアシスタント"],
+  close_chat: ["Close assistant", "アシスタントを閉じる"],
+  think_together: ["Think it through, together.", "一緒に、設計を深めよう。"],
+  assistant_intro: [
+    "Describe a change. Codex will propose a validated CUE model and redraw your architecture.",
+    "変更したいことを伝えると、Codex が検証済みの CUE モデルを提案し、図を描き直します。",
+  ],
+  suggest_webauthn: [
+    "Add passkeys to the sign-in flow",
+    "ログインにパスキーを追加",
+  ],
+  suggest_audit: [
+    "Add an audit trail for authentication",
+    "認証の監査証跡を追加",
+  ],
+  your_change: ["What would you like to change?", "どこを変更しますか？"],
+  chat_placeholder: [
+    "Change the login flow to add WebAuthn…",
+    "ログインフローに WebAuthn を追加して…",
+  ],
+  preview_first: [
+    "Preview first. You decide what to keep.",
+    "まずプレビュー。採用する内容はあなたが選びます。",
+  ],
+  generate: ["Generate proposal", "提案を生成"],
+  codex_note: [
+    "Uses your local Codex CLI and its authenticated model provider. The current CUE workspace is included in the request.",
+    "ローカルの Codex CLI と認証済みのモデルプロバイダーを使用します。現在の CUE ワークスペースがリクエストに含まれます。",
+  ],
+  source_of_truth: ["SOURCE OF TRUTH", "唯一の正本"],
+  cue_workspace: ["CUE workspace", "CUE ワークスペース"],
+  close_source: ["Close source", "ソースを閉じる"],
+  module: ["Module", "モジュール"],
+  cue_source: ["CUE source code", "CUE ソースコード"],
+  history: ["Revision history", "リビジョン履歴"],
+  validate: ["Validate & preview", "検証してプレビュー"],
+  save: ["Save module", "モジュールを保存"],
+  cancel: ["Cancel", "キャンセル"],
+  create: ["Create", "作成"],
+  all_contexts: ["All contexts", "すべてのコンテキスト"],
+  elements: ["{n} elements · {l} links", "要素 {n} · 接続 {l}"],
+  revision: ["rev {rev}", "改訂 {rev}"],
+  properties: ["Properties", "プロパティ"],
+  no_properties: ["No properties defined yet.", "プロパティはまだありません。"],
+  context: ["Context", "コンテキスト"],
+  identifier: ["Identifier", "識別子"],
+  no_links: ["No relationships yet.", "関係はまだありません。"],
+  outgoing: ["Outgoing", "送信先"],
+  incoming: ["Incoming", "受信元"],
+  edit_source: ["Edit source module", "ソースを編集"],
+  focus_intent: ["Focus on this intent", "この意図に集中"],
+  name: ["Name", "名前"],
+  description: ["Description", "説明"],
+  kind: ["Kind", "種類"],
+  connected: ["Local workspace connected", "ローカル接続済み"],
+  offline: [
+    "Offline · viewing last saved model",
+    "オフライン · 最後に保存したモデルを表示",
+  ],
+  loading: ["Loading workspace…", "ワークスペースを読み込み中…"],
+  saved: [
+    "Module saved. Architecture updated.",
+    "モジュールを保存し、図を更新しました。",
+  ],
+  valid: [
+    "CUE is valid. Preview updated.",
+    "CUE は有効です。プレビューを更新しました。",
+  ],
+  draft: ["Unsaved draft", "未保存の下書き"],
+  clean: ["Saved on disk", "保存済み"],
+  readonly: ["Schema · read only", "スキーマ · 読み取り専用"],
+  generating: [
+    "Codex is exploring your architecture…",
+    "Codex がアーキテクチャを検討中…",
+  ],
+  applied: [
+    "Proposal applied. Your model is saved.",
+    "提案を適用し、モデルを保存しました。",
+  ],
+  discarded: [
+    "Proposal discarded. Saved model restored.",
+    "提案を破棄し、保存済みモデルに戻しました。",
+  ],
+  proposal_changes: [
+    "+{added} added · {changed} changed · −{removed} removed",
+    "追加 {added} · 変更 {changed} · 削除 {removed}",
+  ],
+  source_preview: ["Source preview", "ソースのプレビュー"],
+  source_preview_note: [
+    "Validated source preview. Save the module in the CUE editor to keep this change.",
+    "検証済みソースのプレビューです。変更を保持するには、CUE エディターでモジュールを保存してください。",
+  ],
+  export_done: [
+    "Current module downloaded as CUE.",
+    "現在のモジュールを CUE として保存しました。",
+  ],
+  module_name: [
+    "Module filename (for example billing.cue)",
+    "モジュール名（例：billing.cue）",
+  ],
+  module_created: [
+    "New draft module created. Add your model, then validate and save.",
+    "下書きモジュールを作成しました。モデルを追加し、検証して保存してください。",
+  ],
+  history_empty: [
+    "No previous revisions yet. Saving a change creates a backup.",
+    "履歴はまだありません。変更を保存するとバックアップが作成されます。",
+  ],
+  restore_draft: [
+    "Load previous module as draft",
+    "以前のモジュールを下書きとして読み込む",
+  ],
+  history_loaded: [
+    "Previous module loaded as a draft. Validate and save to restore it.",
+    "以前のモジュールを下書きとして読み込みました。復元するには検証して保存してください。",
+  ],
+  no_file_history: [
+    "This module did not exist in that revision.",
+    "そのリビジョンにはこのモジュールがありません。",
+  ],
+  schema_locked: [
+    "The application schema is read only.",
+    "アプリのスキーマは読み取り専用です。",
+  ],
+  offline_write: [
+    "Reconnect to the local server to validate, save, or use Codex.",
+    "検証、保存、Codex の利用にはローカルサーバーへの再接続が必要です。",
+  ],
+  failed: [
+    "Something went wrong. Please try again.",
+    "エラーが発生しました。もう一度お試しください。",
+  ],
+  network: [
+    "Cannot reach the local server. Your draft is kept in this browser.",
+    "ローカルサーバーに接続できません。下書きはブラウザーに保持されています。",
+  ],
+  invalid_cue: [
+    "CUE validation failed. The saved model has not changed.",
+    "CUE の検証に失敗しました。保存済みモデルは変更されていません。",
+  ],
+  invalid_model: [
+    "The model does not match the schema.",
+    "モデルがスキーマに一致しません。",
+  ],
+  dangling_link: [
+    "A relationship refers to an element that does not exist.",
+    "存在しない要素を参照する関係があります。",
+  ],
+  unknown_context: [
+    "An element refers to an unknown context.",
+    "不明なコンテキストを参照する要素があります。",
+  ],
+  unknown_intent: [
+    "An element refers to an unknown intent.",
+    "不明な意図を参照する要素があります。",
+  ],
+  conflict: [
+    "The workspace changed since this draft was opened. Reload the page to review the latest model; your draft is preserved.",
+    "下書きを開いた後にワークスペースが変更されました。再読み込みして最新モデルを確認してください。下書きは保持されます。",
+  ],
+  filename: [
+    "Use a filename such as billing.cue; the schema is read only.",
+    "billing.cue のような名前を使用してください。スキーマは読み取り専用です。",
+  ],
+  validation_timeout: [
+    "CUE validation exceeded 30 seconds.",
+    "CUE の検証が30秒を超えました。",
+  ],
+  cue_unavailable: [
+    "CUE is not available. Check the server setup.",
+    "CUE を実行できません。サーバーの設定を確認してください。",
+  ],
+  codex_unavailable: [
+    "Codex CLI is not available. Check its installation.",
+    "Codex CLI を実行できません。インストールを確認してください。",
+  ],
+  codex_timeout: [
+    "Codex exceeded four minutes. Try a smaller change.",
+    "Codex の処理が4分を超えました。変更範囲を小さくして試してください。",
+  ],
+  codex_failed: [
+    "Codex could not complete the proposal. Check the diagnostic below.",
+    "Codex は提案を完了できませんでした。以下の診断を確認してください。",
+  ],
+  codex_output: [
+    "Codex returned an invalid response. Try again.",
+    "Codex の応答が無効です。もう一度お試しください。",
+  ],
+  prompt_length: [
+    "Enter a request of up to 16,000 characters.",
+    "16,000文字以内でリクエストを入力してください。",
+  ],
+  context_limit: [
+    "This workspace exceeds the first-build chat context limit of 2 MB.",
+    "このワークスペースは初期版のチャットコンテキスト上限（2 MB）を超えています。",
+  ],
+  busy: [
+    "Another Codex proposal is still running.",
+    "別の Codex の提案を生成中です。",
+  ],
+  not_found: [
+    "The requested item was not found.",
+    "指定された項目が見つかりません。",
+  ],
+  not_ready: [
+    "This proposal is not ready to apply.",
+    "この提案はまだ適用できません。",
+  ],
+  io: [
+    "A file operation failed. Check the server diagnostic.",
+    "ファイル操作に失敗しました。サーバーの診断を確認してください。",
+  ],
+  pending_proposal: [
+    "Review or discard the current proposal before starting another.",
+    "次の提案を生成する前に、現在の提案を確認または破棄してください。",
+  ],
+  context_included: [
+    "{file} · workspace context included",
+    "{file} · ワークスペースの情報を含む",
+  ],
+  draft_recovered: [
+    "Recovered your local draft.",
+    "ローカルの下書きを復元しました。",
+  ],
+  no_storage: [
+    "Browser storage is unavailable; drafts will only last until this page closes.",
+    "ブラウザーの保存領域を利用できません。下書きはページを閉じると失われます。",
+  ],
+  session_lost: [
+    "The server restarted and the proposal is no longer available. Generate it again.",
+    "サーバーの再起動により提案が失われました。再度生成してください。",
+  ],
+  working: ["Working…", "処理中…"],
+  module_exists: [
+    "A module with that name already exists.",
+    "その名前のモジュールは既に存在します。",
+  ],
+  preview_source: ["Review proposed CUE", "提案された CUE を確認"],
+  removed_elements: ["Removed elements", "削除される要素"],
+  link_changes: [
+    "Links: +{added} added · {changed} changed · −{removed} removed",
+    "接続：追加 {added} · 変更 {changed} · 削除 {removed}",
+  ],
+  new_draft: ["New module draft", "新しいモジュールの下書き"],
+};
+export let locale = "en";
+export function setLocale(value) {
+  locale = ["en", "ja", "en-ja", "ja-en"].includes(value) ? value : "en";
+  document.documentElement.lang = primaryLocale();
+  document.title = t("page_title");
+  try {
+    localStorage.setItem("sysgraf.locale", locale);
+  } catch {}
+}
+export function languages() {
+  return locale.split("-");
+}
+export function primaryLocale() {
+  return languages()[0];
+}
+export function tFor(key, lang) {
+  return messages[key]?.[lang === "ja" ? 1 : 0] ?? key;
+}
+export function localizedEntries(value) {
+  const map = typeof value === "string" ? { en: value } : value;
+  return languages().map((lang) => ({ lang, text: map?.[lang] ?? null }));
+}
+export function t(key, vars = {}) {
+  let text = tFor(key, primaryLocale());
+  for (const [name, value] of Object.entries(vars))
+    text = text.replaceAll(`{${name}}`, String(value));
+  return text;
+}
+export function label(value) {
+  if (typeof value === "string") return value;
+  if (languages().length === 1)
+    return value?.[primaryLocale()] ?? value?.en ?? "";
+  return (
+    localizedEntries(value)
+      .map((part) => part.text)
+      .filter(Boolean)
+      .join(" / ") ||
+    value?.en ||
+    ""
+  );
+}
+export function translate(root = document) {
+  for (const el of root.querySelectorAll("[data-i18n]"))
+    el.textContent = t(el.dataset.i18n);
+  for (const el of root.querySelectorAll("[data-i18n-placeholder]"))
+    el.placeholder = t(el.dataset.i18nPlaceholder);
+  for (const el of root.querySelectorAll("[data-i18n-aria]"))
+    el.setAttribute("aria-label", t(el.dataset.i18nAria));
+}

@@ -1,0 +1,11 @@
+# Architecture decision records
+
+ADRs record choices, alternatives, and consequences. Current mechanics belong in the [technical specification](../technical-spec.md), and user needs in the [PRD](../prd.md).
+
+- [0001 — Rust HARM and native browser modules](0001-harm.md)
+- [0002 — CUE as authored source](0002-cue-source.md)
+- [0003 — Validated proposals and local Codex](0003-proposals.md)
+- [0004 — Local-first persistence and offline shell](0004-local-first.md)
+- [0005 — Accessibility and localization as product contracts](0005-accessibility.md)
+- [0006 — Main-only history, tested PRs, sequential releases](0006-delivery.md)
+- [0007 — Shared CLI, MCP and WebMCP operations](0007-automation-interfaces.md)

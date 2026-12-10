@@ -1,0 +1,161 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  quality:
+    name: Rust, unit tests, and docs
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v6
+        with:
+          go-version: "1.27.1"
+          cache: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+          cache: npm
+      - run: rustup show
+      - run: ./scripts/setup.sh
+      - run: npm ci
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets --locked -- -D warnings
+      - run: cargo test --locked
+      - run: npm test
+      - run: python3 -m unittest discover -s tests -p 'test_*.py'
+      - run: python3 scripts/check_docs.py
+      - name: Rust coverage report
+        run: |
+          rustup component add llvm-tools-preview
+          cargo install cargo-llvm-cov --locked
+          cargo llvm-cov --all-targets --lcov --output-path coverage.lcov
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rust-coverage
+          path: coverage.lcov
+  browser:
+    name: Browser, accessibility, and proposal workflow
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v6
+        with:
+          go-version: "1.27.1"
+          cache: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+          cache: npm
+      - run: rustup show
+      - run: ./scripts/setup.sh
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: ./scripts/e2e.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-report
+          path: |
+            playwright-report/
+            test-results/
+  package:
+    name: Package (${{ matrix.platform }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            platform: linux-x86_64
+          - runner: macos-15
+            platform: macos-arm64
+          - runner: macos-15-intel
+            platform: macos-x86_64
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v6
+        with:
+          go-version: "1.27.1"
+          cache: false
+      - run: rustup show
+      - run: ./scripts/setup.sh
+      - run: cargo build --release --locked
+      - name: Package and smoke-test
+        shell: bash
+        run: |
+          version="v$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml","rb"))["package"]["version"])')"
+          python3 scripts/package.py "$version" '${{ matrix.platform }}'
+          bundle="dist/sysgraf-$version-${{ matrix.platform }}"
+          (cd "$bundle" && PORT=3198 ./sysgraf > server.log 2>&1) &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:3198/api/workspace > /tmp/workspace.json; then break; fi
+            sleep 1
+          done
+          python3 -c 'import json; m=json.load(open("/tmp/workspace.json")); assert len(m["model"]["nodes"]) == 15'
+          "$bundle/sgf" --url http://127.0.0.1:3198 workspace_get > /tmp/cli-workspace.json
+          python3 -c 'import json; assert json.load(open("/tmp/cli-workspace.json"))["revision"] == json.load(open("/tmp/workspace.json"))["revision"]'
+          "$bundle/sgf" tools > /tmp/tools.json
+          python3 -c 'import json; assert any(t["name"] == "browser_locale" for t in json.load(open("/tmp/tools.json"))["tools"])'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package-${{ matrix.platform }}
+          path: dist/*.tar.gz
+  merge-gate:
+    name: Merge gate
+    if: always()
+    needs: [quality, browser, package]
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Require every check to succeed
+        env:
+          QUALITY: ${{ needs.quality.result }}
+          BROWSER: ${{ needs.browser.result }}
+          PACKAGE: ${{ needs.package.result }}
+        run: test "$QUALITY" = success && test "$BROWSER" = success && test "$PACKAGE" = success
+  release:
+    name: Publish sequential release
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [merge-gate]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    concurrency:
+      group: release-main
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          ref: ${{ github.sha }}
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: package-*
+          merge-multiple: true
+          path: release-assets
+      - name: Publish immutable sequence from this merge
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          git fetch --tags origin
+          version="$(python3 scripts/release_version.py)"
+          package_version="v$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml","rb"))["package"]["version"])')"
+          test "$version" = "$package_version"
+          grep -q "^## $version " CHANGELOG.md
+          python3 - "$version" <<'PY'
+          import re, sys
+          text=open('CHANGELOG.md').read()
+          section=re.split(r'^## '+re.escape(sys.argv[1])+r'[^\n]*\n',text,flags=re.M)[1]
+          open('release-notes.md','w').write(re.split(r'^## ',section,flags=re.M)[0].strip()+'\n')
+          PY
+          (cd release-assets && sha256sum *.tar.gz > SHA256SUMS)
+          gh release create "$version" release-assets/* --target "$GITHUB_SHA" --title "SysGraf $version" --notes-file release-notes.md

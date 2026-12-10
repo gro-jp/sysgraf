@@ -1,0 +1,38 @@
+# Testing and regression gates
+
+Run `./scripts/check.sh` after `./scripts/setup.sh`, `npm ci`, and `npx playwright install chromium`. Browser tests use an isolated copy of the seed workspace and a deterministic fake Codex executable; they do not mutate your personal model or need provider credentials.
+
+## Test-first workflow
+
+Write and run a failing test, implement the behavior, then refactor with checks green. Initial scaffolding was written before the owner requested TDD; subsequent interaction work and regression fixes follow test-first development. Do not retroactively claim otherwise.
+
+## Coverage matrix
+
+| Concern | Automated evidence |
+|---|---|
+| CUE contract, kinds, malformed input, semantic references | Rust unit/contract tests with the real CUE executable |
+| Revision protection, preview isolation, atomic replacement, backups, history | Rust API/persistence tests and Playwright save/reload/history |
+| Path traversal, Host, Origin, cross-site requests, response headers | Rust boundary tests |
+| Codex structured response, failures, timeout, invalid generated CUE, job acceptance | Rust subprocess tests with controlled executables |
+| Generated graph preview, apply/discard and persisted links | Playwright against fixture Codex through the actual server |
+| Context/intent/search, diffs, module ownership | JS unit tests plus browser interaction tests |
+| Translation parity, fallback, interpolation, accessible names | JS unit tests and Japanese browser checks |
+| Keyboard, dialogs, mobile layout, contrast | Playwright and axe WCAG A/AA checks |
+| Draft recovery, export, service-worker exclusions, offline reload, and slow-start readiness | Playwright |
+| Bilingual ordering, missing translations, wider card layout | JS unit tests and Playwright meeting/mobile/axe checks |
+| Shared tool catalog, argument validation, loopback client, CLI JSON/errors | Rust integration tests |
+| Current and legacy MCP stdio discovery and failures | Real `sgf mcp` subprocess protocol tests |
+| Browser bridge acknowledgements, missing/ambiguous/stale tabs | Rust bridge tests and Playwright actual view controls |
+| Native WebMCP registration and execution adapter | Browser registration/execution tests; native Chromium verification |
+| Sequential versions and rollover | Python unit tests |
+| Documentation links and packaged startup | CI documentation validation and platform package smoke tests |
+
+CI generates Rust coverage as an artifact and retains Playwright reports/traces. Coverage is evidence to inspect; this first release does not claim 100% line/branch coverage. OS failure paths, process startup, visual quality, assistive-technology behavior, and provider nondeterminism need additional validation. The real authenticated Codex path is smoke-tested locally, separately from deterministic CI.
+
+## Merge rule
+
+`Merge gate` requires every quality, browser, and platform packaging job to succeed. No failed or skipped prerequisite is acceptable. The release job runs only after a successful main build. A green pipeline establishes the listed checks, not a mathematical guarantee of no regressions.
+
+## Manual review
+
+Before a UI release: inspect the screenshot at desktop and narrow widths, navigate with a keyboard, use a screen reader, check browser zoom/reduced motion, review translations, and try a real Codex request. Record any unverified areas rather than replacing them with a blanket accessibility claim.

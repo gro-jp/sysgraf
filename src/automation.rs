@@ -1,0 +1,732 @@
+//! Shared, discoverable automation contract for HTTP, sgf, MCP and WebMCP.
+use super::*;
+use std::collections::VecDeque;
+use std::time::Instant;
+use tokio::sync::oneshot;
+
+pub const ACTIONS: &[&str] = &[
+    "state",
+    "refresh",
+    "locale",
+    "context",
+    "intent",
+    "search",
+    "select",
+    "details_close",
+    "view",
+    "labels",
+    "fit",
+    "zoom",
+    "pan",
+    "source_open",
+    "source_close",
+    "draft_get",
+    "draft_set",
+    "draft_discard",
+    "draft_validate",
+    "draft_save",
+    "module_create",
+    "history_open",
+    "history_restore",
+    "chat_open",
+    "chat_close",
+    "chat_prompt",
+    "proposal_preview",
+    "proposal_discard",
+    "export",
+];
+
+pub fn catalog() -> Vec<Value> {
+    let string = json!({"type":"string"});
+    let edit = json!({"file":string,"source":string,"revision":string});
+    let mut tools = Vec::new();
+    let mut add = |name: &str, description: &str, props: Value, required: Vec<&str>, read: bool| {
+        tools.push(json!({"name":name,"description":description,"inputSchema":{"type":"object","properties":props,"required":required,"additionalProperties":false},"annotations":{"readOnlyHint":read,"destructiveHint":!read,"openWorldHint":name=="proposal_create"}}));
+    };
+    add(
+        "workspace_get",
+        "Read all CUE files, compiled graph and current revision.",
+        json!({}),
+        vec![],
+        true,
+    );
+    add(
+        "model_export",
+        "Export the compiled model and authored CUE files without lossy conversion.",
+        json!({}),
+        vec![],
+        true,
+    );
+    add(
+        "model_preview",
+        "Validate a replacement/new module against the current revision without saving.",
+        edit.clone(),
+        vec!["file", "source", "revision"],
+        true,
+    );
+    add(
+        "model_save",
+        "Validate and atomically save a replacement/new module with revision check and backup.",
+        edit,
+        vec!["file", "source", "revision"],
+        false,
+    );
+    add(
+        "proposal_create",
+        "Ask local Codex for a validated CUE proposal. Does not apply it. Poll proposal_get.",
+        json!({"file":string,"source":string,"revision":string,"prompt":string,"locale":{"type":"string","enum":["en","ja"]}}),
+        vec!["file", "source", "revision", "prompt", "locale"],
+        false,
+    );
+    for (name, desc, read) in [
+        (
+            "proposal_get",
+            "Read proposal status, source, summary and validated model.",
+            true,
+        ),
+        (
+            "proposal_apply",
+            "Apply a ready proposal, checking its base revision.",
+            false,
+        ),
+        (
+            "proposal_discard",
+            "Discard a ready or failed proposal. Running/applied proposals cannot be discarded.",
+            false,
+        ),
+    ] {
+        add(name, desc, json!({"id":string}), vec!["id"], read);
+    }
+    add(
+        "history_list",
+        "List saved source revisions.",
+        json!({}),
+        vec![],
+        true,
+    );
+    add(
+        "history_get",
+        "Read all authored files from a historical revision.",
+        json!({"revision":string}),
+        vec!["revision"],
+        true,
+    );
+    add(
+        "browser_list",
+        "List connected browser tab IDs. Specify a client when multiple tabs are open.",
+        json!({}),
+        vec![],
+        true,
+    );
+    let properties = json!({"client":string,"action":{"type":"string","enum":ACTIONS},"value":string,"file":string,"source":string,"revision":string,"id":string,"x":{"type":"number"},"y":{"type":"number"}});
+    add(
+        "browser_control",
+        "Control the open app and read view/draft state. An acknowledgement confirms execution; requires a connected tab. action lists every available browser capability.",
+        properties.clone(),
+        vec!["action"],
+        false,
+    );
+    for action in ACTIONS {
+        let mut props = properties.clone();
+        props.as_object_mut().unwrap().remove("action");
+        let (description, required): (&str, Vec<&str>) = match *action {
+            "locale" => (
+                "Set card language/order. value: en, ja, en-ja, ja-en.",
+                vec!["value"],
+            ),
+            "context" => (
+                "Focus a bounded context by ID in value; all shows every context.",
+                vec!["value"],
+            ),
+            "intent" => (
+                "Focus an intent ID in value; empty string clears focus.",
+                vec!["value"],
+            ),
+            "search" => (
+                "Filter visible nodes using text in value; empty string clears search.",
+                vec!["value"],
+            ),
+            "select" => (
+                "Inspect the node ID in value and its relationships.",
+                vec!["value"],
+            ),
+            "view" => ("Choose graph or list in value.", vec!["value"]),
+            "labels" => (
+                "Set edge labels; value is the string true or false.",
+                vec!["value"],
+            ),
+            "zoom" => ("Zoom the actual canvas; value is in or out.", vec!["value"]),
+            "pan" => (
+                "Pan the canvas by numeric x and y screen-pixel deltas.",
+                vec!["x", "y"],
+            ),
+            "draft_set" => (
+                "Set unsaved source for file. Retains base revision; does not save.",
+                vec!["file", "source"],
+            ),
+            "module_create" => (
+                "Create a new unsaved file; optional source defaults to an empty CUE module.",
+                vec!["file"],
+            ),
+            "history_restore" => (
+                "Load file from revision into a browser draft without saving.",
+                vec!["revision"],
+            ),
+            "proposal_preview" => (
+                "Display the validated ready proposal identified by id.",
+                vec!["id"],
+            ),
+            "chat_prompt" => (
+                "Open assistant and fill prompt text from value; does not submit. Use proposal_create to generate.",
+                vec!["value"],
+            ),
+            "refresh" => (
+                "Reload saved workspace and clear visible proposal; retain browser drafts.",
+                vec![],
+            ),
+            "export" => (
+                "Return selected file's draft source and current visible model; no download dialog.",
+                vec![],
+            ),
+            "state" => (
+                "Read current language, filters, selection, panels and revision.",
+                vec![],
+            ),
+            "source_open" => (
+                "Open source editor. value or file selects filename; defaults to selected module.",
+                vec![],
+            ),
+            "draft_get" => (
+                "Read draft source and base revision for optional file, default selected module.",
+                vec![],
+            ),
+            "draft_validate" => (
+                "Validate selected draft or file and preview graph without saving.",
+                vec![],
+            ),
+            "draft_save" => (
+                "Validate and save selected draft or file with conflict check and backup.",
+                vec![],
+            ),
+            "draft_discard" => (
+                "Discard unsaved browser draft for optional file, default selected module.",
+                vec![],
+            ),
+            "history_open" => (
+                "Open history dialog for optional file, default selected module.",
+                vec![],
+            ),
+            "proposal_discard" => (
+                "Clear visible proposal and restore saved graph; server job remains available.",
+                vec![],
+            ),
+            "fit" => ("Fit visible graph into canvas.", vec![]),
+            "source_close" => ("Close source/history dialogs.", vec![]),
+            "details_close" => ("Close element inspector and clear selection.", vec![]),
+            "chat_open" => ("Open assistant panel.", vec![]),
+            "chat_close" => ("Close assistant panel.", vec![]),
+            _ => unreachable!(),
+        };
+        let values = match *action {
+            "locale" => Some(json!(["en", "ja", "en-ja", "ja-en"])),
+            "view" => Some(json!(["graph", "list"])),
+            "labels" => Some(json!(["true", "false"])),
+            "zoom" => Some(json!(["in", "out"])),
+            _ => None,
+        };
+        if let Some(values) = values {
+            props["value"]["enum"] = values;
+        }
+        props["client"]["description"] = json!(
+            "Optional browser tab ID from browser_list; required when multiple tabs are open."
+        );
+        add(
+            &format!("browser_{action}"),
+            description,
+            props,
+            required,
+            matches!(*action, "state" | "draft_get" | "export"),
+        );
+    }
+    tools
+}
+
+/// Validate the supported JSON-schema subset; reject misspelled/unknown inputs.
+pub fn validate(name: &str, args: &Value) -> std::result::Result<(), String> {
+    let tool = catalog()
+        .into_iter()
+        .find(|t| t["name"] == name)
+        .ok_or("Unknown tool")?;
+    let object = args.as_object().ok_or("Arguments must be an object")?;
+    let schema = &tool["inputSchema"];
+    for required in schema["required"].as_array().unwrap() {
+        if !object.contains_key(required.as_str().unwrap()) {
+            return Err(format!("Missing {required}"));
+        }
+    }
+    for (key, value) in object {
+        let prop = &schema["properties"][key];
+        let valid = match prop["type"].as_str() {
+            Some("string") => value.is_string(),
+            Some("number") => value.is_number(),
+            _ => false,
+        };
+        if !valid
+            || prop["enum"]
+                .as_array()
+                .is_some_and(|items| !items.contains(value))
+        {
+            return Err(format!("Invalid argument {key}"));
+        }
+    }
+    if name == "browser_control" {
+        let mut args = args.clone();
+        let action = args.as_object_mut().unwrap().remove("action").unwrap();
+        validate(&format!("browser_{}", action.as_str().unwrap()), &args)?;
+    }
+    Ok(())
+}
+#[derive(Deserialize)]
+pub(crate) struct Invocation {
+    name: String,
+    #[serde(default = "empty")]
+    arguments: Value,
+}
+fn empty() -> Value {
+    json!({})
+}
+pub(crate) async fn list() -> Json<Value> {
+    Json(json!({"tools":catalog()}))
+}
+pub(crate) async fn call(
+    State(app): State<App>,
+    Json(input): Json<Invocation>,
+) -> Result<Json<Value>> {
+    dispatch(&app, &input.name, input.arguments).await.map(Json)
+}
+async fn dispatch(app: &App, name: &str, mut args: Value) -> Result<Value> {
+    validate(name, &args).map_err(|e| fail("invalid_arguments", e))?;
+    let string = |key: &str| args[key].as_str().unwrap_or("").to_string();
+    match name {
+        "workspace_get" | "model_export" => serde_json::to_value(snapshot(app).await?).map_err(io),
+        "model_preview" => Ok(preview(
+            State(app.clone()),
+            Json(serde_json::from_value(args).map_err(io)?),
+        )
+        .await?
+        .0),
+        "model_save" => {
+            serde_json::to_value(persist(app, serde_json::from_value(args).map_err(io)?).await?)
+                .map_err(io)
+        }
+        "proposal_create" => Ok(chat(
+            State(app.clone()),
+            Json(serde_json::from_value(args).map_err(io)?),
+        )
+        .await?
+        .0),
+        "proposal_get" => {
+            serde_json::to_value(job(State(app.clone()), Path(string("id"))).await?.0).map_err(io)
+        }
+        "proposal_apply" => {
+            serde_json::to_value(accept(State(app.clone()), Path(string("id"))).await?.0)
+                .map_err(io)
+        }
+        "proposal_discard" => {
+            let mut jobs = app.jobs.lock().await;
+            let job = jobs
+                .get_mut(&string("id"))
+                .ok_or_else(|| fail("not_found", ""))?;
+            if !matches!(job.status.as_str(), "ready" | "failed") {
+                return Err(fail("not_ready", ""));
+            }
+            job.status = "discarded".into();
+            Ok(json!({"status":"discarded"}))
+        }
+        "history_list" => Ok(history(State(app.clone())).await?.0),
+        "history_get" => serde_json::to_value(
+            historical(State(app.clone()), Path(string("revision")))
+                .await?
+                .0,
+        )
+        .map_err(io),
+        "browser_list" => {
+            let mut bridge = app.bridge.lock().await;
+            bridge.prune();
+            Ok(
+                json!({"browsers":bridge.clients.iter().map(|(id,c)|json!({"id":id,"state":c.state})).collect::<Vec<_>>()}),
+            )
+        }
+        _ => {
+            if name != "browser_control" {
+                args["action"] = json!(name.strip_prefix("browser_").unwrap());
+            }
+            browser_call(app, args).await
+        }
+    }
+}
+
+#[derive(Default)]
+pub(crate) struct BridgeState {
+    clients: BTreeMap<String, Browser>,
+}
+pub(crate) type Bridge = Arc<Mutex<BridgeState>>;
+struct Browser {
+    seen: Instant,
+    state: Value,
+    queue: VecDeque<Value>,
+    pending: BTreeMap<String, oneshot::Sender<Value>>,
+}
+impl BridgeState {
+    fn prune(&mut self) {
+        self.clients
+            .retain(|_, c| c.seen.elapsed() < Duration::from_secs(30));
+    }
+}
+pub(crate) async fn register(State(app): State<App>) -> Result<Json<Value>> {
+    let mut bridge = app.bridge.lock().await;
+    bridge.prune();
+    if bridge.clients.len() >= 32 {
+        return Err(fail("browser_limit", "32 tabs maximum"));
+    }
+    let id = Uuid::new_v4().to_string();
+    bridge.clients.insert(
+        id.clone(),
+        Browser {
+            seen: Instant::now(),
+            state: json!({}),
+            queue: VecDeque::new(),
+            pending: BTreeMap::new(),
+        },
+    );
+    Ok(Json(json!({"client":id})))
+}
+pub(crate) async fn poll(
+    State(app): State<App>,
+    Path(id): Path<String>,
+    Json(state): Json<Value>,
+) -> Result<Json<Value>> {
+    let mut bridge = app.bridge.lock().await;
+    bridge.prune();
+    let client = bridge
+        .clients
+        .get_mut(&id)
+        .ok_or_else(|| fail("browser_unavailable", "Register this tab again"))?;
+    client.seen = Instant::now();
+    client.state = state;
+    let commands: Vec<_> = client.queue.drain(..).collect();
+    Ok(Json(json!({"commands":commands})))
+}
+#[derive(Deserialize)]
+pub(crate) struct Ack {
+    id: String,
+    result: Value,
+}
+pub(crate) async fn ack(
+    State(app): State<App>,
+    Path(client): Path<String>,
+    Json(input): Json<Ack>,
+) -> Result<Json<Value>> {
+    let mut bridge = app.bridge.lock().await;
+    let browser = bridge
+        .clients
+        .get_mut(&client)
+        .ok_or_else(|| fail("browser_unavailable", ""))?;
+    let sender = browser
+        .pending
+        .remove(&input.id)
+        .ok_or_else(|| fail("not_found", "Command expired or already acknowledged"))?;
+    let _ = sender.send(input.result);
+    Ok(Json(json!({"ok":true})))
+}
+async fn browser_call(app: &App, args: Value) -> Result<Value> {
+    let (tx, rx) = oneshot::channel();
+    let id = Uuid::new_v4().to_string();
+    let client_id = {
+        let mut bridge = app.bridge.lock().await;
+        bridge.prune();
+        let client_id = if let Some(client) = args["client"].as_str() {
+            client.to_string()
+        } else {
+            if bridge.clients.len() > 1 {
+                return Err(fail(
+                    "browser_ambiguous",
+                    "Select a client from browser_list",
+                ));
+            }
+            bridge
+                .clients
+                .keys()
+                .next()
+                .cloned()
+                .ok_or_else(|| fail("browser_unavailable", "Open the app in a browser"))?
+        };
+        let browser = bridge
+            .clients
+            .get_mut(&client_id)
+            .ok_or_else(|| fail("browser_unavailable", ""))?;
+        if browser.pending.len() >= 32 {
+            return Err(fail("browser_busy", "32 pending commands maximum"));
+        }
+        browser.pending.insert(id.clone(), tx);
+        browser.queue.push_back(json!({"id":id,"arguments":args}));
+        client_id
+    };
+    let result = tokio::time::timeout(Duration::from_secs(15), rx).await;
+    if let Some(browser) = app.bridge.lock().await.clients.get_mut(&client_id) {
+        browser.pending.remove(&id);
+        browser.queue.retain(|c| c["id"] != id);
+    }
+    let result = result
+        .map_err(|_| {
+            fail(
+                "browser_timeout",
+                "No acknowledgement; execution outcome is unknown. Inspect state before retrying.",
+            )
+        })?
+        .map_err(|_| fail("browser_unavailable", ""))?;
+    if result.get("error").is_some() {
+        return Err(fail(
+            "browser_error",
+            result["error"].as_str().unwrap_or("Unknown browser error"),
+        ));
+    }
+    Ok(result)
+}
+
+#[derive(Clone)]
+pub struct Client {
+    base: String,
+    http: reqwest::Client,
+}
+impl Client {
+    pub fn new(url: &str) -> std::result::Result<Self, String> {
+        let parsed = reqwest::Url::parse(url).map_err(|e| e.to_string())?;
+        if parsed.scheme() != "http"
+            || !matches!(parsed.host_str(), Some("127.0.0.1" | "localhost"))
+            || !parsed.username().is_empty()
+            || parsed.password().is_some()
+            || parsed.query().is_some()
+            || parsed.fragment().is_some()
+            || parsed.path() != "/"
+        {
+            return Err("Use a loopback HTTP server URL, e.g. http://127.0.0.1:3000".into());
+        }
+        let http = reqwest::Client::builder()
+            .no_proxy()
+            .redirect(reqwest::redirect::Policy::none())
+            .timeout(Duration::from_secs(120))
+            .build()
+            .map_err(|e| e.to_string())?;
+        Ok(Self {
+            base: url.trim_end_matches('/').into(),
+            http,
+        })
+    }
+    pub async fn call(&self, name: &str, args: Value) -> std::result::Result<Value, String> {
+        validate(name, &args)?;
+        let response = self
+            .http
+            .post(format!("{}/api/tools/call", self.base))
+            .json(&json!({"name":name,"arguments":args}))
+            .send()
+            .await
+            .map_err(|e| format!("Cannot reach SysGraf. Start sgf serve: {e}"))?;
+        let status = response.status();
+        let value: Value = response.json().await.map_err(|e| e.to_string())?;
+        if !status.is_success() {
+            return Err(value.to_string());
+        }
+        Ok(value)
+    }
+}
+
+impl rmcp::ServerHandler for Client {
+    fn get_info(&self) -> rmcp::model::ServerConfig {
+        rmcp::model::ServerConfig::new(rmcp::model::ServerCapabilities::builder().enable_tools().build())
+            .with_server_info(rmcp::model::Implementation::new("sysgraf",env!("CARGO_PKG_VERSION")))
+            .with_instructions("SysGraf local domain modeling. Read workspace_get before edits; preview before model_save. Proposals require explicit proposal_apply. Browser tools require an open app tab.")
+    }
+    fn get_tool(&self, name: &str) -> Option<rmcp::model::Tool> {
+        catalog()
+            .into_iter()
+            .find(|t| t["name"] == name)
+            .and_then(|v| serde_json::from_value(v).ok())
+    }
+    async fn list_tools(
+        &self,
+        _: Option<rmcp::model::PaginatedRequestParams>,
+        _: rmcp::service::RequestContext<rmcp::RoleServer>,
+    ) -> std::result::Result<rmcp::model::ListToolsResult, rmcp::ErrorData> {
+        Ok(rmcp::model::ListToolsResult {
+            tools: catalog()
+                .into_iter()
+                .map(|v| serde_json::from_value(v).expect("catalog tool"))
+                .collect(),
+            ..Default::default()
+        })
+    }
+    async fn call_tool(
+        &self,
+        request: rmcp::model::CallToolRequestParams,
+        _: rmcp::service::RequestContext<rmcp::RoleServer>,
+    ) -> std::result::Result<rmcp::model::CallToolResponse, rmcp::ErrorData> {
+        let result = match self
+            .call(
+                &request.name,
+                Value::Object(request.arguments.unwrap_or_default()),
+            )
+            .await
+        {
+            Ok(value) => rmcp::model::CallToolResult::structured(value),
+            Err(error) => rmcp::model::CallToolResult::structured_error(json!({"error":error})),
+        };
+        Ok(result.into())
+    }
+}
+pub async fn serve_mcp(client: Client) -> std::result::Result<(), String> {
+    use rmcp::ServiceExt;
+    client
+        .serve(rmcp::transport::stdio())
+        .await
+        .map_err(|e| e.to_string())?
+        .waiting()
+        .await
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn app() -> App {
+        let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        App {
+            cue: root.join(".tools/cue"),
+            root,
+            codex: PathBuf::from("codex"),
+            process_timeout: Duration::from_secs(1),
+            jobs: Default::default(),
+            writes: Default::default(),
+            bridge: Default::default(),
+        }
+    }
+    #[tokio::test]
+    async fn bridge_requires_live_unambiguous_client_and_acknowledges_real_result() {
+        let app = app();
+        assert_eq!(
+            dispatch(&app, "browser_state", json!({}))
+                .await
+                .unwrap_err()
+                .1,
+            "browser_unavailable"
+        );
+        let a = register(State(app.clone())).await.unwrap().0["client"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        let _b = register(State(app.clone())).await.unwrap();
+        assert_eq!(
+            dispatch(&app, "browser_state", json!({}))
+                .await
+                .unwrap_err()
+                .1,
+            "browser_ambiguous"
+        );
+        let task_app = app.clone();
+        let client = a.clone();
+        let task = tokio::spawn(async move {
+            dispatch(&task_app, "browser_state", json!({"client":client})).await
+        });
+        let commands = loop {
+            let result = poll(
+                State(app.clone()),
+                Path(a.clone()),
+                Json(json!({"locale":"ja-en"})),
+            )
+            .await
+            .unwrap()
+            .0;
+            if !result["commands"].as_array().unwrap().is_empty() {
+                break result["commands"].clone();
+            }
+            tokio::task::yield_now().await;
+        };
+        let id = commands[0]["id"].as_str().unwrap().to_string();
+        assert_eq!(commands[0]["arguments"]["action"], "state");
+        let _ = ack(
+            State(app.clone()),
+            Path(a.clone()),
+            Json(Ack {
+                id: id.clone(),
+                result: json!({"locale":"ja-en"}),
+            }),
+        )
+        .await
+        .unwrap();
+        assert_eq!(task.await.unwrap().unwrap()["locale"], "ja-en");
+        assert!(
+            ack(
+                State(app.clone()),
+                Path(a.clone()),
+                Json(Ack {
+                    id,
+                    result: json!({})
+                })
+            )
+            .await
+            .is_err()
+        );
+        app.bridge.lock().await.clients.get_mut(&a).unwrap().seen =
+            Instant::now() - Duration::from_secs(31);
+        assert!(poll(State(app), Path(a), Json(json!({}))).await.is_err());
+    }
+    #[tokio::test]
+    async fn tool_dispatch_uses_revision_validation_and_proposal_state_rules() {
+        let app = app();
+        let before = dispatch(&app, "workspace_get", json!({})).await.unwrap();
+        assert!(before["model"]["nodes"].as_object().unwrap().len() > 10);
+        assert_eq!(
+            dispatch(
+                &app,
+                "model_preview",
+                json!({"file":"identity.cue","source":"invalid","revision":before["revision"]})
+            )
+            .await
+            .unwrap_err()
+            .1,
+            "invalid_cue"
+        );
+        assert_eq!(
+            dispatch(
+                &app,
+                "model_save",
+                json!({"file":"identity.cue","source":"invalid","revision":"stale"})
+            )
+            .await
+            .unwrap_err()
+            .1,
+            "conflict"
+        );
+        assert_eq!(
+            dispatch(&app, "proposal_get", json!({"id":"missing"}))
+                .await
+                .unwrap_err()
+                .1,
+            "not_found"
+        );
+        assert!(
+            dispatch(&app, "history_get", json!({"revision":"../secret"}))
+                .await
+                .is_err()
+        );
+        assert_eq!(
+            dispatch(&app, "unknown", json!({})).await.unwrap_err().1,
+            "invalid_arguments"
+        );
+        assert_eq!(
+            dispatch(&app, "workspace_get", json!({})).await.unwrap()["revision"],
+            before["revision"]
+        );
+    }
+}
