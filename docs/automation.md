@@ -27,6 +27,8 @@ Every tool accepts `--json`, `--file path.json`, or `--stdin`. `sgf call TOOL` i
 
 Use `sgf project_list` or `sgf project_create --json '{"name":"Appointments"}'` first. Pass `--project <id>` (or `SYSGRAF_PROJECT`) on subsequent commands, including `mcp`, to set the default project. Individual tool arguments may override this with `project`. With no selection, model operations retain the example (`demo`) behavior. `project_list` and `project_create` operate on the project collection.
 
+For coordinated edits, `model_changes_preview` and `model_changes_save` accept `{changes: {"module.k": "complete source", "obsolete.k": null}, revision}`. Preview checks the combined result; save publishes the complete validated set with history and revision conflict detection.
+
 Read `workspace_get` to obtain current source and revision. Send `{file, source, revision}` to `model_preview`, then `model_save` when ready. `model_save` also creates new modules; it preserves other source files. Do not generate authored KCL by round-tripping exported JSON: that loses comments, constraints and references.
 
 ## MCP clients
@@ -75,6 +77,8 @@ Client configuration formats differ; the process command is always `sgf mcp`. It
 | Source panel | `browser_source_open`, `browser_source_close` | Filename in `value` / none |
 | Browser drafts | `browser_draft_get`, `browser_draft_set`, `browser_draft_discard` | `file`; setter also `source` |
 | Validate/save draft | `browser_draft_validate`, `browser_draft_save` | `file` (defaults to selected file) |
+| Validate/save all drafts | `browser_drafts_preview`, `browser_drafts_save` | None |
+| Mark/restore deletion | `browser_module_delete`, `browser_module_restore` | Optional `file` |
 | New unsaved module | `browser_module_create` | New `file`, optional `source` |
 | Restore backup as draft | `browser_history_restore`, `browser_history_open` | `file`, `revision` / optional `file` |
 | Assistant panel/input | `browser_chat_open`, `browser_chat_close`, `browser_chat_prompt` | None / none / prompt text in `value` (does not submit) |

@@ -1,6 +1,6 @@
 [package]
 name = "sysgraf"
-version = "0.0.4"
+version = "0.0.5"
 edition = "2024"
 default-run = "sysgraf"
 rust-version = "1.100"
@@ -17,6 +17,7 @@ serde_json = "1"
 tower-http = { version = "0.6", features = ["fs", "set-header"] }
 uuid = { version = "1", features = ["v4"] }
 tempfile = "3"
+rustix = { version = "1.1.6", features = ["fs"] }
 sha2 = "0.10"
 
 rmcp = { version = "3.13", default-features = false, features = ["server", "transport-io"] }

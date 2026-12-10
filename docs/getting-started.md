@@ -43,6 +43,10 @@ Open **KCL source** and choose `identity.k`. Change an English description. Sele
 
 Select **Save module** to keep a valid change. The server writes the file to the project’s `models/` and records the previous workspace under its `.sysgraf/history/`. New projects live under `.sysgraf/projects/<id>/`; the example uses the original root `models/`. **Revision history** loads a previous module into the editor as a draft, so you can inspect and save it to restore that module.
 
+When an edit spans several modules, edit each file first. The pending-change list shows additions, modifications and deletions. Choose **Validate all changes** to check them together, then **Save all changes** to publish the complete set. **Mark for deletion** removes a module only when saved; **Restore module** cancels that mark. A new unsaved module can simply be discarded.
+
+![Review coordinated source changes](screenshots/source-changes.png)
+
 Browser drafts are retained locally across reloads. They are not backups across devices or browsers. Export a module or back up the workspace folder for portability.
 
 ## 5. Propose an architecture change

@@ -748,8 +748,12 @@ export async function control(args) {
       if($('#source-dialog').open)await openSource(file);
       return edit(file);
     case 'draft_discard': delete state.drafts[file];saveDrafts();render();if($('#source-dialog').open)await openSource();break;
-    case 'draft_validate': {const result=await api('/api/preview',edit(file));preview(result.model,{id:null});return result;}
-    case 'draft_save': {const result=await api('/api/save',edit(file));delete state.drafts[file];saveDrafts();setSnapshot(result);fitView();if($('#source-dialog').open)await openSource(file);return result;}
+    case 'drafts_preview':
+    case 'drafts_save': await openSource();return editor.runBatch(action==='drafts_save');
+    case 'module_delete':
+    case 'module_restore': await openSource(file);editor.markDeletion(action==='module_delete',file);break;
+    case 'draft_validate': {requireValue(!state.drafts[file]?.deleted);const result=await api('/api/preview',edit(file));preview(result.model,{id:null});return result;}
+    case 'draft_save': {requireValue(!state.drafts[file]?.deleted);const result=await api('/api/save',edit(file));delete state.drafts[file];saveDrafts();setSnapshot(result);fitView();if($('#source-dialog').open)await openSource(file);return result;}
     case 'history_open': await openSource(file);await editor.showHistory();break;
     case 'history_restore': {const files=await api(`/api/history/${encodeURIComponent(args.revision)}`);requireValue(Object.hasOwn(files,file));saveDraft(file,files[file]);await openSource(file);return edit(file);}
     case 'chat_open': openChat();break;

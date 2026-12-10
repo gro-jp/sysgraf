@@ -1,3 +1,4 @@
+import {validArguments} from './tool-schema.js';
 // Native WebMCP is progressive enhancement; the acknowledged bridge works without it.
 export async function connect({control,viewState,api,apiPath,setSnapshot,toast,t,onResult=()=>{}}) {
   const {tools}=await api('/api/tools');
@@ -17,13 +18,7 @@ export async function connect({control,viewState,api,apiPath,setSnapshot,toast,t
     const definition=tools.find(tool=>tool.name===name);
     if(!definition)throw new Error(t('invalid_arguments'));
     // All entry points validate the same published schema before touching the UI.
-    const schema=definition.inputSchema;
-    if(!args||Array.isArray(args)||typeof args!=='object')throw new Error(t('invalid_arguments'));
-    for(const key of schema.required)if(!(key in args))throw new Error(t('invalid_arguments'));
-    for(const [key,value] of Object.entries(args)){
-      const rule=schema.properties[key];
-      if(!rule||typeof value!==rule.type||(rule.enum&&!rule.enum.includes(value)))throw new Error(t('invalid_arguments'));
-    }
+    if(!validArguments(definition.inputSchema,args))throw new Error(t('invalid_arguments'));
     toast(t('automation_action',{name}));
     if(name.startsWith('browser_')&&name!=='browser_list') {
       if(args.project&&args.project!==viewState().project)throw new Error(t('browser_unavailable'));
@@ -35,7 +30,7 @@ export async function connect({control,viewState,api,apiPath,setSnapshot,toast,t
     const response=await fetch(apiPath('/api/tools/call'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,arguments:args}),signal:options.signal});
     const result=await response.json();
     if(!response.ok)throw new Error(t(result.error)+'\n'+result.detail);
-    if((name==='model_save'||name==='proposal_apply'||name==='interview_apply')&&(!args.project||args.project===viewState().project))setSnapshot(result);
+    if((name==='model_save'||name==='model_changes_save'||name==='proposal_apply'||name==='interview_apply')&&(!args.project||args.project===viewState().project))setSnapshot(result);
     await onResult(name,result);
     return result;
   };
