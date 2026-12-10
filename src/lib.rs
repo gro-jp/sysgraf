@@ -8,6 +8,7 @@ mod proposals;
 mod scenarios;
 pub mod scope;
 pub mod source_edits;
+pub mod specifications;
 mod story_context;
 mod transactions;
 mod ui;
