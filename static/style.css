@@ -841,8 +841,8 @@ nav {
 #chat-messages {
   padding: 0 26px;
   overflow: auto;
-  min-height: 30px;
-  flex: 1;
+  min-height: 160px;
+  flex: 1 0 180px;
 }
 .message {
   padding: 13px 14px;
@@ -1554,6 +1554,10 @@ dialog::backdrop {
 .source-toolbar { flex-wrap: wrap; }
 #source-dialog button { min-height: 44px; }
 .scope-controls { margin: 0 26px 12px; padding: 12px 0; border-top: 1px solid var(--line); font-size: 11px; }
+.refinement-controls {display:grid;gap:8px;margin-bottom:14px;}
+.refinement-controls select {width:100%;min-width:0;min-height:44px;}
+.refinement-controls button {min-height:44px;}
+.refinement-turn-meta {font-size:11px;color:var(--muted);}
 .scope-selectors { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .scope-selectors > div { min-width: 0; }
 .scope-selectors label { display: block; margin-bottom: 6px; font-weight: 600; }
@@ -1644,3 +1648,8 @@ dialog::backdrop {
   #specifications-dialog .dialog-actions {padding:12px 16px;gap:8px;}
   #specifications-dialog #spec-summaries {padding:12px;}
 }
+
+.has-discussion .assistant-intro {display:none;}
+
+.has-discussion #chat-messages {min-height:240px;flex-basis:300px;}
+#refinement-scope-details > summary {min-height:44px;display:list-item;align-content:center;cursor:pointer;}

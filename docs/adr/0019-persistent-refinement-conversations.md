@@ -12,7 +12,7 @@ Persist project-owned conversations with stable IDs. Each turn records its reque
 
 Build each provider request from fresh scoped KCL and the conversation's discussion, with explicit outcomes. Historical source snapshots are evidence, not the current model. Keep provider calls ephemeral; SysGraf owns the durable context. Retain the complete transcript on disk, enforce the complete prompt budget, and fail explicitly instead of silently dropping history or required source.
 
-Use atomic file publication under the project's write lock. Recover a running turn without a live owner as interrupted; never replay generation or source writes automatically. Persist proposal artifacts separately from transcript metadata so reviewing old turns does not require sending all old source to the engine. Acceptance keeps the existing revision-checked model transaction boundary.
+Use atomic file publication under the project's refinement action lock. Recover a running turn without a live owner as interrupted; never replay generation or source writes automatically. Persist proposal artifacts separately from transcript metadata so reviewing old turns does not require sending all old source to the engine. Acceptance keeps the existing revision-checked model transaction boundary.
 
 Expose conversation list, read, start/follow-up, proposal review, apply and discard through HTTP, `sgf`, MCP and WebMCP. The browser must restore transcript and review state from the project, show captured revisions, and use the same transitions as automation.
 
@@ -20,4 +20,4 @@ Expose conversation list, read, start/follow-up, proposal review, apply and disc
 
 The model remains the authority for accepted architecture. Discarded proposals and failed requests remain visible evidence. Very long conversations can reach the provider context budget and require an explicitly new discussion; automatic summarization or retrieval of older turns is separate work.
 
-The transcript storage/state-machine foundation and durable proposal artifacts are implemented first. Both existing generation paths retain completed proposals across restart, and orphaned running jobs become interrupted failures without replay. Conversation API integration, provider context assembly, browser restoration and end-to-end verification are required before this decision is marked accepted or the feature is released.
+Transcript storage, durable proposal artifacts, scoped follow-up context, conversation APIs, shared automation and browser restoration are implemented on the development branch. Both generation paths retain completed proposals across restart; persistent discussion is opt-in for scoped API clients and used by the browser. Final regression review and release integration are still required before publication.

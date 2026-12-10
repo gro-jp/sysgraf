@@ -205,7 +205,7 @@ impl Conversation {
         Ok(context)
     }
 }
-/// Atomic storage. Callers serialize read/modify/write under the project's write lock.
+/// Atomic storage. Callers serialize read/modify/write under the project's refinement action lock.
 /// Disk errors and malformed records are surfaced rather than silently replacing history.
 pub struct Store {
     root: PathBuf,

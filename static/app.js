@@ -485,7 +485,7 @@ export function preview(model, proposal) {
 }
 let refinement,refinementReady;
 async function ensureRefinement(){
-  refinementReady??=import('./refinement.js').then(module=>refinement=module.create({state,api,t,label}));
+  refinementReady??=import('./refinement.js').then(module=>refinement=module.create({state,api,t,label,storageGet,storageSet,toast,preview,busy:()=>running,active:()=>!interviews?.active,clearPreview,resume}));
   return refinementReady;
 }
 async function openChat() {
@@ -508,8 +508,8 @@ function message(text, kind = "") {
   return el;
 }
 async function poll(id, bubble) {
+  let job;
   try {
-    let job;
     do {
       await new Promise((resolve) => setTimeout(resolve, 1400));
       job = await api(`/api/jobs/${id}`);
@@ -517,6 +517,7 @@ async function poll(id, bubble) {
     bubble.classList.remove("pending");
     if (job.status === "failed")
       throw new Error(t(job.summary) + (job.detail ? "\n\n" + job.detail : ""));
+    if (job.status === "answered") {bubble.textContent=job.summary;return;}
     if (job.status !== "ready") throw new Error(t("not_ready"));
     bubble.textContent = job.summary;
     const b = graphModule.element("button", "text-button", t("review_proposed_source"));
@@ -544,7 +545,21 @@ async function poll(id, bubble) {
     running = false;
     $("#send-chat").disabled = false;
     storageSet("sysgraf.job", null);
+    if(job?.conversation){try{await refinement?.conversations.refresh();}catch(error){toast(error.message);}}
+    refinement?.conversations.controls();
   }
+}
+function clearPreview(){state.model=state.snapshot.model;state.proposal=null;render();fitView();}
+function resume(id){
+  if(running)return;
+  running=true;$("#send-chat").disabled=true;storageSet("sysgraf.job",id);
+  poll(id,message(t("generating"),"pending"));
+}
+async function discardProposal(){
+  if(state.proposal?.id&&state.proposal.kind!=="interview")await api(`/api/jobs/${state.proposal.id}/discard`,{});
+  clearPreview();
+  if(refinement&&!interviews?.active)await refinement.conversations.refresh();
+  toast(t("discarded"));
 }
 async function sendChat(event) {
   event.preventDefault();
@@ -555,6 +570,7 @@ async function sendChat(event) {
   const prompt = $("#chat-input").value.trim();
   if (!prompt) return;
   running = true;
+  refinement?.conversations.controls();
   $("#send-chat").disabled = true;
   $("#suggestions").hidden = true;
   message(prompt, "user");
@@ -565,7 +581,7 @@ async function sendChat(event) {
     const result = await api("/api/proposals/scoped", {
       ...input,
       prompt,
-      locale: primaryLocale(),
+      locale,
     });
     storageSet("sysgraf.job", result.id);
     await poll(result.id, bubble);
@@ -655,13 +671,7 @@ async function start() {
     $("#chat-input").focus();
   });
   $('#refine-mode').addEventListener('click',()=>ensureRefinement().then(instance=>instance.open()).catch(error=>{$('#scope-manifest').textContent=error.message;}));
-  $("#discard-proposal").addEventListener("click", () => {
-    state.model = state.snapshot.model;
-    state.proposal = null;
-    render();
-    fitView();
-    toast(t("discarded"));
-  });
+  $("#discard-proposal").addEventListener("click", () => discardProposal().catch(error=>toast(error.message)));
   $("#apply-proposal").addEventListener("click", async () => {
     if (!state.proposal?.id) return;
     const b = $("#apply-proposal");
@@ -675,6 +685,7 @@ async function start() {
       state.file = Object.hasOwn(s.files,file)?file:Object.keys(proposal.changes||{}).find(name=>Object.hasOwn(s.files,name))??"workspace.k";
       setSnapshot(s);
       await interviews?.applied();
+      if(proposal.conversation)await refinement?.conversations.refresh();
       fitView();
       toast(t("applied"));
     } catch (e) {
@@ -752,10 +763,8 @@ async function start() {
   });
   const job = storageGet("sysgraf.job");
   if (job) {
-    openChat();
-    running = true;
-    $("#send-chat").disabled = true;
-    poll(job, message(t("generating"), "pending"));
+    await openChat();
+    resume(job);
   }
 }
 start().catch((e) => toast(e.message));
@@ -843,16 +852,18 @@ export async function control(args) {
     case 'chat_close': closeChat();break;
     case 'chat_prompt': requireValue(typeof value==='string');openChat();$('#chat-input').value=value;break;
     case 'scope': {const instance=await ensureRefinement();await instance.select(value,args.id);$('#refine-mode').click();await openChat();break;}
+    case 'refinement_new':
+    case 'refinement_open': {const instance=await ensureRefinement();$('#refine-mode').click();await openChat();await instance.conversations.select(action==='refinement_new'?'':args.id);break;}
     case 'proposal_review': {const job=await api(`/api/jobs/${encodeURIComponent(args.id)}`);requireValue(job.status==='ready');(await ensureRefinement()).review(job);break;}
     case 'proposal_file': requireValue($('#proposal-source-dialog').open);(await ensureRefinement()).reviewFile(file);break;
     case 'proposal_review_close': $('#proposal-source-dialog').close();break;
     case 'proposal_preview': {const job=await api(`/api/jobs/${encodeURIComponent(args.id)}`);requireValue(job.status==='ready');preview(job.model,job);break;}
-    case 'proposal_discard': $('#discard-proposal').click();break;
+    case 'proposal_discard': await discardProposal();break;
     case 'export': return {file,source:draft(file),model:state.model};
     default: throw new Error(t('invalid_arguments'));
   }
   return viewState();
 }
 export function viewState() {
-  return {project:projectId,scenario:state.scenario,scenarios:Object.keys(state.model?.scenarios||{}),scope:refinement?.scope??null,locale,context:state.context,intent:state.intent,search:state.search,selected:state.selected,file:state.file,revision:state.snapshot?.revision,proposal:state.proposal?.id??null,view:state.view,treeGroups:state.view==='tree'?collections.groups():[],offline:state.offline,sourceOpen:$('#source-dialog').open,chatOpen:!$('#chat-panel').hidden};
+  return {project:projectId,scenario:state.scenario,scenarios:Object.keys(state.model?.scenarios||{}),scope:refinement?.scope??null,conversation:refinement?.conversations.id??null,locale,context:state.context,intent:state.intent,search:state.search,selected:state.selected,file:state.file,revision:state.snapshot?.revision,proposal:state.proposal?.id??null,view:state.view,treeGroups:state.view==='tree'?collections.groups():[],offline:state.offline,sourceOpen:$('#source-dialog').open,chatOpen:!$('#chat-panel').hidden};
 }

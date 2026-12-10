@@ -66,10 +66,14 @@ pub async fn index() -> Markup {
       div .chat-mode role="group" aria-label="Conversation mode" data-i18n-aria="conversation_mode" {button #story-mode type="button" aria-pressed="false" {(t("story_mode","User story"))} button #refine-mode type="button" aria-pressed="true" {(t("refine_mode","Refine model"))}}
       div .context-chip {span .status-dot {} span #chat-context {} }
       div #refine-scope-controls .scope-controls hidden {
+       div .refinement-controls {label for="refinement-conversation" {(t("refinement_discussion","Discussion"))} select #refinement-conversation {} button #new-refinement type="button" {(t("new_refinement","New discussion"))}}
+       details #refinement-scope-details open {
+        summary {(t("refinement_context","Model context"))}
        div .scope-selectors {div {label for="refine-scope-kind" {(t("scope_kind","Change scope"))} select #refine-scope-kind {}} div {label for="refine-scope-target" {(t("scope_target_label","Focus"))} select #refine-scope-target {}}}
        div #scope-manifest role="status" aria-live="polite" {}
+       }
       }
-      div #chat-messages role="log" aria-live="polite" {}
+      div #chat-messages role="log" aria-live="polite" tabindex="0" aria-label="Discussion transcript" data-i18n-aria="refinement_transcript" {}
       div #suggestions {button type="button" data-prompt="webauthn" {(t("suggest_webauthn","Add passkeys to the sign-in flow"))} button type="button" data-prompt="audit" {(t("suggest_audit","Add an audit trail for authentication"))}}
       form #chat-form {label for="chat-input" {(t("your_change","What would you like to change?"))} textarea #chat-input rows="4" required maxlength="16000" data-i18n-placeholder="chat_placeholder" placeholder="Change the login flow to add WebAuthn…" {} div .chat-form-footer {small {(t("preview_first","Preview first. You decide what to keep."))} button #send-chat .primary type="submit" {(t("generate","Generate proposal"))}}}
       p .privacy-note {(t("codex_note","Uses your local Codex CLI and its authenticated model provider. Included model context is sent with your request."))}

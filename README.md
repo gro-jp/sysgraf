@@ -32,6 +32,7 @@ The archive includes the server, KCL validator, interface, and example models. N
 - Edit card text/properties, relationship endpoints and scenario sequences through validated forms with source review.
 - Edit modular KCL, validate a proposal, and save it with a revision backup.
 - Ask your **local Codex CLI** to change an architecture, preview the proposed graph, and explicitly apply it.
+- Reopen project-owned refinement discussions with their earlier requests and decisions; follow up using fresh model context.
 - Use English, Japanese, or both languages side by side in either order.
 - Automate every available capability with `sgf`, the SysGraf MCP server, or WebMCP.
 - Recover browser drafts and view the last loaded model when the server is offline.

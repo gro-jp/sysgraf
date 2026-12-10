@@ -48,6 +48,8 @@ pub const ACTIONS: &[&str] = &[
     "chat_close",
     "chat_prompt",
     "scope",
+    "refinement_new",
+    "refinement_open",
     "proposal_review",
     "proposal_file",
     "proposal_review_close",
@@ -159,9 +161,30 @@ pub fn catalog() -> Vec<Value> {
         true,
     );
     add(
+        "refinement_create",
+        "Start an empty project-owned modeling discussion; follow up with proposal_create_scoped and its conversation ID.",
+        json!({}),
+        vec![],
+        false,
+    );
+    add(
+        "refinement_list",
+        "List project-owned refinement discussions and recover their durable proposal outcomes.",
+        json!({}),
+        vec![],
+        true,
+    );
+    add(
+        "refinement_get",
+        "Read a complete refinement transcript including requests, scopes, revisions and outcomes.",
+        json!({"id":string}),
+        vec!["id"],
+        true,
+    );
+    add(
         "proposal_create_scoped",
         "Ask Codex for a multi-module proposal inside an explicit modeling scope; includes permitted drafts and requires explicit proposal_apply.",
-        json!({"scope":scope_input,"revision":string,"prompt":string,"locale":{"type":"string","enum":["en","ja","en-ja","ja-en"]},"drafts":drafts}),
+        json!({"scope":scope_input,"revision":string,"prompt":string,"locale":{"type":"string","enum":["en","ja","en-ja","ja-en"]},"drafts":drafts,"conversation":string}),
         vec!["scope", "revision", "prompt", "locale"],
         false,
     );
@@ -185,7 +208,7 @@ pub fn catalog() -> Vec<Value> {
         ),
         (
             "proposal_discard",
-            "Discard a ready or failed proposal. Running/applied proposals cannot be discarded.",
+            "Discard a ready proposal durably. Legacy failed proposals may also be discarded; running/applied proposals cannot.",
             false,
         ),
     ] {
@@ -434,6 +457,14 @@ pub fn catalog() -> Vec<Value> {
             "scope" => (
                 "Select refinement scope in value and optional target id; open the assistant without submitting.",
                 vec!["value"],
+            ),
+            "refinement_new" => (
+                "Start a new discussion in the browser; no generation or model changes.",
+                vec![],
+            ),
+            "refinement_open" => (
+                "Open a saved project discussion and restore its pending proposal for review.",
+                vec!["id"],
             ),
             "proposal_review" => (
                 "Review every changed source file in a ready proposal without modifying drafts.",
@@ -820,16 +851,19 @@ async fn dispatch(app: &App, name: &str, mut args: Value) -> Result<Value> {
                 .map_err(io)
         }
         "proposal_discard" => {
-            let mut jobs = app.jobs.lock().await;
-            let job = jobs
-                .get_mut(&string("id"))
-                .ok_or_else(|| fail("not_found", ""))?;
-            if !matches!(job.status.as_str(), "ready" | "failed") {
-                return Err(fail("not_ready", ""));
-            }
-            job.status = "discarded".into();
+            let _ = refinements::discard(State(app.clone()), Path(string("id"))).await?;
             Ok(json!({"status":"discarded"}))
         }
+        "refinement_create" => {
+            serde_json::to_value(refinements::create(State(app.clone())).await?.0).map_err(io)
+        }
+        "refinement_list" => Ok(refinements::list(State(app.clone())).await?.0),
+        "refinement_get" => serde_json::to_value(
+            refinements::get(State(app.clone()), Path(string("id")))
+                .await?
+                .0,
+        )
+        .map_err(io),
         "history_list" => Ok(history(State(app.clone())).await?.0),
         "history_get" => serde_json::to_value(
             historical(State(app.clone()), Path(string("revision")))
@@ -1145,8 +1179,89 @@ mod tests {
             project_home: None,
             interview_jobs: Default::default(),
             specification_jobs: Default::default(),
+            refinement_actions: Default::default(),
         }
     }
+    #[tokio::test]
+    async fn refinement_tools_share_durable_project_scoped_history() {
+        for (name, args, readonly) in [
+            ("refinement_create", json!({}), false),
+            ("refinement_list", json!({}), true),
+            ("refinement_get", json!({"id":"example"}), true),
+        ] {
+            let tool = catalog()
+                .into_iter()
+                .find(|tool| tool["name"] == name)
+                .expect("missing refinement tool");
+            assert_eq!(tool["annotations"]["readOnlyHint"], readonly);
+            assert!(validate(name, &args).is_ok());
+        }
+        assert!(validate("proposal_create_scoped", &json!({"conversation":"thread","scope":{"kind":"project","id":""},"revision":"current","prompt":"Follow up","locale":"ja-en"})).is_ok());
+        let temp = tempfile::tempdir().unwrap();
+        let mut app = app();
+        app.root = temp.path().into();
+        tokio::fs::create_dir(app.root.join("models"))
+            .await
+            .unwrap();
+        let project = projects::create(
+            &app,
+            projects::ProjectInput {
+                name: "Isolated".into(),
+                description: String::new(),
+            },
+        )
+        .await
+        .unwrap();
+        let record = dispatch(&app, "refinement_create", json!({"project":project.id}))
+            .await
+            .unwrap();
+        assert_eq!(record["project"], project.id);
+        let restored = dispatch(
+            &app,
+            "refinement_get",
+            json!({"project":project.id,"id":record["id"]}),
+        )
+        .await
+        .unwrap();
+        assert_eq!(restored, record);
+        let list = dispatch(&app, "refinement_list", json!({})).await.unwrap();
+        assert_eq!(list["conversations"], json!([]));
+        assert!(
+            dispatch(&app, "refinement_get", json!({"id":record["id"]}))
+                .await
+                .is_err()
+        );
+        let scoped = projects::resolve(&app, &project.id).await.unwrap();
+        let id = Uuid::new_v4().to_string();
+        proposal_records::save(
+            &scoped,
+            &Job {
+                id: id.clone(),
+                status: "ready".into(),
+                summary: "Proposal".into(),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+        assert!(
+            dispatch(&app, "proposal_discard", json!({"id":id}))
+                .await
+                .is_err()
+        );
+        dispatch(
+            &app,
+            "proposal_discard",
+            json!({"project":project.id,"id":id}),
+        )
+        .await
+        .unwrap();
+        assert_eq!(
+            proposal_records::get(&scoped, &id).await.unwrap().status,
+            "discarded"
+        );
+    }
+
     #[tokio::test]
     async fn specification_tools_are_discoverable_and_dispatch_project_scoped_jobs() {
         for (name, args, readonly) in [

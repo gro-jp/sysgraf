@@ -17,6 +17,9 @@ if prompt.startswith('SYSGRAF_INTERVIEW'):
     respond(prompt)
     sys.exit(0)
 scoped = prompt.startswith('SYSGRAF_SCOPED_PROPOSAL')
+if scoped and '\nExplain without changing the model\n\nSCOPED KCL CONTEXT:' in prompt:
+    json.dump({'summary': 'The existing model already expresses this decision.', 'changes': []}, open('response.json', 'w'))
+    sys.exit(0)
 files = json.loads(prompt.split('SCOPED KCL CONTEXT:\n', 1)[1])['files'] if scoped else json.loads(prompt.split('CURRENT KCL FILES:\n', 1)[1])
 addition = '''
 model: Project {

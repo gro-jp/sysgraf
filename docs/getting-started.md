@@ -113,3 +113,10 @@ The [task scenario example](examples/task-scenario.k) shows one board three time
 You can close the panel while generation runs and reopen it later. A server restart interrupts unfinished jobs; generate again to capture the current project. Older specifications remain available and are labeled when they describe an earlier saved revision. Downloads can retain unreviewed status if you prefer reviewing outside the app.
 
 The generator splits separate semantic records into bounded calls. A single scenario or record too large for its dependency-inclusive budget fails explicitly; split it before retrying. Raw KCL is retained as evidence, but this generator does not extract arbitrary native KCL checks. Specifications describe tests; they do not execute them.
+
+
+## Continue a modeling discussion
+
+Open the assistant and choose **Refine model**. Select the scope, describe the change and review the proposal. Apply or discard it before the next request in that discussion. Follow-ups include the earlier discussion and the current scoped model; a discarded proposal is not treated as an accepted design.
+
+The **Discussion** selector reopens saved requests and decisions after reload. **New discussion** starts a separate thread within the same project. An answer that needs no model changes is saved without an Apply action. If generation was interrupted by a server restart, the app reports it; submit a new request when ready. If the complete discussion and source exceed the context limit, narrow the scope or explicitly start a new discussion.
