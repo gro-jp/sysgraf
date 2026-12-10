@@ -6,6 +6,7 @@ mod projects;
 mod proposals;
 mod scenarios;
 pub mod scope;
+mod story_context;
 mod transactions;
 mod ui;
 use axum::{

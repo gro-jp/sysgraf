@@ -29,6 +29,7 @@ Write and run a failing test, implement the behavior, then refactor with checks 
 | Interview question contract, persistence, retry/interruption and stale acceptance | Rust tests with fixture Codex and real KCL |
 | ADR projections, complete alternatives, actual/free-text choices, stable IDs and bilingual export | Rust unit tests and Playwright decision review/download |
 | Story interview, reload, explicit acceptance, bilingual touch choices | Playwright and axe |
+| Catalog-first interview, context expansion/repetition/errors, source manifests, semantic boundaries and >2 MB unrelated source | Rust unit and subprocess integration tests |
 | Entry-screen automation, tab cleanup and reconnect initialization | Playwright browser-agent and offline tests |
 | Sequential versions and rollover | Python unit tests |
 | Documentation links and packaged startup | CI documentation validation and platform package smoke tests |

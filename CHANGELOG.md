@@ -2,6 +2,13 @@
 
 Versions are sequential release numbers, not semantic-version compatibility promises. Each entry describes what users can do differently and what still needs work.
 
+## v0.0.8 — 2026-12-11
+
+- Start story interviews with a compact model catalog; Codex retrieves relevant bounded-context source as needed instead of sending every module before the first question.
+- Retain revision-bound retrieval manifests alongside the complete interview and decisions. Inspect them through the existing interview API, CLI and MCP functions.
+- Reject non-expanding/unknown context requests and proposal changes or references outside retrieved contexts; preserve project metadata.
+- Limits: catalogs and expanded prompts still have a 2 MB cap, dynamic KCL may require all source, and local validation/indexing still operates on the full project. Story generation still proposes one new module.
+
 ## v0.0.7 — 2026-12-10
 
 - Follow authored scenarios in Swimlanes: repeat a screen, command or read model at multiple logical steps while retaining one shared domain concept.

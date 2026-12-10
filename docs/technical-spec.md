@@ -102,9 +102,11 @@ Prefix model and interview APIs with `/api/projects/{id}` in place of `/api`. Un
 
 An interview persists its story, locale, question/answers, status, version, generated source and captured revision. Status is `thinking`, `question`, `ready`, `failed` or `applied`. Answers/retries check the version to reject concurrent stale actions. Only one interview engine run per project is active at a time. An orphaned thinking record becomes a retryable interrupted failure when read after restart.
 
-The structured Codex response is either one bilingual question with 2–6 uniquely identified options (exactly one recommendation, every option has a reason), or a bilingual summary and one complete new KCL module. At least one answer is required before a proposal. The fixed app schema validates the combined source before preview. Applied records discard their compiled graph copy; authored source and interview decisions remain.
+The structured Codex response is an internal context request, one bilingual question with 2–6 uniquely identified options (exactly one recommendation, every option has a reason), or a bilingual summary and one complete new KCL module. At least one answer is required before a proposal. The fixed app schema validates the combined source before preview. Applied records discard their compiled graph copy; authored source and interview decisions remain.
 
-The interview prompt includes all source and prior answers, capped at 2 MB. This is an explicit current limitation. It uses the same 240-second subprocess boundary as refinement. No automatic write replay occurs after reconnect; UI engine/automation initialization retries when the network returns. Project URLs fall back to the cached generic workspace shell offline, then load only that project's saved snapshot.
+Interviews start with the app schema, a compact concept/scenario catalog and prior answers. Codex can return `kind: context` with distinct bounded-context IDs and empty question/options/source/summary. The engine retrieves their source and boundary dependencies before calling Codex again; these reads do not become user questions or decisions. A turn permits at most eight provider calls, and a context request must expand the selected set. Unknown context IDs fail explicitly.
+
+The interview stores `context_ids` and an append-only `context_history` of source revisions and manifests (included/omitted filenames, fallback and byte counts). Older records default to empty context fields. Each read is checkpointed while the interview remains thinking, so failure does not erase previous retrieval evidence. The prompt excludes prior compiled proposals and retrieval history. Dynamic ownership triggers explicit full-source fallback; serialized prompts remain capped at 2 MB without silent truncation. Full-project compilation and indexing still occur locally. Each provider call uses the same 240-second subprocess boundary as refinement. No automatic write replay occurs after reconnect; UI engine/automation initialization retries when the network returns. Project URLs fall back to the cached generic workspace shell offline, then load only that project's saved snapshot.
 
 ## Interview decisions and ADR projections
 
@@ -136,7 +138,7 @@ Editable modules include owners of focused concepts and their touching links. Bo
 
 The response is a summary and unique module/source changes (null deletes). Source permission checks and full-model semantic comparisons protect concepts outside the focus, including concepts sharing an editable module. The app-owned contract cannot be changed. Validation uses the original scope when drafts remove or move declarations. Accepted proposals include browser drafts and use atomic multi-module persistence. Jobs retain saved originals for review; applying clears only drafts matching the submitted or accepted source, preserving newer edits.
 
-Initial guided interviews continue to use their existing context/response protocol. Scoped refinement does not yet provide a persistent multi-turn conversation or complete KCL dependency analysis. See ADR 0013.
+Guided interviews now retrieve bounded-context source through the catalog-first protocol above. Story proposals still produce one new KCL module. Their compiled result must preserve project metadata and may alter or reference existing concepts only in requested contexts. Scoped refinement does not yet provide a persistent multi-turn conversation or complete KCL dependency analysis. See ADRs 0013 and 0015.
 
 ## Authored scenario contract
 
