@@ -144,3 +144,41 @@ test('scenario edit automation rejects invalid orders and exposes occurrence opt
   expect(after.model.scenarios.repeated_journey.transitions.display.to).toBe('before');
   expect(after.model.nodes).toEqual(snapshot.model.nodes);
 });
+
+
+test('occurrence descriptions are bilingual, editable and independent of shared concepts',async({page,request})=>{
+  const {id,base,snapshot}=await project(request);
+  await page.setViewportSize({width:390,height:844});
+  await page.goto(`/projects/${id}`);await page.waitForFunction(()=>window.sysgraf);
+  await page.evaluate(()=>window.sysgraf.call('browser_scenario',{value:'repeated_journey'}));
+  for(const step of ['before','submit']){
+    const form=await page.evaluate(value=>window.sysgraf.call('browser_step_edit_open',{id:'repeated_journey',value}),step);
+    const english=form.fields.find(field=>field.path.slice(-2).join('/')==='description/en');
+    const japanese=form.fields.find(field=>field.path.slice(-2).join('/')==='description/ja');
+    expect(english).toBeTruthy();expect(japanese).toBeTruthy();
+    await page.evaluate(args=>window.sysgraf.call('browser_card_edit_set',args),{id:english.id,value:`State for ${step} <script>literal</script>`});
+    await page.evaluate(args=>window.sysgraf.call('browser_card_edit_set',args),{id:japanese.id,value:`状態 ${step}`});
+    await page.evaluate(()=>window.sysgraf.call('browser_locale',{value:'ja-en'}));
+    expect(await page.locator('#model-edit-values textarea').evaluateAll(items=>items.map(item=>item.lang))).toEqual(['ja','en']);
+    expect((await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21aa']).analyze()).violations).toEqual([]);
+    await page.evaluate(()=>window.sysgraf.call('browser_card_edit_validate'));
+    expect((await (await request.get(base+'/workspace')).json()).model.scenarios.repeated_journey.steps[step]).toEqual(snapshot.model.scenarios.repeated_journey.steps[step]);
+    await page.evaluate(()=>window.sysgraf.call('browser_card_edit_save'));
+    await expect(page.locator(`[data-occurrence="${step}"]`)).toContainText(`状態 ${step}`);
+    await expect(page.locator(`[data-occurrence="${step}"]`)).toContainText('<script>literal</script>');
+  }
+  await page.reload();
+  await expect(page.locator('[data-occurrence="before"]')).toContainText('State for before');
+  const saved=await (await request.get(base+'/workspace')).json();
+  expect(saved.model.nodes).toEqual(snapshot.model.nodes);
+  expect(saved.model.links).toEqual(snapshot.model.links);
+  expect(saved.model.scenarios.repeated_journey.steps.after).toEqual(snapshot.model.scenarios.repeated_journey.steps.after);
+  expect(saved.model.scenarios.repeated_journey.steps.submit.description).toEqual({en:'State for submit <script>literal</script>',ja:'状態 submit'});
+  const form=await page.evaluate(()=>window.sysgraf.call('browser_step_edit_open',{id:'repeated_journey',value:'before'}));
+  for(const field of form.fields.filter(field=>field.path.at(-2)==='description'))await page.evaluate(id=>window.sysgraf.call('browser_card_edit_set',{id,value:''}),field.id);
+  await page.evaluate(()=>window.sysgraf.call('browser_card_edit_validate'));
+  await page.evaluate(()=>window.sysgraf.call('browser_card_edit_save'));
+  await expect(page.locator('[data-occurrence="before"]')).toContainText(snapshot.model.nodes.portal.description.en);
+  await expect(page.locator('[data-occurrence="submit"]')).toContainText('State for submit');
+
+});

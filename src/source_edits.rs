@@ -55,7 +55,8 @@ fn locate(
     expression: &NodeRef<Expr>,
     path: &[&str],
     found: &mut Vec<(usize, usize)>,
-    insertions: &mut Vec<(usize, String)>,
+    insertions: &mut Vec<(usize, String, usize)>,
+    optional_description: bool,
 ) -> Result<(), String> {
     if path.is_empty() {
         found.push((
@@ -65,7 +66,14 @@ fn locate(
         return Ok(());
     }
     match &expression.node {
-        Expr::Schema(schema) => locate(source, &schema.config, path, found, insertions)?,
+        Expr::Schema(schema) => locate(
+            source,
+            &schema.config,
+            path,
+            found,
+            insertions,
+            optional_description,
+        )?,
         Expr::Config(config) => {
             let mut owns_leaf = false;
             for entry in &config.items {
@@ -86,10 +94,14 @@ fn locate(
                         &path[keys.len()..],
                         found,
                         insertions,
+                        optional_description,
                     )?;
                 }
             }
-            if path.len() == 1 && !owns_leaf {
+            if !owns_leaf
+                && (path.len() == 1
+                    || (optional_description && path.len() == 2 && path[0] == "description"))
+            {
                 let close = offset(source, expression.end_line, expression.end_column)?
                     .checked_sub(1)
                     .ok_or("source_position")?;
@@ -104,9 +116,9 @@ fn locate(
                     } else {
                         format!(",\n{}", " ".repeat(key.column as usize))
                     };
-                    insertions.push((start, separator));
+                    insertions.push((start, separator, path.len()));
                 } else {
-                    insertions.push((close, String::new()));
+                    insertions.push((close, String::new(), path.len()));
                 }
             }
         }
@@ -126,6 +138,10 @@ pub(crate) fn set(
     let _guard = crate::model::EVALUATOR
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let optional_description = matches!(
+        path,
+        ["scenarios", _, "steps", _, "description", "en" | "ja"]
+    );
     let mut matches = Vec::new();
     let mut additions = Vec::new();
     for (file, source) in files {
@@ -147,13 +163,21 @@ pub(crate) fn set(
                     path,
                     &mut found,
                     &mut insertions,
+                    optional_description,
                 )?,
                 Stmt::Assign(assign)
                     if assign.targets.len() == 1
                         && assign.targets[0].node.name.node == "model"
                         && assign.targets[0].node.paths.is_empty() =>
                 {
-                    locate(source, &assign.value, path, &mut found, &mut insertions)?
+                    locate(
+                        source,
+                        &assign.value,
+                        path,
+                        &mut found,
+                        &mut insertions,
+                        optional_description,
+                    )?
                 }
                 _ => {}
             }
@@ -165,10 +189,17 @@ pub(crate) fn set(
         if additions.len() != 1 {
             return Err("edit_ambiguous".into());
         }
-        let (file, (position, separator)) = &additions[0];
+        let (file, (position, separator, depth)) = &additions[0];
         let file = *file;
         let mut result = files.clone();
-        let key = crate::model::literal(&Value::String(path[path.len() - 1].into()));
+        let key = crate::model::literal(&Value::String(path[path.len() - depth].into()));
+        let nested;
+        let value = if *depth == 2 {
+            nested = serde_json::json!({path[path.len() - 1]: value});
+            &nested
+        } else {
+            value
+        };
         let value = crate::model::literal(value);
         result
             .get_mut(file)
@@ -205,6 +236,74 @@ mod tests {
             ("domain.k".into(),"# Keep this comment\nmodel: Project {nodes: {\"node-a\": {name: {ja: \"前\", en: \"Before\"}, properties: {note: \"keep\"}}}}\n# And this comment\n".into()),
             ("other.k".into(),"# Unrelated authored source\n".into()),
         ])
+    }
+    #[test]
+    fn inserts_optional_step_description_without_rewriting_other_fields() {
+        let source = "# keep\nmodel: Project {scenarios: {journey: {steps: {before: {node: \"screen\", order: 1}}}}}\n";
+        let before = BTreeMap::from([("journey.k".into(), source.into())]);
+        let after = set(
+            &before,
+            &[
+                "scenarios",
+                "journey",
+                "steps",
+                "before",
+                "description",
+                "ja",
+            ],
+            &json!("入力画面"),
+        )
+        .unwrap();
+        assert_eq!(
+            after["journey.k"].replacen("\"description\": {\"ja\": \"入力画面\"}, ", "", 1),
+            source
+        );
+        let both = set(
+            &after,
+            &[
+                "scenarios",
+                "journey",
+                "steps",
+                "before",
+                "description",
+                "en",
+            ],
+            &json!("Input screen"),
+        )
+        .unwrap();
+        assert!(both["journey.k"].contains("入力画面"));
+        assert!(both["journey.k"].contains("Input screen"));
+        assert!(
+            set(
+                &before,
+                &[
+                    "scenarios",
+                    "journey",
+                    "steps",
+                    "missing",
+                    "description",
+                    "en"
+                ],
+                &json!("No")
+            )
+            .is_err()
+        );
+        let dynamic = BTreeMap::from([("journey.k".into(), "labels = {en: \"Keep\"}\nmodel: Project {scenarios: {journey: {steps: {before: {description: labels}}}}}".into())]);
+        assert!(
+            set(
+                &dynamic,
+                &[
+                    "scenarios",
+                    "journey",
+                    "steps",
+                    "before",
+                    "description",
+                    "en"
+                ],
+                &json!("No")
+            )
+            .is_err()
+        );
     }
     #[test]
     fn adds_missing_leaf_to_literal_parent_without_reformatting() {

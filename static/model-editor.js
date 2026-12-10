@@ -119,11 +119,11 @@ export function open(context,id,targetKind='node',scope='') {
     const options=kind==='transition'?Object.entries(base.model.scenarios[scope].steps).map(([id,step])=>[id,`${step.order} · ${label(base.model.nodes[step.node].name)} · ${id}`]):Object.entries(base.model.nodes).map(([id,node])=>[id,`${label(node.name)} · ${id}`]);
     for(const key of ['from','to'])field(values,kind==='transition'?['scenarios',scope,'transitions',id,key]:['links',id,key],t(`${key}_${kind==='transition'?'occurrence':'element'}`),node[key],false,null,options);
   }
-  for(const key of kind==='step'?[]:['link','transition'].includes(kind)?['label']:['name','description']){
+  for(const key of kind==='step'?['description']:['link','transition'].includes(kind)?['label']:['name','description']){
     const group=document.createElement('div');group.className='model-edit-languages';values.append(group);
     for(const lang of languages){
       const column=document.createElement('div');column.dataset.lang=lang;group.append(column);
-      field(column,kind==='transition'?['scenarios',scope,'transitions',id,key,lang]:[kind==='link'?'links':'nodes',id,key,lang],`${t(key==='label'?'relationship_label':key)} · ${lang==='en'?'English':'日本語'}`,node[key]?.[lang],key==='description',lang);
+      field(column,['step','transition'].includes(kind)?['scenarios',scope,kind==='step'?'steps':'transitions',id,key,lang]:[kind==='link'?'links':'nodes',id,key,lang],`${t(key==='label'?'relationship_label':key)} · ${lang==='en'?'English':'日本語'}`,node[key]?.[lang],key==='description',lang);
     }
   }
   for(const [key,value] of Object.entries(kind==='node'?node.properties||{}:{}))field(properties,['nodes',id,'properties',key],key,value);

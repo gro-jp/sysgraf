@@ -83,7 +83,7 @@ Client configuration formats differ; the process command is always `sgf mcp`. It
 | Language order | `browser_locale` | `value`: `en`, `ja`, `en-ja`, `ja-en` |
 | Focus/filter | `browser_context`, `browser_intent`, `browser_search` | `value`: context ID (`all` supported), intent ID (empty clears), search text |
 | Open relationship form | `browser_relationship_edit_open` | Link ID in `value`; shared `browser_card_edit_*` controls operate on the form |
-| Open scenario form | `browser_step_edit_open`, `browser_transition_edit_open` | Scenario ID in `id`, occurrence/transition ID in `value`; shared form controls apply |
+| Open scenario form | `browser_step_edit_open`, `browser_transition_edit_open` | Scenario ID in `id`, occurrence/transition ID in `value`; shared form controls apply, including bilingual occurrence descriptions |
 | Open/read card form | `browser_card_edit_open`, `browser_card_edit_state` | Node ID in `value` / none |
 | Edit card form | `browser_card_edit_set`, `browser_card_edit_property` | Field ID from form state and `value` / new property key in `id` and `value` |
 | Validate/save/close card form | `browser_card_edit_validate`, `browser_card_edit_save`, `browser_card_edit_close` | None; saving requires validation after the last edit |
