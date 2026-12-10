@@ -2,6 +2,11 @@
 
 Versions are sequential release numbers, not semantic-version compatibility promises. Each entry describes what users can do differently and what still needs work.
 
+## v0.0.18 — 2026-12-11
+
+- Store structured Given/When/Then behavior expectations in KCL, with validated context/intent ownership and concept/scenario references. Inspect cases beside related concepts in all four language modes, including offline.
+- Carry case dependencies into scoped refinement and specification exports. CLI/MCP/WebMCP share the same source operations and browser disclosure controls. Cases describe proposed or agreed expectations; they are not executed tests, and typed fixtures/code generation remain unfinished.
+
 ## v0.0.17 — 2026-12-11
 
 - Model value objects, external systems and event handlers as distinct DDD roles in all views and language modes. Handlers require an incoming domain event; subscriptions remain ordinary shared graph links. The legend follows the types actually visible in the selected view and filters.

@@ -45,6 +45,7 @@ fn kind(reference: &Reference, languages: &[&str]) -> String {
         ReferenceKind::Node => ("Concept", "概念"),
         ReferenceKind::Link => ("Relationship", "関係"),
         ReferenceKind::Scenario => ("Scenario", "シナリオ"),
+        ReferenceKind::Behavior => ("Behavior case", "振る舞いケース"),
         ReferenceKind::Decision => ("Decision", "意思決定"),
         ReferenceKind::Module => ("KCL module", "KCLモジュール"),
     };
@@ -181,6 +182,7 @@ pub fn markdown(
                     ReferenceKind::Node => &source.model["nodes"][&reference.id],
                     ReferenceKind::Link => &source.model["links"][&reference.id],
                     ReferenceKind::Scenario => &source.model["scenarios"][&reference.id],
+                    ReferenceKind::Behavior => &source.model["behaviors"][&reference.id],
                     ReferenceKind::Decision => source
                         .decisions
                         .iter()

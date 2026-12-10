@@ -60,7 +60,7 @@ pub(crate) fn build(
             )
         })
         .collect::<BTreeMap<_, _>>();
-    let reference_catalog = json!({"name":model["name"],"contexts":model["contexts"],"nodes":nodes,"scenarios":scenarios});
+    let reference_catalog = json!({"name":model["name"],"contexts":model["contexts"],"nodes":nodes,"scenarios":scenarios,"behaviors":crate::behaviors::catalog(model)});
     let selected = included
         .iter()
         .map(|name| {
@@ -109,7 +109,7 @@ pub(crate) fn check_proposal(
             .is_none_or(|node| node["context"].as_str().is_some_and(&readable))
     };
     for field in old.keys().chain(new.keys()).collect::<BTreeSet<_>>() {
-        if !["nodes", "links", "contexts", "scenarios"].contains(&field.as_str()) {
+        if !["nodes", "links", "contexts", "scenarios", "behaviors"].contains(&field.as_str()) {
             if old.get(field) != new.get(field) {
                 return Err(format!("scope_escape: {field}"));
             }
@@ -140,6 +140,18 @@ pub(crate) fn check_proposal(
                         ["from", "to"]
                             .iter()
                             .all(|key| link[key].as_str().is_some_and(&node_readable))
+                    }),
+                "behaviors" => [left.get(id), right.get(id)]
+                    .into_iter()
+                    .flatten()
+                    .all(|case| {
+                        case["context"].as_str().is_some_and(&readable)
+                            && case["intent"].as_str().is_some_and(&node_readable)
+                            && case["nodes"].as_array().is_some_and(|nodes| {
+                                nodes
+                                    .iter()
+                                    .all(|id| id.as_str().is_some_and(&node_readable))
+                            })
                     }),
                 "scenarios" => {
                     [left.get(id), right.get(id)]

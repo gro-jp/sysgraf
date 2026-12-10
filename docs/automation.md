@@ -153,3 +153,9 @@ Use `refinement_create` to obtain a discussion ID, then pass it as `conversation
 `browser_refinement_new` starts a blank discussion in the current tab without generating anything. `browser_refinement_open` takes an `id`, restores its transcript and previews any ready proposal. `browser_state.conversation` reports the selected discussion. These same operations are available through `sgf`, MCP and WebMCP; starting a new discussion does not discard proposals in other discussions.
 
 Screen sketches use the same edit operations. For example, `["nodes", "board", "sketch", "elements", "0", "value", "ja"]` edits the first literal element's Japanese example. Occurrence paths begin `["scenarios", scenarioId, "steps", stepId, "sketch"]`. Index segments must be canonical zero-based decimals. Only literal object lists are addressable: comprehensions, unpacking and computed entries require source editing. A missing element `value` map may be inserted into an unambiguously owned literal element. `browser_card_edit_open` and `browser_step_edit_open` expose sketch fields through the existing form state and set/validate/save tools; there is no separate sketch store or command surface.
+
+### Behavior expectations
+
+`model_get` includes `model.behaviors`. Author cases through the existing revision-checked module/change-set tools; direct paths such as `["behaviors", "add_task", "when", "en"]` use the existing targeted edit API. These operations remain available through `sgf` and MCP.
+
+`browser_behavior_open` takes a case ID in `value`, selects its owning intent when needed, and expands the case in the inspector. `browser_behavior_close` collapses a visible case. `browser_state.behaviors` lists case IDs and `openBehaviors` lists expanded cases in the current inspector. Native WebMCP and the acknowledged browser bridge use the same actions. The offline UI remains readable; the server-backed automation bridge requires connectivity.

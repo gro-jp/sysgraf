@@ -47,6 +47,8 @@ let graph,
   scenarioControls,
   graphModule,
   projectionModule,
+
+  behaviorModule,
   editor,
   modelEditor,
   interviews,
@@ -288,6 +290,7 @@ export function render() {
         ),
       );
     if(Object.values(diff.scenarios).some(ids=>ids.length))$('#proposal-count').textContent+=' · '+t('scenario_changes',Object.fromEntries(Object.entries(diff.scenarios).map(([key,ids])=>[key,ids.length])));
+    if(Object.values(diff.behaviors).some(ids=>ids.length))$('#proposal-count').textContent+=' · '+t('behavior_changes',Object.fromEntries(Object.entries(diff.behaviors).map(([key,ids])=>[key,ids.length])));
     $("#apply-proposal").disabled = !state.proposal.id;
   }
   document.body.classList.toggle("offline", state.offline);
@@ -415,7 +418,7 @@ function renderDetails() {
       ? pd
       : element("p", "", t("no_properties")),
   );
-  body.append(props);
+  body.append(props,behaviorModule.renderCases(state.model,state.selected));
   const links = element("div", "detail-section");
   links.append(element("h4", "", t("relationships")));
   for (const [linkId,l] of Object.entries(state.model.links).filter(
@@ -623,6 +626,8 @@ async function start() {
   state.view=VIEWS.includes(savedView)?savedView:'graph';
   graphModule = await import("./graph.js");
   projectionModule = await import("./projections.js");
+
+  behaviorModule = await import("./behaviors.js");
   graph = graphModule.createGraph({ onSelect: select });
   const swimlaneModule=await import("./swimlanes.js");
   swimlanes=swimlaneModule.createSwimlanes({onSelect:select});
@@ -839,6 +844,12 @@ export async function control(args) {
     case 'search': requireValue(typeof value==='string');$('#search').value=value;$('#search').dispatchEvent(new Event('input'));break;
     case 'select': requireValue(Object.hasOwn(state.model.nodes,value));select(value);break;
     case 'details_close': $('#close-details').click();break;
+    case 'behavior_open': {
+      const item=state.model.behaviors?.[value];requireValue(Boolean(item));
+      if(!behaviorModule.casesForNode(state.model,state.selected).some(([id])=>id===value))select(item.intent);
+      behaviorModule.setExpanded(value,true);break;
+    }
+    case 'behavior_close':requireValue(behaviorModule.casesForNode(state.model,state.selected).some(([id])=>id===value));behaviorModule.setExpanded(value,false);break;
     case 'view': requireValue(VIEWS.includes(value));$(`#${value}-tab`).click();break;
     case 'scenario': scenarioControls.select(value);break;
     case 'tree_expand': requireValue(state.view==='tree'&&['true','false'].includes(value));collections.expand(value==='true',args.id);break;
@@ -883,5 +894,5 @@ export async function control(args) {
   return viewState();
 }
 export function viewState() {
-  return {project:projectId,scenario:state.scenario,scenarios:Object.keys(state.model?.scenarios||{}),scope:refinement?.scope??null,conversation:refinement?.conversations.id??null,locale,context:state.context,intent:state.intent,search:state.search,selected:state.selected,file:state.file,revision:state.snapshot?.revision,proposal:state.proposal?.id??null,view:state.view,treeGroups:state.view==='tree'?collections.groups():[],offline:state.offline,sourceOpen:$('#source-dialog').open,chatOpen:!$('#chat-panel').hidden};
+  return {behaviors:Object.keys(state.model?.behaviors||{}),openBehaviors:[...document.querySelectorAll('[data-behavior-id][open]')].map(item=>item.dataset.behaviorId),project:projectId,scenario:state.scenario,scenarios:Object.keys(state.model?.scenarios||{}),scope:refinement?.scope??null,conversation:refinement?.conversations.id??null,locale,context:state.context,intent:state.intent,search:state.search,selected:state.selected,file:state.file,revision:state.snapshot?.revision,proposal:state.proposal?.id??null,view:state.view,treeGroups:state.view==='tree'?collections.groups():[],offline:state.offline,sourceOpen:$('#source-dialog').open,chatOpen:!$('#chat-panel').hidden};
 }

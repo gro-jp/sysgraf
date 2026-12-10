@@ -14,6 +14,7 @@ pub enum ReferenceKind {
     Node,
     Link,
     Scenario,
+    Behavior,
     Decision,
     Module,
 }
@@ -130,7 +131,11 @@ pub fn source_catalog(
         ("nodes", ReferenceKind::Node),
         ("links", ReferenceKind::Link),
         ("scenarios", ReferenceKind::Scenario),
+        ("behaviors", ReferenceKind::Behavior),
     ] {
+        if key == "behaviors" && model.get(key).is_none() {
+            continue;
+        }
         let entries = model[key].as_object().ok_or("spec_source")?;
         for id in entries.keys() {
             if id.is_empty() {
@@ -400,7 +405,7 @@ pub struct Generated {
 pub fn response_schema() -> Value {
     use serde_json::json;
     let text = json!({"type":"object","additionalProperties":false,"required":["en","ja"],"properties":{"en":{"type":"string"},"ja":{"type":"string"}}});
-    let reference = json!({"type":"object","additionalProperties":false,"required":["kind","id"],"properties":{"kind":{"type":"string","enum":["context","node","link","scenario","decision","module"]},"id":{"type":"string"}}});
+    let reference = json!({"type":"object","additionalProperties":false,"required":["kind","id"],"properties":{"kind":{"type":"string","enum":["context","node","link","scenario","behavior","decision","module"]},"id":{"type":"string"}}});
     let section = json!({"type":"object","additionalProperties":false,"required":["id","kind","status","title","content","sources"],"properties":{
         "id":{"type":"string"},"kind":{"type":"string","enum":["requirements","architecture","data","api","ui","events","behavior_tests","open_questions"]},
         "status":{"type":"string","enum":["source_based","proposed"]},"title":text,"content":text,"sources":{"type":"array","items":reference}

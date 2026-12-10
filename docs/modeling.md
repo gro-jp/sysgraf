@@ -69,3 +69,13 @@ The [shipping example](examples/shipping-events.k) connects **Shipment requested
 A scoped handler edit retrieves the subscribed event as read-only context without granting permission to edit it. Specification batches for handlers include their subscription links and source events, even when the project is split into smaller generation calls.
 
 ![Bilingual value object, external system and event handler cards with a legend of visible types](screenshots/ddd-roles.png)
+
+## Behavior expectations
+
+Add [task-behaviors.k](examples/task-behaviors.k) alongside [task-scenario.k](examples/task-scenario.k) in a new project. Select **Manage my tasks** or a referenced command, then open a case under **Behavior cases** in the inspector. English and Japanese follow the selected single/bilingual language mode. The cases remain viewable offline.
+
+`model.behaviors` maps stable IDs to `BehaviorCase` records. Each case declares its owning `context` and `intent`, `nodes`, optional `scenarios`, `level` (`acceptance`, `unit`, `integration`), `status` (`proposed`, `accepted`), localized `name`/`description`, a nonempty `given` list, one localized `when`, and a nonempty `then` list. Referenced scenarios must share the owning intent; referenced concepts may cross context boundaries. Acceptance means agreement with the expectation, never a passing test result.
+
+Author and refine cases with the source editor, Codex or shared source/edit tools. The inspector currently reads cases; dedicated case-edit forms and typed fixtures remain future work. Specification exports preserve cases as cited source records together with their owning context, intent, concepts and scenarios. Interview ADRs are captured separately in the same export; case-to-ADR identifiers are not yet modeled.
+
+![Bilingual Given/When/Then behavior cases beside their domain concepts](screenshots/behaviors.png)

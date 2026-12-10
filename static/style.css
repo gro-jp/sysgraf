@@ -1679,3 +1679,13 @@ dialog::backdrop {
 .value_object { --node-bg:#f8efd8; --node-border:#d5bc72; --node-ink:#604b18; }
 .external_system { --node-bg:#e8eef3; --node-border:#a8bac8; --node-ink:#324f63; }
 .event_handler { --node-bg:#ede7f8; --node-border:#b4a0d5; --node-ink:#50316f; }
+
+.behavior-case {border:1px solid var(--line);border-radius:8px;margin-block:12px;padding:12px;overflow-wrap:anywhere;}
+.behavior-case summary {cursor:pointer;min-height:44px;align-content:center;}
+.behavior-columns {display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:12px;}
+.behavior-content {grid-auto-flow:row;row-gap:0;}
+.behavior-column {display:contents;}
+.behavior-column > * {grid-column:var(--behavior-column);min-width:0;}
+.behavior-column + .behavior-column > * {border-inline-start:1px solid var(--line);padding-inline-start:12px;}
+.behavior-column h5 {font-size:inherit;margin-block:16px 6px;}
+.behavior-column ol {padding-inline-start:20px;}

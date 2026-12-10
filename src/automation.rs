@@ -13,6 +13,8 @@ pub const ACTIONS: &[&str] = &[
     "search",
     "select",
     "details_close",
+    "behavior_open",
+    "behavior_close",
     "card_edit_open",
     "relationship_edit_open",
     "step_edit_open",
@@ -542,6 +544,14 @@ pub fn catalog() -> Vec<Value> {
             "fit" => ("Fit visible graph into canvas.", vec![]),
             "source_close" => ("Close source/history dialogs.", vec![]),
             "details_close" => ("Close element inspector and clear selection.", vec![]),
+            "behavior_open" => (
+                "Select a behavior case's owning intent and expand the case identified by value in the inspector. Expectations are not test execution results.",
+                vec!["value"],
+            ),
+            "behavior_close" => (
+                "Collapse a visible behavior case identified by value in the inspector.",
+                vec!["value"],
+            ),
             "chat_open" => ("Open assistant panel.", vec![]),
             "chat_close" => ("Close assistant panel.", vec![]),
             "decisions_open" => (

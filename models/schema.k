@@ -51,6 +51,24 @@ schema Scenario:
     steps: {str:ScenarioStep}
     transitions: {str:DomainLink}
 
+schema BehaviorCase:
+    name: Text
+    description: Text
+    context: str
+    intent: str
+    nodes: [str]
+    scenarios: [str] = []
+    level: "acceptance" | "unit" | "integration"
+    status: "proposed" | "accepted" = "proposed"
+    given: [Text]
+    when: Text
+    then: [Text]
+    check:
+        1 <= len(nodes) <= 128
+        len(scenarios) <= 32
+        1 <= len(given) <= 32
+        1 <= len(then) <= 32
+
 schema Project:
     version: 1
     name: Text
@@ -59,3 +77,4 @@ schema Project:
     nodes: {str:DomainNode}
     links: {str:DomainLink}
     scenarios: {str:Scenario} = {}
+    behaviors: {str:BehaviorCase} = {}
