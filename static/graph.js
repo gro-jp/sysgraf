@@ -41,6 +41,7 @@ export function diffModels(before, after) {
     nodes: diff(before.nodes, after.nodes),
     links: diff(before.links, after.links),
     scenarios: diff(before.scenarios, after.scenarios),
+    behaviors: diff(before.behaviors, after.behaviors),
   };
 }
 export function cardMetrics(mode = "en") {

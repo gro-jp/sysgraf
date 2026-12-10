@@ -39,3 +39,5 @@ ADRs record choices, alternatives, and consequences. Current mechanics belong in
 - [0021 — Validated whole-workspace model cache](0021-validated-model-cache.md)
 
 - [0022 — Explicit DDD roles](0022-explicit-ddd-roles.md)
+
+- [0023 — Structured behavior cases](0023-structured-behavior-cases.md)

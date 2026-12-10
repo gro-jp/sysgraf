@@ -11,6 +11,8 @@ pub struct Module {
     pub links: BTreeSet<String>,
     pub contexts: BTreeSet<String>,
     pub scenarios: BTreeSet<String>,
+    #[serde(default)]
+    pub behaviors: BTreeSet<String>,
     pub project: bool,
     pub opaque: bool,
 }
@@ -31,6 +33,8 @@ pub struct Plan {
     pub omitted: Vec<String>,
     pub focus_nodes: Vec<String>,
     pub focus_scenarios: Vec<String>,
+    #[serde(default)]
+    pub focus_behaviors: Vec<String>,
     pub scenario_intents: BTreeSet<String>,
     pub neighboring_nodes: Vec<String>,
     pub fallback: bool,
@@ -84,6 +88,7 @@ fn record(schema: &SchemaExpr, module: &mut Module) {
             "links" => &mut module.links,
             "contexts" => &mut module.contexts,
             "scenarios" => &mut module.scenarios,
+            "behaviors" => &mut module.behaviors,
             "version" | "name" | "description" => {
                 module.project = true;
                 continue;
@@ -187,6 +192,36 @@ pub fn plan(files: &Files, model: &Value, index: &Index, target: Request) -> Res
         }
         _ => return Err("scope_target".into()),
     }
+    let empty_behaviors = serde_json::Map::new();
+    let behaviors = model["behaviors"].as_object().unwrap_or(&empty_behaviors);
+    let focused_behaviors: BTreeSet<String> = behaviors
+        .iter()
+        .filter(|(id, case)| match target.kind.as_str() {
+            "project" => true,
+            "context" => case["context"] == target.id,
+            "intent" => case["intent"] == target.id,
+            "module" => index.modules[&target.id].behaviors.contains(*id),
+            "node" => {
+                case["intent"] == target.id
+                    || case["nodes"]
+                        .as_array()
+                        .is_some_and(|nodes| nodes.iter().any(|id| id == &target.id))
+            }
+            _ => false,
+        })
+        .map(|(id, _)| id.clone())
+        .collect();
+    let behavior_scenarios: BTreeSet<String> = focused_behaviors
+        .iter()
+        .flat_map(|id| {
+            behaviors[id]["scenarios"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+                .map(str::to_owned)
+        })
+        .collect();
     let empty_scenarios = serde_json::Map::new();
     let scenarios = model["scenarios"].as_object().unwrap_or(&empty_scenarios);
     let focused_scenarios: BTreeSet<String> = scenarios
@@ -215,7 +250,7 @@ pub fn plan(files: &Files, model: &Value, index: &Index, target: Request) -> Res
             .filter(|id| nodes[*id]["kind"] == "intent")
             .cloned(),
     );
-    let related_scenarios: BTreeSet<String> = scenarios
+    let mut related_scenarios: BTreeSet<String> = scenarios
         .iter()
         .filter(|(_, scenario)| {
             scenario["steps"].as_object().is_some_and(|steps| {
@@ -226,8 +261,22 @@ pub fn plan(files: &Files, model: &Value, index: &Index, target: Request) -> Res
         })
         .map(|(id, _)| id.clone())
         .collect();
+    related_scenarios.extend(behavior_scenarios.iter().cloned());
     let mut neighbors = BTreeSet::new();
-    for id in &focused_scenarios {
+    for id in &focused_behaviors {
+        let case = &behaviors[id];
+        neighbors.extend(
+            case["nodes"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+                .chain(case["intent"].as_str())
+                .filter(|id| !focus.contains(*id))
+                .map(str::to_owned),
+        );
+    }
+    for id in focused_scenarios.iter().chain(behavior_scenarios.iter()) {
         let scenario = &scenarios[id];
         if let Some(intent) = scenario["intent"]
             .as_str()
@@ -285,11 +334,13 @@ pub fn plan(files: &Files, model: &Value, index: &Index, target: Request) -> Res
                     || !module.nodes.is_disjoint(&focus)
                     || !module.links.is_disjoint(&related_links)
                     || !module.scenarios.is_disjoint(&focused_scenarios)
+                    || !module.behaviors.is_disjoint(&focused_behaviors)
             }
             _ => {
                 !module.nodes.is_disjoint(&focus)
                     || !module.links.is_disjoint(&related_links)
                     || !module.scenarios.is_disjoint(&focused_scenarios)
+                    || !module.behaviors.is_disjoint(&focused_behaviors)
             }
         };
         if owned {
@@ -329,6 +380,16 @@ pub fn plan(files: &Files, model: &Value, index: &Index, target: Request) -> Res
     {
         return Err("scope_unresolved".into());
     }
+    if target.kind != "project"
+        && focused_behaviors.iter().any(|id| {
+            !index
+                .modules
+                .values()
+                .any(|module| module.behaviors.contains(id))
+        })
+    {
+        return Err("scope_unresolved".into());
+    }
     let source_bytes = editable
         .iter()
         .chain(read_only.iter())
@@ -355,6 +416,7 @@ pub fn plan(files: &Files, model: &Value, index: &Index, target: Request) -> Res
     Ok(Plan {
         context_ids,
         focus_scenarios: focused_scenarios.into_iter().collect(),
+        focus_behaviors: focused_behaviors.into_iter().collect(),
         scenario_intents,
         project_fields,
         target,
@@ -481,10 +543,62 @@ pub fn check_proposal(
             }
         }
     }
+    let empty_behaviors = serde_json::Map::new();
+    let old_behaviors = before["behaviors"].as_object().unwrap_or(&empty_behaviors);
+    let new_behaviors = after["behaviors"].as_object().unwrap_or(&empty_behaviors);
+    for id in old_behaviors
+        .keys()
+        .chain(new_behaviors.keys())
+        .collect::<BTreeSet<_>>()
+    {
+        let old = old_behaviors.get(id);
+        let new = new_behaviors.get(id);
+        if old == new {
+            continue;
+        }
+        if old.is_some() && !plan.focus_behaviors.contains(id) {
+            return Err(format!("scope_escape: behaviors/{id}"));
+        }
+        if let Some(case) = new {
+            let context = case["context"].as_str().ok_or("invalid_model")?;
+            let intent = case["intent"].as_str().ok_or("invalid_model")?;
+            let references_focus = case["nodes"].as_array().is_some_and(|nodes| {
+                nodes
+                    .iter()
+                    .any(|id| id.as_str().is_some_and(|id| affected.contains(id)))
+            });
+            let ownership_preserved = old.is_none_or(|old| {
+                old["context"] == case["context"] && old["intent"] == case["intent"]
+            });
+            let target_allowed = match plan.target.kind.as_str() {
+                "intent" => intent == plan.target.id,
+                "node" => references_focus || intent == plan.target.id,
+                "module" => {
+                    plan.focus_behaviors.contains(id)
+                        || plan
+                            .focus_behaviors
+                            .iter()
+                            .any(|id| old_behaviors[id]["intent"] == intent)
+                        || plan.scenario_intents.contains(intent)
+                        || references_focus
+                }
+                "context" => context == plan.target.id,
+                _ => false,
+            };
+            let case_context = plan.context_ids.contains(context)
+                || plan
+                    .focus_behaviors
+                    .iter()
+                    .any(|id| old_behaviors[id]["context"] == context);
+            if !case_context || !ownership_preserved || !target_allowed {
+                return Err(format!("scope_escape: behaviors/{id}"));
+            }
+        }
+    }
     let old = before.as_object().ok_or("invalid_model")?;
     let new = after.as_object().ok_or("invalid_model")?;
     for field in old.keys().chain(new.keys()).collect::<BTreeSet<_>>() {
-        if !["nodes", "links", "contexts", "scenarios"].contains(&field.as_str())
+        if !["nodes", "links", "contexts", "scenarios", "behaviors"].contains(&field.as_str())
             && old.get(field) != new.get(field)
             && !plan.project_fields
         {

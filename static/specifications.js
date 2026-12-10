@@ -20,7 +20,7 @@ export function create({api,state,toast}){
     const source=bundle?.source;if(!source)return '';
     if(reference.kind==='module')return source.files[reference.id];
     if(reference.kind==='decision')return source.decisions.find(item=>item.id===reference.id);
-    const collection={context:'contexts',node:'nodes',link:'links',scenario:'scenarios'}[reference.kind];
+    const collection={context:'contexts',node:'nodes',link:'links',scenario:'scenarios',behavior:'behaviors'}[reference.kind];
     return source.model[collection]?.[reference.id];
   }
   function showEvidence(value){
