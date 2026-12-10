@@ -123,6 +123,7 @@ pub async fn projects() -> Markup {
                                 button #create-project .primary type="submit" {(t("create_project","Create project"))}
                             }
                             p #project-error role="alert" {}
+                            p #project-status role="status" aria-live="polite" {}
                         }
                     }
                 }

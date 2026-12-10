@@ -375,6 +375,7 @@ pub(crate) async fn apply(app: &App, id: &str) -> Result<Snapshot> {
     let _guard = app.writes.lock().await;
     let mut session = read(app, id).await?;
     session.status = "applied".into();
+    session.model = None;
     session.version += 1;
     write(app, &session).await?;
     Ok(saved)
@@ -545,6 +546,10 @@ mod tests {
             "applied"
         );
         assert!(apply(&app, &current.id).await.is_err());
+        assert!(
+            super::get(&app, &current.id).await.unwrap().model.is_none(),
+            "Applied interviews must not retain complete project graph snapshots"
+        );
         let reopened = projects::resolve(&base, &project.id).await.unwrap();
         assert_eq!(
             super::get(&reopened, &current.id)
@@ -554,5 +559,111 @@ mod tests {
                 .len(),
             1
         );
+    }
+    #[tokio::test]
+    async fn failed_and_interrupted_interviews_can_resume_and_stale_proposals_cannot_apply() {
+        use crate::*;
+        async fn settled(app: &App, id: &str) -> Interview {
+            for _ in 0..300 {
+                let value = super::get(app, id).await.unwrap();
+                if value.status != "thinking" {
+                    return value;
+                }
+                tokio::time::sleep(Duration::from_millis(30)).await;
+            }
+            panic!("Interview did not finish");
+        }
+        let temp = tempfile::tempdir().unwrap();
+        let source = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        let base = App {
+            root: temp.path().into(),
+            cue: source.join(".tools/cue"),
+            codex: temp.path().join("missing-codex"),
+            process_timeout: Duration::from_secs(10),
+            jobs: Default::default(),
+            writes: Default::default(),
+            bridge: Default::default(),
+            projects: Default::default(),
+            project_home: None,
+            interview_jobs: Default::default(),
+        };
+        let project = projects::create(
+            &base,
+            projects::ProjectInput {
+                name: "Recovery".into(),
+                description: String::new(),
+            },
+        )
+        .await
+        .unwrap();
+        let mut app = projects::resolve(&base, &project.id).await.unwrap();
+        let before = snapshot(&app).await.unwrap();
+        let started = start(
+            &app,
+            StoryInput {
+                story: "Book an appointment".into(),
+                locale: "ja-en".into(),
+            },
+        )
+        .await
+        .unwrap();
+        let failed = settled(&app, &started.id).await;
+        assert_eq!(failed.status, "failed");
+        assert_eq!(failed.error, "codex_unavailable");
+        assert_eq!(snapshot(&app).await.unwrap().revision, before.revision);
+        app.codex = source.join("tests/fixtures/interview_codex.py");
+        retry(
+            &app,
+            &failed.id,
+            RetryInput {
+                version: failed.version,
+            },
+        )
+        .await
+        .unwrap();
+        let mut question = settled(&app, &failed.id).await;
+        assert_eq!(question.status, "question");
+        // Reproduce persisted in-flight state left behind by a process restart.
+        question.status = "thinking".into();
+        write(&app, &question).await.unwrap();
+        let interrupted = super::get(&app, &question.id).await.unwrap();
+        assert_eq!(interrupted.status, "failed");
+        assert_eq!(interrupted.error, "interview_interrupted");
+        retry(
+            &app,
+            &interrupted.id,
+            RetryInput {
+                version: interrupted.version,
+            },
+        )
+        .await
+        .unwrap();
+        let question = settled(&app, &interrupted.id).await;
+        answer(
+            &app,
+            &question.id,
+            AnswerInput {
+                version: question.version,
+                answer: "Patients can book for themselves.".into(),
+                option: None,
+            },
+        )
+        .await
+        .unwrap();
+        let ready = settled(&app, &question.id).await;
+        assert_eq!(ready.status, "ready");
+        persist(
+            &app,
+            Edit {
+                file: "other.cue".into(),
+                source: "package architecture\nmodel: {}".into(),
+                revision: before.revision,
+            },
+        )
+        .await
+        .unwrap();
+        assert_eq!(apply(&app, &ready.id).await.err().unwrap().1, "conflict");
+        assert!(!read_files(&app).await.unwrap().contains_key(&ready.file));
+        assert_eq!(super::get(&app, &ready.id).await.unwrap().status, "ready");
     }
 }

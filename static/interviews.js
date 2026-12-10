@@ -1,4 +1,4 @@
-import {locale} from './i18n.js';
+import {locale,languages} from './i18n.js';
 const $=selector=>document.querySelector(selector);
 const el=(tag,text='',className='')=>{const node=document.createElement(tag);node.textContent=text;node.className=className;return node;};
 export async function create(ctx){
@@ -10,7 +10,8 @@ export async function create(ctx){
     $('.assistant-intro p').textContent=ctx.t(active?'interview_intro':'assistant_intro');
     $('label[for="chat-input"]').textContent=ctx.t(active?(session?.status==='question'?'your_answer':'your_story'):'your_change');
     $('#send-chat').textContent=ctx.t(active?(session?.status==='question'?'send_answer':'start_interview'):'generate');
-    $('#chat-input').placeholder=ctx.t(active?'story_placeholder':'chat_placeholder');
+    $('#chat-input').dataset.i18nPlaceholder=active?'story_placeholder':'chat_placeholder';
+    $('#chat-input').placeholder=ctx.t($('#chat-input').dataset.i18nPlaceholder);
     const waiting=busy||session?.status==='thinking';
     $('#send-chat').disabled=active&&(waiting||['ready','applied'].includes(session?.status));
     $('#chat-input').disabled=active&&(waiting||['ready','applied'].includes(session?.status));
@@ -42,9 +43,13 @@ export async function create(ctx){
       const options=el('div','','interview-options');options.id='interview-options';options.setAttribute('role','group');options.setAttribute('aria-labelledby','interview-question');
       for(const choice of session.question.options){
         const button=el('button','','interview-option');button.type='button';button.dataset.recommended=String(choice.recommended);
-        button.append(el('strong',ctx.label(choice.label)));
         if(choice.recommended)button.append(el('span',ctx.t('recommended'),'recommended-badge'));
-        button.append(el('small',ctx.label(choice.reason)));button.disabled=busy;
+        const columns=el('span','','interview-choice-columns');
+        for(const lang of languages()){
+          const column=el('span');column.lang=lang;
+          column.append(el('strong',choice.label[lang]),el('small',choice.reason[lang]));columns.append(column);
+        }
+        button.append(columns);button.disabled=busy;
         button.addEventListener('click',()=>submitAnswer({option:choice.id,answer:''}).catch(error=>ctx.toast(error.message)));
         options.append(button);
       }

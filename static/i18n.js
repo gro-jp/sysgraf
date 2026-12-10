@@ -1,4 +1,5 @@
 export const messages = {
+  open_project_first: ["Open a project to use this action.", "この操作にはプロジェクトを開いてください。"],
   review_model: ["Review model", "モデルを確認"],
   use_cases: ["USE CASES", "ユースケース"],
   no_use_cases: ["Your stories will appear here.", "ユーザーストーリーがここに表示されます。"],

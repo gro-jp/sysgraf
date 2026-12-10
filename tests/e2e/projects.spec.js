@@ -56,6 +56,7 @@ test('guided story interview asks one question, survives reload, and previews be
   await page.locator('#interview-options [data-recommended="true"]').click();
   await expect(page.locator('#proposal-banner')).toBeVisible();
   await expect(page.locator('.graph-node')).toHaveCount(1);
+  await expect(page.locator('#chat-input')).toHaveAttribute('placeholder','As a patient, I want to book an appointment…');
   const before=await page.evaluate(()=>window.sysgraf.call('workspace_get'));
   expect(Object.keys(before.model.nodes)).toHaveLength(0);
   await page.locator('#review-interview').click();
@@ -77,4 +78,36 @@ test('story actions wait until the interview module is ready',async({page,reques
   await expect(page.locator('#new-story')).toBeDisabled();
   await page.locator('#start-story').click();
   await expect(page.locator('#chat-panel')).toBeVisible();
+});
+
+test('project creation and navigation are available to browser agents on the entry screen',async({page,request})=>{
+  await page.goto('/');
+  await expect.poll(()=>page.evaluate(()=>Boolean(window.sysgraf))).toBe(true);
+  const project=await page.evaluate(()=>window.sysgraf.call('project_create',{name:'Agent-created project'}));
+  await expect(page.locator('#project-list')).toContainText('Agent-created project');
+  const client=await page.evaluate(()=>window.sysgraf.client);
+  const response=await request.post('/api/tools/call',{data:{name:'browser_project_open',arguments:{client,value:project.id}}});
+  expect(response.ok(),await response.text()).toBe(true);
+  await expect(page).toHaveURL(new RegExp(`/projects/${project.id}$`));
+  await expect(page.locator('#workspace-name')).toHaveText('Agent-created project');
+});
+
+test('interview choices show ordered language columns on touch screens',async({page,request})=>{
+  await page.setViewportSize({width:390,height:844});
+  const project=await (await request.post('/api/projects',{data:{name:'Bilingual interview'}})).json();
+  await page.goto(`/projects/${project.id}`);
+  await page.locator('#locale').selectOption('ja-en');
+  await page.locator('#start-story').click();
+  await page.locator('#chat-input').fill('予約を作成したい');
+  await page.locator('#send-chat').click();
+  await expect(page.locator('#interview-options button')).toHaveCount(2);
+  const choice=page.locator('#interview-options button').first();
+  await expect(choice.locator('[lang]')).toHaveCount(2);
+  expect(await choice.locator('[lang]').evaluateAll(nodes=>nodes.map(node=>node.lang))).toEqual(['ja','en']);
+  const columns=await choice.locator('[lang]').evaluateAll(nodes=>nodes.map(node=>({x:node.getBoundingClientRect().x,y:node.getBoundingClientRect().y})));
+  expect(columns[0].x).toBeLessThan(columns[1].x);
+  expect(columns[0].y).toBe(columns[1].y);
+  expect((await choice.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  expect((await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21aa']).analyze()).violations).toEqual([]);
 });

@@ -25,6 +25,8 @@ Put `sgf` on your PATH if you prefer running it without `./`. For a source check
 
 Every tool accepts `--json`, `--file path.json`, or `--stdin`. `sgf call TOOL` is an equivalent spelling. Output is JSON; failures are JSON on stderr and exit status 1. Help is `sgf help`. `--url http://127.0.0.1:3000` or `SYSGRAF_URL` selects a local server. External URLs, proxies and redirects are not supported.
 
+Use `sgf project_list` or `sgf project_create --json '{"name":"Appointments"}'` first. Pass `--project <id>` (or `SYSGRAF_PROJECT`) on subsequent commands, including `mcp`, to set the default project. Individual tool arguments may override this with `project`. With no selection, model operations retain the example (`demo`) behavior. `project_list` and `project_create` operate on the project collection.
+
 Read `workspace_get` to obtain current source and revision. Send `{file, source, revision}` to `model_preview`, then `model_save` when ready. `model_save` also creates new modules; it preserves other source files. Do not generate authored CUE by round-tripping exported JSON: that loses comments, constraints and references.
 
 ## MCP clients
@@ -50,6 +52,12 @@ Client configuration formats differ; the process command is always `sgf mcp`. It
 
 | Capability | Tools | Arguments |
 |---|---|---|
+| List/create projects | `project_list`, `project_create` | None / `name`, optional `description` |
+| List/start interviews | `interview_list`, `interview_start` | None / `story`, `locale` (all four modes) |
+| Read/answer interview | `interview_get`, `interview_answer` | `id` / `id`, `version`, `answer` or `option` |
+| Retry/apply interview | `interview_retry`, `interview_apply` | `id`, `version` / `id` |
+| Open project in browser | `browser_project_open` | Project ID in `value` |
+| Start/open story in browser | `browser_new_story`, `browser_story_open` | None / interview `id` |
 | Read/export all CUE and graph | `workspace_get`, `model_export` | None |
 | Validate/save/create module | `model_preview`, `model_save` | `file`, `source`, `revision` |
 | Generate proposal | `proposal_create` | Edit fields plus `prompt`, `locale` (`en` or `ja`) |
@@ -71,7 +79,7 @@ Client configuration formats differ; the process command is always `sgf mcp`. It
 | Preview/discard visible proposal | `browser_proposal_preview`, `browser_proposal_discard` | Job `id` / none |
 | Export current draft/view | `browser_export` | Optional `file`; returns source and visible model without triggering a download |
 
-`browser_control` is a convenience dispatcher with `action` equal to the suffix of any browser action above. All browser tools accept optional `client`. Specify it when multiple tabs are connected. Drafts and view state belong to that tab. `browser_refresh` deliberately reloads the saved model and clears its proposal preview; drafts remain. Discarding a preview does not delete its server job. `proposal_discard` changes the server job; use the browser action too when clearing a visible preview.
+`browser_control` is a convenience dispatcher with `action` equal to the suffix of any browser action above. All browser tools accept optional `client` and `project`. Project-scoped calls only target tabs registered in that project. The entry screen supports project creation, project navigation, locale and state inspection; other browser actions require an open project. A navigation acknowledgement means navigation was requested; wait for the destination tab before further UI calls. Specify it when multiple tabs are connected. Drafts and view state belong to that tab. `browser_refresh` deliberately reloads the saved model and clears its proposal preview; drafts remain. Discarding a preview does not delete its server job. `proposal_discard` changes the server job; use the browser action too when clearing a visible preview.
 
 There is no arbitrary JavaScript execution, shell execution, background write replay, or automatic proposal acceptance. Local automation has the same editing authority as the local UI. Server-side model operations need no open tab; browser operations do. A timeout means the result is unknown: inspect state before retrying a write.
 
@@ -90,3 +98,7 @@ window.sysgraf.native // true only after native registration succeeds
 ```
 
 Each automation action shows a localized notification. Actions operate through the same product state and rendering functions as human interactions. HTTP origin/host checks also cover registration, polling and acknowledgements. Tabs expire after missed heartbeats; the bridge limits connected tabs and pending commands. Offline shell viewing remains available, but automation requires the running local server.
+
+## Guided interview from a terminal or agent
+
+Call `interview_start`, then poll `interview_get` until it asks a question or reports a failure. Present one question and all options, including the recommendation reason. Submit `interview_answer` with the returned version and either an option ID or a free-text answer. Repeat until `ready`; inspect the returned source/model before `interview_apply`. The apply operation uses the captured source revision, so edits made after generation cause a conflict instead of being overwritten. A failed/interrupted run can be retried with its current version. Applying does not require an open browser; refresh a tab to see externally applied changes.

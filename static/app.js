@@ -625,13 +625,24 @@ async function start() {
     toast(error.message);
   }
   graph.fit();
-  if (state.snapshot && !state.offline) {
-    const interviewModule=await import('./interviews.js');
-    interviews=await interviewModule.create({projectId,state,api,label,t,toast,storageGet,storageSet,preview,openChat,closeChat,saveDraft,openSource});
-    for(const id of ['open-chat','new-story','start-story'])$('#'+id).disabled=false;
-    const automation = await import("./automation.js");
-    automation.connect({control, viewState, api, apiPath, setSnapshot, toast, t}).catch(() => {});
-  }
+  let connecting;
+  const connectFeatures = () => {
+    if (!state.snapshot || state.offline) return;
+    connecting ??= (async () => {
+      if (!interviews) {
+        const module = await import("./interviews.js");
+        interviews = await module.create({projectId,state,api,label,t,toast,storageGet,storageSet,preview,openChat,closeChat,saveDraft,openSource});
+      }
+      for (const id of ["open-chat", "new-story", "start-story"]) $("#" + id).disabled = false;
+      const automation = await import("./automation.js");
+      await automation.connect({control, viewState, api, apiPath, setSnapshot, toast, t});
+    })().catch(error => {
+      connecting = null;
+      toast(error.message);
+    });
+    return connecting;
+  };
+  await connectFeatures();
   if ("serviceWorker" in navigator)
     navigator.serviceWorker.register("/sw.js").catch(() => {});
   window.addEventListener("offline", () => {
@@ -644,6 +655,7 @@ async function start() {
       state.offline = false;
       if (!state.proposal) setSnapshot(snap);
       else render();
+      await connectFeatures();
     } catch {}
   });
   const job = storageGet("sysgraf.job");
@@ -664,6 +676,10 @@ export async function control(args) {
   const saveDrafts=()=>storageSet('sysgraf.drafts',state.drafts);
   switch(action) {
     case 'state': break;
+    case 'project_open': {
+      const data=await api('/api/projects');requireValue(data.projects.some(project=>project.id===value));
+      return {navigate:`/projects/${encodeURIComponent(value)}`};
+    }
     case 'new_story': requireValue(Boolean(interviews));interviews.newStory();break;
     case 'story_open': requireValue(Boolean(interviews));await interviews.open(args.id);break;
     case 'refresh': setSnapshot(await api('/api/workspace')); graph.fit(); break;

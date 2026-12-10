@@ -8,7 +8,7 @@ Download a platform archive from [GitHub Releases](https://github.com/gro-jp/sys
 
 **Linux:** run `./start.sh` in the extracted folder. The package targets a recent glibc-based distribution. If your system is incompatible, use the source build below.
 
-The launcher opens http://127.0.0.1:3000 and keeps a terminal running. Press **Ctrl+C** in that terminal to stop the server. Models remain in the extracted `models/` directory. When upgrading, keep a backup of that folder and `.sysgraf/history/`; replace program files separately.
+The launcher opens http://127.0.0.1:3000 and keeps a terminal running. Press **Ctrl+C** in that terminal to stop the server. The example remains in `models/`; your new projects, their source, interviews and history live under `.sysgraf/projects/`. When upgrading, back up **both `models/` and the complete hidden `.sysgraf/` directory**; replace program files separately. Browser drafts are separate local browser storage.
 
 Windows support and signed desktop installers are planned, not available in this release.
 

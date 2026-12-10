@@ -36,6 +36,7 @@ pub const ACTIONS: &[&str] = &[
     "export",
     "new_story",
     "story_open",
+    "project_open",
 ];
 
 pub fn catalog() -> Vec<Value> {
@@ -195,6 +196,10 @@ pub fn catalog() -> Vec<Value> {
         let mut props = properties.clone();
         props.as_object_mut().unwrap().remove("action");
         let (description, required): (&str, Vec<&str>) = match *action {
+            "project_open" => (
+                "Navigate the selected browser tab to project ID in value. Returns an acknowledged navigation request.",
+                vec!["value"],
+            ),
             "new_story" => (
                 "Open the guided interview form for a new user story.",
                 vec![],

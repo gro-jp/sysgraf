@@ -231,6 +231,8 @@ test("offline reload shows the last loaded graph and disallows saving", async ({
   await page.locator("#open-source").click();
   await expect(page.locator("#save-source")).toBeDisabled();
   await context.setOffline(false);
+  await expect(page.locator("#open-chat")).toBeEnabled();
+  await expect.poll(()=>page.evaluate(()=>Boolean(window.sysgraf))).toBe(true);
 });
 test("assistant and source dialogs pass automated accessibility checks in Japanese", async ({
   page,

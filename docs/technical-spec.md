@@ -1,6 +1,6 @@
 # Technical specification
 
-Status: implementation contract for the first local release. Product scope is owned by the [PRD](prd.md); design rationale is owned by [ADRs](adr/README.md).
+Status: implementation contract through v0.0.2. Product scope is owned by the [PRD](prd.md); design rationale is owned by [ADRs](adr/README.md).
 
 ## Execution
 
@@ -16,7 +16,7 @@ The exported root has `version`, localized `name` and `description`, `contexts`,
 
 ## Persistence and concurrency
 
-The revision is SHA-256 of the serialized, ordered filename/content map. Preview, save, and chat creation include the client's revision. A stale revision returns HTTP 409. Save operations hold a process-wide mutex, validate the full candidate workspace, write the old source map to `.sysgraf/history/<revision>.json`, then atomically rename one replacement file into `models/`.
+The revision is SHA-256 of the serialized, ordered filename/content map. Preview, save, and chat creation include the client's revision. A stale revision returns HTTP 409. Save operations hold a per-project mutex, validate the full candidate workspace, write the old source map to `.sysgraf/history/<revision>.json`, then atomically rename one replacement file into `models/`.
 
 This is single-process serialization. Concurrent external file writers or multiple SysGraf processes targeting the same folder are not supported transactional collaborators. Backups are local and currently have no automatic retention policy. History restoration loads one previous file as a draft and uses the normal save path.
 
@@ -26,7 +26,9 @@ Browser storage retains per-file drafts with their base revisions, last loaded w
 
 | Method and path | Input | Result |
 |---|---|---|
-| GET `/` | — | Maud shell |
+| GET `/` | — | Project entry screen |
+| GET `/projects/{id}` | Project ID | Model shell |
+| GET/POST `/api/projects` | None / `{name, description?}` | List / created project |
 | GET `/fragments/status?lang=en` | Locale | HTMX status fragment |
 | GET `/api/workspace` | — | `{files, model, revision}` |
 | POST `/api/preview` | `{file, source, revision}` | `{model}`; no persistence |
@@ -41,7 +43,7 @@ Errors use `{error, detail}`. The browser translates `error`; original CUE/CLI d
 
 ## Codex proposal protocol
 
-One running proposal is allowed per server; up to 20 job records are retained in memory. A job captures the base revision and selected module's draft, validates the candidate workspace, and starts the configured Codex executable without a shell.
+One running refinement proposal is allowed per project; up to 20 job records are retained in memory. A job captures the base revision and selected module's draft, validates the candidate workspace, and starts the configured Codex executable without a shell.
 
 The prompt includes all CUE files and the user request. The response JSON schema requires `cue` (complete replacement selected module) and `summary`. Execution is ephemeral, in a temporary directory, with read-only sandboxing and user config ignored. Authentication still uses the installed CLI. Timeout: 240 seconds. The server validates generated source exactly as manual edits. No source is saved until acceptance; acceptance rechecks the revision.
 
@@ -76,3 +78,24 @@ Locale modes are `en`, `ja`, `en-ja` and `ja-en`. The first language selects int
 See [automation](automation.md) for the catalog, arguments, and transports. `src/automation.rs` owns tool definitions, schema validation, domain dispatch and browser queues. `sgf` is both CLI and stdio MCP entry point; domain tools reuse the application functions. The Rust MCP SDK handles protocol negotiation. Browser registration/poll/ack endpoints share the loopback security middleware. Commands expire after 15 seconds without acknowledgement; idle tabs expire after 30 seconds. Limits: 32 registered tabs and 32 pending commands per tab. No arbitrary script evaluation is offered.
 
 `static/automation.js` loads dynamically, registers native WebMCP when available, and services the local bridge. Model-changing WebMCP calls refresh that tab's snapshot. External CLI/MCP model mutations can be followed by `browser_refresh`; they do not silently overwrite another tab's proposal or drafts.
+
+## Projects and guided interviews
+
+Projects have canonical UUIDs, names of 1–120 characters, and optional descriptions up to 4000 characters. New project directories are atomically published under `.sysgraf/projects/<id>/`, containing `project.json` and `models/`. The existing root model is the `demo` project. Project-local history and interviews live under that project's `.sysgraf/`. Back up the entire application data folder, including hidden directories.
+
+Prefix model and interview APIs with `/api/projects/{id}` in place of `/api`. Unprefixed model APIs retain demo compatibility. Each project has shared write locks, refinement jobs and interview-running state. Browser drafts/snapshots/selections use `sysgraf.project.<id>.*`; locale remains global. These are local organizational boundaries, not multi-user authorization.
+
+| Method and project-relative path | Input | Result |
+|---|---|---|
+| GET `/api/interviews` | — | Interview summaries |
+| POST `/api/interviews` | `{story, locale}` | New thinking interview |
+| GET `/api/interviews/{id}` | — | Full interview and current version |
+| POST `/api/interviews/{id}/answer` | `{version, answer, option}` | Next thinking turn; exactly one of nonempty answer or option ID |
+| POST `/api/interviews/{id}/retry` | `{version}` | Resume failed/interrupted interview |
+| POST `/api/interviews/{id}/apply` | Empty object | Saved snapshot after revision check |
+
+An interview persists its story, locale, question/answers, status, version, generated source and captured revision. Status is `thinking`, `question`, `ready`, `failed` or `applied`. Answers/retries check the version to reject concurrent stale actions. Only one interview engine run per project is active at a time. An orphaned thinking record becomes a retryable interrupted failure when read after restart.
+
+The structured Codex response is either one bilingual question with 2–6 uniquely identified options (exactly one recommendation, every option has a reason), or a bilingual summary and one complete new CUE module. At least one answer is required before a proposal. The fixed app schema validates the combined source before preview. Applied records discard their compiled graph copy; authored source and interview decisions remain.
+
+The interview prompt includes all source and prior answers, capped at 2 MB. This is an explicit current limitation. It uses the same 240-second subprocess boundary as refinement. No automatic write replay occurs after reconnect; UI engine/automation initialization retries when the network returns. Project URLs fall back to the cached generic workspace shell offline, then load only that project's saved snapshot.

@@ -29,3 +29,23 @@ $('#project-form').addEventListener('submit',async event=>{
   }catch(error){$('#project-error').textContent=error.message;button.disabled=false;}
 });
 render();load();
+
+async function api(path,body){
+  const response=await fetch(path,{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});
+  const data=await response.json();if(!response.ok){const error=new Error(t(data.error||'failed'));error.code=data.error;throw error;}return data;
+}
+const viewState=()=>({project:null,view:'projects',locale});
+async function control(args){
+  if(args.action==='state')return viewState();
+  if(args.action==='locale'){
+    if(!['en','ja','en-ja','ja-en'].includes(args.value))throw new Error(t('invalid_arguments'));
+    setLocale(args.value);render();return viewState();
+  }
+  if(args.action==='project_open'){
+    const data=await api('/api/projects');
+    if(!data.projects.some(project=>project.id===args.value))throw new Error(t('project_not_found'));
+    return {navigate:`/projects/${encodeURIComponent(args.value)}`};
+  }
+  throw new Error(t('open_project_first'));
+}
+import('./automation.js').then(module=>module.connect({control,viewState,api,apiPath:path=>path,setSnapshot:()=>{},toast:message=>{$('#project-status').textContent=message;},t,onResult:async name=>{if(name==='project_create')await load();}})).catch(()=>{});

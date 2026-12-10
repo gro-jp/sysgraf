@@ -1,5 +1,5 @@
 // Native WebMCP is progressive enhancement; the acknowledged bridge works without it.
-export async function connect({control,viewState,api,apiPath,setSnapshot,toast,t}) {
+export async function connect({control,viewState,api,apiPath,setSnapshot,toast,t,onResult=()=>{}}) {
   const {tools}=await api('/api/tools');
   const lifetime=new AbortController();
   let client=(await api('/api/browser/register',{})).client;
@@ -20,12 +20,15 @@ export async function connect({control,viewState,api,apiPath,setSnapshot,toast,t
     if(name.startsWith('browser_')&&name!=='browser_list') {
       if(args.project&&args.project!==viewState().project)throw new Error(t('browser_unavailable'));
       if(args.client&&args.client!==client)throw new Error(t('browser_unavailable'));
-      return control({...args,action:name==='browser_control'?args.action:name.slice(8)});
+      const result=await control({...args,action:name==='browser_control'?args.action:name.slice(8)});
+      if(result.navigate&&!options.deferNavigation)setTimeout(()=>location.assign(result.navigate),100);
+      return result;
     }
     const response=await fetch(apiPath('/api/tools/call'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,arguments:args}),signal:options.signal});
     const result=await response.json();
     if(!response.ok)throw new Error(t(result.error)+'\n'+result.detail);
     if((name==='model_save'||name==='proposal_apply'||name==='interview_apply')&&(!args.project||args.project===viewState().project))setSnapshot(result);
+    await onResult(name,result);
     return result;
   };
   const facade={get client(){return client;},tools,call,native:false};
@@ -51,9 +54,10 @@ export async function connect({control,viewState,api,apiPath,setSnapshot,toast,t
       const {commands}=await api(`/api/browser/${client}/poll`,viewState());
       for(const command of commands){
         let result;
-        try {result=await call('browser_control',command.arguments);}
+        try {result=await call('browser_control',command.arguments,{deferNavigation:true});}
         catch(error){result={error:error.message};}
         await api(`/api/browser/${client}/ack`,{id:command.id,result});
+        if(result.navigate){location.assign(result.navigate);return;}
       }
     }catch(error){
       if(error.code==='browser_unavailable'){

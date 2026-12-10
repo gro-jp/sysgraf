@@ -21,7 +21,9 @@ The archive includes the server, CUE validator, interface, and example models. N
 
 ## What you can do today
 
-- Explore an intent-led clinical platform, with sign-in and appointment flows.
+- Create isolated projects, or open the clinical example with sign-in and appointment flows.
+- Describe a user story and answer Codex’s guided interview, one question at a time.
+- Resume saved interviews and review generated CUE before applying it.
 - Filter bounded contexts and intents; search elements; pan and zoom the map.
 - Inspect properties and relationships, or use the keyboard-accessible outline.
 - Edit modular CUE, validate a proposal, and save it with a revision backup.
@@ -42,7 +44,9 @@ Choose English, Japanese, English → Japanese, or Japanese → English. Bilingu
 
 ## Ask Codex
 
-Install and sign in to the [Codex CLI](https://developers.openai.com/codex/cli/), then start SysGraf. Open **Ask Codex** and try:
+Install and sign in to the [Codex CLI](https://developers.openai.com/codex/cli/), then start SysGraf. Create a project, select **Start with a user story**, and describe what a person needs to accomplish. Codex asks one question at a time, with options and an explained recommendation. Your answers persist inside the project.
+
+To refine an existing model, open **Ask Codex**, choose **Refine model**, and try:
 
 > Change the login flow to add WebAuthn passkeys. Show credential storage and verification.
 
@@ -64,6 +68,8 @@ The repository pins Rust 1.100.1 and CUE 0.18.0. `setup.sh` installs CUE into `.
 ## Project direction
 
 CUE provides composition and validation; SysGraf provides modeling semantics and usable views. The first build combines files in a single CUE package. Versioned context packages, incremental indexing, richer typed API/data contracts, and large-graph virtualization remain planned work. There is no claim yet that this preview supports enterprise-sized models efficiently.
+
+The [project-centered roadmap](docs/product-direction.md) covers shared DDD concepts, swimlane/node/tree/card views, typed contracts and tests, specification export, and eventual Rust/HARM code generation. These are delivery stages, not completed features.
 
 Read the [product requirements](docs/prd.md), [technical specification](docs/technical-spec.md), and [architecture decisions](docs/adr/README.md). [Contributions](CONTRIBUTING.md) use test-first development and short-lived pull requests. Every merge to `main` gets a sequential release (`v0.0.1`, `v0.0.2`, …), after checks pass.
 

@@ -138,19 +138,18 @@ pub(crate) async fn resolve(app: &App, id: &str) -> Result<App> {
         }
         root
     };
-    let runtime = if id == "demo" && app.project_home.is_none() {
-        Runtime {
-            jobs: app.jobs.clone(),
-            writes: app.writes.clone(),
-            interviews: app.interview_jobs.clone(),
+    let runtime = {
+        let mut catalog = app.projects.lock().await;
+        // Register the root runtime before resolving any project, so returning
+        // to the demo from a scoped tool call shares the legacy API's locks/jobs.
+        if app.project_home.is_none() {
+            catalog.entry("demo".into()).or_insert_with(|| Runtime {
+                jobs: app.jobs.clone(),
+                writes: app.writes.clone(),
+                interviews: app.interview_jobs.clone(),
+            });
         }
-    } else {
-        app.projects
-            .lock()
-            .await
-            .entry(id.into())
-            .or_default()
-            .clone()
+        catalog.entry(id.into()).or_default().clone()
     };
     let mut scoped = app.clone();
     scoped.project_home = Some(home(app).to_path_buf());
@@ -275,6 +274,28 @@ mod tests {
                 .unwrap()
                 .contains_key("appointments.cue")
         );
+    }
+    #[tokio::test]
+    async fn demo_runtime_is_shared_across_nested_project_resolution() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir(dir.path().join("models")).unwrap();
+        let app = fixture(dir.path().into());
+        let project = create(
+            &app,
+            ProjectInput {
+                name: "Other".into(),
+                description: String::new(),
+            },
+        )
+        .await
+        .unwrap();
+        let other = resolve(&app, &project.id).await.unwrap();
+        let nested = resolve(&other, "demo").await.unwrap();
+        let demo = resolve(&app, "demo").await.unwrap();
+        assert!(Arc::ptr_eq(&demo.jobs, &nested.jobs));
+        assert!(Arc::ptr_eq(&app.jobs, &nested.jobs));
+        assert!(Arc::ptr_eq(&app.writes, &nested.writes));
+        assert!(Arc::ptr_eq(&app.interview_jobs, &nested.interview_jobs));
     }
     #[tokio::test]
     async fn project_boundaries_reject_invalid_names_and_paths() {

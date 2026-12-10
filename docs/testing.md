@@ -24,6 +24,10 @@ Write and run a failing test, implement the behavior, then refactor with checks 
 | Current and legacy MCP stdio discovery and failures | Real `sgf mcp` subprocess protocol tests |
 | Browser bridge acknowledgements, missing/ambiguous/stale tabs | Rust bridge tests and Playwright actual view controls |
 | Native WebMCP registration and execution adapter | Browser registration/execution tests; native Chromium verification |
+| Project isolation, route parameters and shared runtime ownership | Rust project tests and Playwright separate drafts/source |
+| Interview question contract, persistence, retry/interruption and stale acceptance | Rust tests with fixture Codex and real CUE |
+| Story interview, reload, explicit acceptance, bilingual touch choices | Playwright and axe |
+| Entry-screen automation and reconnect initialization | Playwright browser-agent and offline tests |
 | Sequential versions and rollover | Python unit tests |
 | Documentation links and packaged startup | CI documentation validation and platform package smoke tests |
 
