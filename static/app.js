@@ -333,6 +333,7 @@ function renderOutline() {
   head.append(row);
   table.append(head);
   const body = element("tbody");
+  const relationships = projectionModule.relationshipIndex(state.model.links);
   for (const [id, n] of graphModule.visibleNodes(state.model, {
     context: state.context,
     intent: state.intent,
@@ -343,8 +344,7 @@ function renderOutline() {
       b = element("button", "", label(n.name));
     b.addEventListener("click", () => select(id));
     name.append(b);
-    const rel = Object.values(state.model.links)
-      .filter((l) => l.from === id || l.to === id)
+    const rel = (relationships.get(id) || [])
       .map(
         (l) =>
           `${label(l.label)} → ${label(state.model.nodes[l.from === id ? l.to : l.from]?.name)}`,

@@ -214,3 +214,7 @@ Case buttons open the existing Decisions panel and focus the matching record wit
 ## UTF-8 source positions
 
 The pinned KCL source-position dependency uses a local, licensed patch recorded in [the patch record](rustc-span-upstream.md). Each source file retains cumulative UTF-8 extra-byte counts; character lookup uses binary search independently of query order. Imported source maps construct the same index. Positions inside a multibyte character remain invalid. This changes source-position lookup only: original authored KCL, import restrictions, independent immutable-contract validation and revision guards remain in force. The extra index costs one u32 per multibyte character plus its initial zero. The existing 30-second worker limit remains; cold compilation of very large projects may exceed it.
+
+## Outline relationship lookup
+
+Each Outline render builds one endpoint index from the current model's complete relationship set, then looks up each visible concept. The index retains source order, parallel links and both incoming/outgoing relationships; self-links occur once. It is rebuilt after model changes, so proposals, saved edits and locale changes cannot reuse stale link data. Labels still use literal text rendering.

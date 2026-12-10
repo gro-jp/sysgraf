@@ -113,3 +113,16 @@ export function legendKinds(model,nodes,scenarioId='') {
   const scenarioNodes=scenarioId?new Set(Object.values(model.scenarios?.[scenarioId]?.steps||{}).map(step=>step.node)):null;
   return typeLanes(scenarioNodes?nodes.filter(([id])=>scenarioNodes.has(id)):nodes).map(lane=>lane.id);
 }
+
+// Build once per render; preserve link order and count a self-link only once.
+export function relationshipIndex(links) {
+  const index=new Map();
+  for(const link of Object.values(links)) {
+    const {from,to}=link;
+    for(const id of from===to?[from]:[from,to]) {
+      if(!index.has(id))index.set(id,[]);
+      index.get(id).push(link);
+    }
+  }
+  return index;
+}

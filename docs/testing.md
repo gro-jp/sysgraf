@@ -85,3 +85,5 @@ Decision traceability tests cover canonical IDs, duplicates, missing answers, pr
 ### Unicode source-position regression
 
 The patched `rustc_span` crate has five focused tests, run explicitly by local checks and CI. Forward lookup from a multibyte start and the imported-source equivalent were observed failing before the patch. Tests also cover mixed UTF-8 widths in forward/reverse order, line/column results, empty/ASCII/cloned sources and rejection of byte positions inside a character. Existing native KCL and source-edit suites validate integration. Synthetic timing observations are separate from correctness assertions and do not establish end-to-end large-project performance.
+
+Outline relationship unit tests cover inbound/outbound, parallel and self-links, empty/isolated concepts, prototype-like IDs and unchanged source data. A 6,000-edge fixture checks endpoint access counts rather than a machine-dependent wall-clock threshold. The browser suite remains responsible for rendered text, navigation and source/proposal updates.
