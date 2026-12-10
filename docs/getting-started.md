@@ -117,6 +117,8 @@ The generator splits separate semantic records into bounded calls. A single scen
 
 ## Continue a modeling discussion
 
+![A saved refinement discussion beside the bilingual model](screenshots/refinement-discussion.png)
+
 Open the assistant and choose **Refine model**. Select the scope, describe the change and review the proposal. Apply or discard it before the next request in that discussion. Follow-ups include the earlier discussion and the current scoped model; a discarded proposal is not treated as an accepted design.
 
 The **Discussion** selector reopens saved requests and decisions after reload. **New discussion** starts a separate thread within the same project. An answer that needs no model changes is saved without an Apply action. If generation was interrupted by a server restart, the app reports it; submit a new request when ready. If the complete discussion and source exceed the context limit, narrow the scope or explicitly start a new discussion.
