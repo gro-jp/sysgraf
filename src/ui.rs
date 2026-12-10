@@ -25,7 +25,7 @@ pub async fn index() -> Markup {
       div .breadcrumb {span {"◈"} span id="workspace-name" {"Care, connected"} span .crumb-separator {"/"} span {(t("architecture","Architecture"))}}
       div .top-actions {span #connection hx-get="/fragments/status" hx-trigger="load, every 30s" {"…"}
        label .sr-only for="locale" {(t("language","Language"))} select #locale disabled aria-label="Language" {option value="en" {"English"} option value="ja" {"日本語"} option value="en-ja" {"English → 日本語"} option value="ja-en" {"日本語 → English"}}
-       (button("export","export","Export CUE"))
+       (button("export","export","Export KCL"))
       }
      }
      main .workspace aria-busy="true" {
@@ -39,11 +39,11 @@ pub async fn index() -> Markup {
        div .sidebar-bottom {
         div .nav-heading {(t("source_files","SOURCE FILES"))} div #files {}
         button #new-module disabled type="button" .text-button {"+ " (t("new_module","New module"))}
-        div .source-note {span .cue-badge {"CUE"} p {(t("source_truth","One model. Every perspective."))}}
+        div .source-note {span .k-badge {"KCL"} p {(t("source_truth","One model. Every perspective."))}}
        }
       }
       section .model-area {
-       div .model-heading {div {div .eyebrow {(t("architecture_map","ARCHITECTURE MAP"))} h1 #context-title {"Identity & access"} p #context-description {(t("map_description","Follow the intent. Understand the system."))}} div .heading-actions {button #open-decisions disabled type="button" {(t("decisions","Decisions"))} (button("open-source","source","〈 〉 CUE source")) button #open-chat .primary disabled type="button" {"✧ " (t("ask_codex","Ask Codex"))}}}
+       div .model-heading {div {div .eyebrow {(t("architecture_map","ARCHITECTURE MAP"))} h1 #context-title {"Identity & access"} p #context-description {(t("map_description","Follow the intent. Understand the system."))}} div .heading-actions {button #open-decisions disabled type="button" {(t("decisions","Decisions"))} (button("open-source","source","〈 〉 KCL source")) button #open-chat .primary disabled type="button" {"✧ " (t("ask_codex","Ask Codex"))}}}
        div .model-toolbar {div .segmented role="group" aria-label="Model presentation" data-i18n-aria="presentation" {button #graph-tab .active disabled type="button" aria-pressed="true" {(t("map","Map"))} button #list-tab disabled type="button" aria-pressed="false" {(t("outline","Outline"))}} span #model-count .small-mono {} div .toolbar-spacer {} label .compact-toggle {input #show-labels type="checkbox" checked; (t("relationships","Relationships"))} (button("fit","fit","Fit to view"))}
        div #proposal-banner hidden {div {strong {(t("proposal_preview","Proposed architecture"))} span #proposal-count {}} div {(button("discard-proposal","discard","Discard")) button #apply-proposal .primary type="button" {(t("apply","Apply proposal"))}}}
        div #canvas tabindex="0" role="region" aria-label="Architecture map. Tab to nodes; use arrow keys to pan." data-i18n-aria="canvas_label" {div #empty-project hidden {span .project-glyph aria-hidden="true" {"✧"} h2 {(t("start_story","Start with a user story"))} p {(t("empty_project_intro","Describe who needs to do what. Build your domain model through a guided conversation."))} button #start-story .primary disabled type="button" {(t("start_story","Start with a user story"))}} div #graph-world {} div #empty-state hidden {(t("empty","No matching elements. Try another search or context."))} div .canvas-note {span .status-dot {} (t("canvas_hint","Explore an element to see its story"))} div .zoom-controls {(button("zoom-out","zoom_out","−"))} }
@@ -57,17 +57,17 @@ pub async fn index() -> Markup {
      }
      aside #chat-panel .drawer hidden aria-label="Architecture assistant" data-i18n-aria="assistant" {
       div .panel-title {div {span .eyebrow {"CODEX"} h2 {(t("assistant","Architecture assistant"))}} button #close-chat .icon-button aria-label="Close assistant" data-i18n-aria="close_chat" {"×"}}
-      div .assistant-intro {div .assistant-symbol {"✧"} h3 {(t("think_together","Think it through, together."))} p {(t("assistant_intro","Describe a change. Codex will propose a validated CUE model and redraw your architecture."))}}
+      div .assistant-intro {div .assistant-symbol {"✧"} h3 {(t("think_together","Think it through, together."))} p {(t("assistant_intro","Describe a change. Codex will propose a validated KCL model and redraw your architecture."))}}
       div .chat-mode role="group" aria-label="Conversation mode" data-i18n-aria="conversation_mode" {button #story-mode type="button" aria-pressed="false" {(t("story_mode","User story"))} button #refine-mode type="button" aria-pressed="true" {(t("refine_mode","Refine model"))}}
       div .context-chip {span .status-dot {} span #chat-context {} }
       div #chat-messages role="log" aria-live="polite" {}
       div #suggestions {button type="button" data-prompt="webauthn" {(t("suggest_webauthn","Add passkeys to the sign-in flow"))} button type="button" data-prompt="audit" {(t("suggest_audit","Add an audit trail for authentication"))}}
       form #chat-form {label for="chat-input" {(t("your_change","What would you like to change?"))} textarea #chat-input rows="4" required maxlength="16000" data-i18n-placeholder="chat_placeholder" placeholder="Change the login flow to add WebAuthn…" {} div .chat-form-footer {small {(t("preview_first","Preview first. You decide what to keep."))} button #send-chat .primary type="submit" {(t("generate","Generate proposal"))}}}
-      p .privacy-note {(t("codex_note","Uses your local Codex CLI and its authenticated model provider. The current CUE workspace is included in the request."))}
+      p .privacy-note {(t("codex_note","Uses your local Codex CLI and its authenticated model provider. The current KCL workspace is included in the request."))}
      }
-     dialog #source-dialog aria-labelledby="source-title" {div .panel-title {div {span .eyebrow {(t("source_of_truth","SOURCE OF TRUTH"))} h2 id="source-title" {(t("cue_workspace","CUE workspace"))}} button #close-source .icon-button aria-label="Close source" data-i18n-aria="close_source" {"×"}}
+     dialog #source-dialog aria-labelledby="source-title" {div .panel-title {div {span .eyebrow {(t("source_of_truth","SOURCE OF TRUTH"))} h2 id="source-title" {(t("kcl_workspace","KCL workspace"))}} button #close-source .icon-button aria-label="Close source" data-i18n-aria="close_source" {"×"}}
       div .source-toolbar {label for="source-file" {(t("module","Module"))} select #source-file {} span #draft-state {}}
-      label for="cue-editor" .sr-only {(t("cue_source","CUE source code"))} textarea #cue-editor spellcheck="false" autocapitalize="off" autocomplete="off" {}
+      label for="kcl-editor" .sr-only {(t("kcl_source","KCL source code"))} textarea #kcl-editor spellcheck="false" autocapitalize="off" autocomplete="off" {}
       pre #validation-result role="status" aria-live="polite" {}
       div .dialog-actions {button #history type="button" {(t("history","Revision history"))} div .toolbar-spacer {} (button("validate-source","validate","Validate & preview")) button #save-source .primary type="button" {(t("save","Save module"))}}
      }

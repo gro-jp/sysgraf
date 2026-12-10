@@ -1,0 +1,76 @@
+use std::collections::BTreeMap;
+fn files() -> BTreeMap<String, String> {
+    BTreeMap::from([(
+        "workspace.k".into(),
+        r#"model: Project {
+    version = 1
+    name = {en = "Example", ja = "例"}
+    description = {en = "Test", ja = "テスト"}
+    contexts: {care = {en = "Care", ja = "診療"}}
+    nodes: {}
+    links: {}
+}"#
+        .into(),
+    )])
+}
+#[test]
+fn kcl_modules_compose_and_keep_bilingual_values() {
+    let mut source = files();
+    source.insert(
+        "care.k".into(),
+        r#"model: Project {
+    nodes: {
+        patient = {
+            kind = "principal"
+            name = {en = "Patient", ja = "患者"}
+            description = {en = "Books"}
+            context = "care"
+            intent = ""
+            x = 10
+            y = 20
+            properties = {}
+        }
+    }
+}
+"#
+        .into(),
+    );
+    let result = sysgraf::model::evaluate(&source).unwrap();
+    assert_eq!(result["nodes"]["patient"]["name"]["ja"], "患者");
+    assert_eq!(result["name"]["en"], "Example");
+}
+#[test]
+fn kcl_contract_cannot_be_replaced_by_project_source() {
+    let mut source = files();
+    source.insert("schema.k".into(), "schema Project:\n    [str]: any".into());
+    source
+        .get_mut("workspace.k")
+        .unwrap()
+        .push_str("\nmodel: Project {unexpected = 1}\n");
+    let error = sysgraf::model::evaluate(&source).unwrap_err();
+    assert!(error.contains("unexpected"), "{error}");
+}
+#[test]
+fn model_source_cannot_read_host_files_or_load_plugins() {
+    for import in ["file", "plugin.host", "net"] {
+        let mut source = files();
+        source.insert("host.k".into(), format!("import {import}\n"));
+        let error = sysgraf::model::evaluate(&source).unwrap_err();
+        assert!(error.contains("import"), "{error}");
+    }
+}
+#[test]
+fn generated_source_preserves_literal_interpolation_and_unicode() {
+    let name = "Literal ${1 + 1} / 患者 / \"quote\" / \\slash\nnew line";
+    let model = serde_json::json!({"version":1,"name":{"en":name},"description":{"en":"test"},"contexts":{},"nodes":{},"links":{}});
+    let source = sysgraf::model::source(&model);
+    let compiled =
+        sysgraf::model::evaluate(&BTreeMap::from([("workspace.k".into(), source)])).unwrap();
+    assert_eq!(compiled, model);
+}
+#[test]
+fn import_restrictions_cannot_be_bypassed_by_a_conditional() {
+    let mut source = files();
+    source.insert("conditional.k".into(), "if True:\n    import file\n".into());
+    assert!(sysgraf::model::evaluate(&source).is_err());
+}

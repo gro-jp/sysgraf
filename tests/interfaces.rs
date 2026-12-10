@@ -23,7 +23,7 @@ fn catalog_is_unique_and_validates_inputs() {
     }
     assert!(sysgraf::automation::validate("workspace_get", &json!({})).is_ok());
     assert!(sysgraf::automation::validate("workspace_get", &json!({"typo":1})).is_err());
-    assert!(sysgraf::automation::validate("model_save", &json!({"file":"x.cue"})).is_err());
+    assert!(sysgraf::automation::validate("model_save", &json!({"file":"x.k"})).is_err());
     assert!(sysgraf::automation::validate("missing", &json!({})).is_err());
     assert!(
         sysgraf::automation::validate(

@@ -10,11 +10,11 @@ Software architects and developers need to explain intent, events, APIs, and dat
 
 | ID | Requirement | Acceptance criterion |
 |---|---|---|
-| P01 | One inspectable model | CUE files reproduce the graph, labels, properties, and links. |
+| P01 | One inspectable model | KCL files reproduce the graph, labels, properties, and links. |
 | P02 | Focus without losing context | Users can select a context or intent and search its elements. |
 | P03 | Understand relationships | Every visible element can be inspected and its connections followed; an outline supplies a non-spatial presentation. |
 | P04 | Edit safely | Invalid source never replaces the saved model; accepted edits have backups and reject stale revisions. |
-| P05 | AI-assisted change | A request plus current CUE produces a validated proposal, inspectable before explicit acceptance. Failures remain visible and do not mutate the model. |
+| P05 | AI-assisted change | A request plus current KCL produces a validated proposal, inspectable before explicit acceptance. Failures remain visible and do not mutate the model. |
 | P06 | Accessible interaction | Core flows work with a keyboard, visible focus, semantic labels, reduced motion, and automated WCAG A/AA checks. Manual assistive-technology review remains necessary. |
 | P07 | Localized interface | English and Japanese cover UI labels, error summaries, accessible names, and notifications. Model content uses locale maps with English fallback. Raw external tool diagnostics retain their original language. |
 | P08 | Useful offline behavior | The previously loaded model and drafts remain viewable; server-dependent operations clearly require reconnection. |
@@ -27,7 +27,7 @@ Software architects and developers need to explain intent, events, APIs, and dat
 
 The source editor and AI proposal flow are the authoring interfaces. Visual element creation, edge drawing, persisted drag layout, multi-user collaboration, a hosted AI bridge, Windows packages, and code generation are out of scope for the first preview. Typed API/data schemas and full DDD relationship grammar are future work; first-release properties are string maps.
 
-Very large-scale performance is a goal, not a completed acceptance claim. The current implementation compiles the entire workspace, supports same-package CUE files, and places a 2 MB limit on chat context. The scale-up design is in the technical specification.
+Very large-scale performance is a goal, not a completed acceptance claim. The current implementation compiles the entire workspace, supports same-package KCL files, and places a 2 MB limit on chat context. The scale-up design is in the technical specification.
 
 ## Future outcomes
 
@@ -46,7 +46,7 @@ The [product direction](product-direction.md) defines the full workflow and arti
 | P13 | Project-first entry | The first screen creates/opens projects; model data, interviews and outputs are isolated between projects. |
 | P14 | Guided story interview | Codex asks one question at a time, lists answer options and one explained recommendation, accepts free text, and preserves answers on reload. Each answer retains all alternatives and the actual choice as a traceable ADR for future behavior specs/tests. |
 | P15 | Shared DDD model | Contexts own reusable concepts; use cases reference them with validated stable IDs. |
-| P16 | Complete design artifacts | Generated CUE captures the requirements, data/UI/API/event contracts, handlers, tests and examples listed in the product direction. |
+| P16 | Complete design artifacts | Generated KCL captures the requirements, data/UI/API/event contracts, handlers, tests and examples listed in the product direction. |
 | P17 | Multiple projections | Swimlane, node, tree and card views render the same model/revision and preserve selection and use-case focus when switched. |
 | P18 | Efficient refinement | Context selection includes required dependencies and records its scope; changes preserve unrelated source and expose affected artifacts. |
 | P19 | Direct, accessible edits | Values, relationships and sequence can be changed through touch and keyboard controls without mandatory node drawing or drag gestures. |

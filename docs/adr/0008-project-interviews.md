@@ -8,7 +8,7 @@ A domain model grows through many use cases. A global workspace and independent 
 
 ## Decision
 
-Make the project the ownership boundary for source, revisions, proposals, interview records and browser state. Keep the original example available as the `demo` project. Store projects locally with stable UUIDs, preserving the existing CUE source/validation path.
+Make the project the ownership boundary for source, revisions, proposals, interview records and browser state. Keep the original example available as the `demo` project. Store projects locally with stable UUIDs, preserving the source/validation boundary (KCL per ADR 0009).
 
 Persist structured interview records rather than relying on an opaque Codex conversation identifier. Each turn includes the story, prior questions/answers and current source. The app validates exactly one question, two to six options, and one explained recommendation. A free-text answer is equally valid. Generated source is a proposal requiring explicit acceptance and a current revision.
 

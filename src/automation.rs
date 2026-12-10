@@ -71,14 +71,14 @@ pub fn catalog() -> Vec<Value> {
     );
     add(
         "workspace_get",
-        "Read all CUE files, compiled graph and current revision.",
+        "Read all KCL files, compiled graph and current revision.",
         json!({}),
         vec![],
         true,
     );
     add(
         "model_export",
-        "Export the compiled model and authored CUE files without lossy conversion.",
+        "Export the compiled model and authored KCL files without lossy conversion.",
         json!({}),
         vec![],
         true,
@@ -99,7 +99,7 @@ pub fn catalog() -> Vec<Value> {
     );
     add(
         "proposal_create",
-        "Ask local Codex for a validated CUE proposal. Does not apply it. Poll proposal_get.",
+        "Ask local Codex for a validated KCL proposal. Does not apply it. Poll proposal_get.",
         json!({"file":string,"source":string,"revision":string,"prompt":string,"locale":{"type":"string","enum":["en","ja"]}}),
         vec!["file", "source", "revision", "prompt", "locale"],
         false,
@@ -259,7 +259,7 @@ pub fn catalog() -> Vec<Value> {
                 vec!["file", "source"],
             ),
             "module_create" => (
-                "Create a new unsaved file; optional source defaults to an empty CUE module.",
+                "Create a new unsaved file; optional source defaults to an empty KCL module.",
                 vec!["file"],
             ),
             "history_restore" => (
@@ -798,7 +798,7 @@ mod tests {
     fn app() -> App {
         let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
         App {
-            cue: root.join(".tools/cue"),
+            model_worker: root.join("target/debug/sgf-model"),
             root,
             codex: PathBuf::from("codex"),
             process_timeout: Duration::from_secs(1),
@@ -913,18 +913,18 @@ mod tests {
             dispatch(
                 &app,
                 "model_preview",
-                json!({"file":"identity.cue","source":"invalid","revision":before["revision"]})
+                json!({"file":"identity.k","source":"invalid","revision":before["revision"]})
             )
             .await
             .unwrap_err()
             .1,
-            "invalid_cue"
+            "invalid_kcl"
         );
         assert_eq!(
             dispatch(
                 &app,
                 "model_save",
-                json!({"file":"identity.cue","source":"invalid","revision":"stale"})
+                json!({"file":"identity.k","source":"invalid","revision":"stale"})
             )
             .await
             .unwrap_err()

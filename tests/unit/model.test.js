@@ -58,14 +58,14 @@ test("all-context layout separates boundaries without mutating source", () => {
   );
   assert.equal(model.nodes.book.y, 0);
 });
-test("module lookup supports JSON-style and CUE-style identifiers", () => {
+test("module lookup supports JSON-style and KCL-style identifiers", () => {
   assert.equal(
-    moduleForNode("p", { "identity.cue": 'nodes: {p: {kind: "principal"}}' }),
-    "identity.cue",
+    moduleForNode("p", { "identity.k": 'nodes: {p: {kind: "principal"}}' }),
+    "identity.k",
   );
   assert.equal(
-    moduleForNode("login", { "identity.cue": '"login": {"kind": "intent"}' }),
-    "identity.cue",
+    moduleForNode("login", { "identity.k": '"login": {"kind": "intent"}' }),
+    "identity.k",
   );
   assert.equal(moduleForNode("unknown", {}), null);
 });
@@ -102,4 +102,7 @@ test("bilingual layout makes room for paired cards without changing saved coordi
     paired,
   );
   assert.deepEqual(model, original);
+});
+test("module lookup recognizes KCL assignment as well as union", () => {
+  assert.equal(moduleForNode("patient", {"care.k": 'nodes: {patient = {kind = "principal"}}'}), "care.k");
 });

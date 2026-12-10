@@ -1,6 +1,6 @@
 # Automate SysGraf
 
-The app, `sgf` CLI, SysGraf MCP server, and WebMCP share one tool catalog. Model operations use the same CUE validation, revision checks, and backups as the UI. Browser operations control an actual open tab and wait for its acknowledgement.
+The app, `sgf` CLI, SysGraf MCP server, and WebMCP share one tool catalog. Model operations use the same KCL validation, revision checks, and backups as the UI. Browser operations control an actual open tab and wait for its acknowledgement.
 
 ## Terminal
 
@@ -18,7 +18,7 @@ In another terminal:
 ./sgf browser_list
 ./sgf browser_locale --json '{"value":"en-ja"}'
 ./sgf browser_context --json '{"value":"identity"}'
-./sgf browser_source_open --json '{"value":"identity.cue"}'
+./sgf browser_source_open --json '{"value":"identity.k"}'
 ```
 
 Put `sgf` on your PATH if you prefer running it without `./`. For a source checkout, use `cargo run --bin sgf -- tools`. `sgf serve` uses the current directory as the workspace unless `SYSGRAF_ROOT` is set. A copied CLI alone is a client, not a complete application bundle.
@@ -27,7 +27,7 @@ Every tool accepts `--json`, `--file path.json`, or `--stdin`. `sgf call TOOL` i
 
 Use `sgf project_list` or `sgf project_create --json '{"name":"Appointments"}'` first. Pass `--project <id>` (or `SYSGRAF_PROJECT`) on subsequent commands, including `mcp`, to set the default project. Individual tool arguments may override this with `project`. With no selection, model operations retain the example (`demo`) behavior. `project_list` and `project_create` operate on the project collection.
 
-Read `workspace_get` to obtain current source and revision. Send `{file, source, revision}` to `model_preview`, then `model_save` when ready. `model_save` also creates new modules; it preserves other source files. Do not generate authored CUE by round-tripping exported JSON: that loses comments, constraints and references.
+Read `workspace_get` to obtain current source and revision. Send `{file, source, revision}` to `model_preview`, then `model_save` when ready. `model_save` also creates new modules; it preserves other source files. Do not generate authored KCL by round-tripping exported JSON: that loses comments, constraints and references.
 
 ## MCP clients
 
@@ -60,7 +60,7 @@ Client configuration formats differ; the process command is always `sgf mcp`. It
 | Start/open story in browser | `browser_new_story`, `browser_story_open` | None / interview `id` |
 | Read/export decision ADRs | `decision_list`, `decision_export` | None / optional `id`, `locale` (four modes), `format` (`markdown` or `json`) |
 | Decision panel | `browser_decisions_open`, `browser_decisions_close` | None |
-| Read/export all CUE and graph | `workspace_get`, `model_export` | None |
+| Read/export all KCL and graph | `workspace_get`, `model_export` | None |
 | Validate/save/create module | `model_preview`, `model_save` | `file`, `source`, `revision` |
 | Generate proposal | `proposal_create` | Edit fields plus `prompt`, `locale` (`en` or `ja`) |
 | Poll/apply/discard proposal | `proposal_get`, `proposal_apply`, `proposal_discard` | `id` |

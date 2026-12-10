@@ -1,19 +1,17 @@
-# Modeling with CUE
+# Modeling with KCL
 
-The source is a set of `.cue` files in `models/`, all in `package architecture`. Files unify into one `model`. `schema.cue` describes the application contract; it is read-only in the UI and is also enforced by the server independently.
+The source is a set of `.k` files in `models/`, each contributing to `model: Project {...}`. Files compose into one model. `schema.k` describes the application contract; it is read-only in the UI and is also enforced by the server independently.
 
-The first version supports file composition within one package. It does not yet load arbitrary nested CUE packages, remote imports, or registries. See [ADR 0002](adr/0002-cue-source.md) for the long-term module direction.
+The first version supports file composition within one package. It does not yet load arbitrary nested KCL packages, remote imports, or registries. See [ADR 0009](adr/0009-kcl-model-source.md) for the long-term module direction.
 
 ## Elements and relationships
 
-A minimal new context can be saved as `billing.cue`:
+A minimal new context can be saved as `billing.k`:
 
-```cue
-package architecture
-
-model: {
-    contexts: billing: {en: "Billing", ja: "請求"}
-    nodes: pay_invoice: {
+```kcl
+model: Project {
+    contexts: {billing: {en: "Billing", ja: "請求"}}
+    nodes: {pay_invoice: {
         kind: "intent"
         name: {en: "Pay an invoice", ja: "請求書を支払う"}
         description: {en: "Settle an outstanding invoice.", ja: "未払いの請求を精算する。"}
@@ -22,7 +20,7 @@ model: {
         x: 30
         y: 130
         properties: {}
-    }
+    }}
 }
 ```
 
@@ -34,9 +32,9 @@ Locale maps require English and permit additional language tags. The UI currentl
 
 ## Composition rules
 
-Use a file per bounded context or cohesive subdomain. Give shared elements a single owner and reference their stable IDs elsewhere. CUE unification rejects incompatible duplicate values; it is not last-write-wins merging. Avoid copying the same owned element into multiple files.
+Use a file per bounded context or cohesive subdomain. Give shared elements a single owner and reference their stable IDs elsewhere. Use colon union operators for shared `nodes`, `links`, and `contexts` maps. The equals operator can override prior definitions, so it must not replace a shared map. Avoid copying the same owned element into multiple files.
 
-The application edits one complete file at a time. It preserves all other files and validates the assembled model. CUE features such as definitions, references, and constraints survive because SysGraf persists original CUE text, not regenerated JSON. The initial seed happens to use JSON-compatible object syntax inside valid CUE.
+The application edits one complete file at a time. It preserves all other files and validates the assembled model. KCL features such as definitions, references, and constraints survive because SysGraf persists original KCL text, not regenerated JSON. The seed uses explicit KCL schema instances and map union operators.
 
 ## Scaling direction
 

@@ -17,7 +17,7 @@ export const state = {
   intent: "",
   search: "",
   selected: null,
-  file: "identity.cue",
+  file: "identity.k",
   proposal: null,
   drafts: {},
   offline: false,
@@ -80,7 +80,7 @@ export function draft(file = state.file) {
   return (
     state.drafts[file]?.source ??
     state.snapshot.files[file] ??
-    "package architecture\n\nmodel: {}\n"
+    "model: Project {}\n"
   );
 }
 export function edit(file = state.file) {
@@ -103,7 +103,7 @@ export function setSnapshot(snapshot) {
   state.snapshot = snapshot;
   state.model = snapshot.model;
   if(state.context !== 'all' && !Object.hasOwn(snapshot.model.contexts,state.context))state.context='all';
-  if(!Object.hasOwn({...snapshot.files,...state.drafts},state.file))state.file=Object.keys(snapshot.files).find(file=>file!=='schema.cue')||'workspace.cue';
+  if(!Object.hasOwn({...snapshot.files,...state.drafts},state.file))state.file=Object.keys(snapshot.files).find(file=>file!=='schema.k')||'workspace.k';
   state.proposal = null;
   storageSet("sysgraf.snapshot", snapshot);
   render();
@@ -153,8 +153,8 @@ function changeContext(id) {
   state.context = id;
   state.intent = "";
   state.selected = null;
-  if (id !== "all" && state.snapshot.files[`${id}.cue`])
-    state.file = `${id}.cue`;
+  if (id !== "all" && state.snapshot.files[`${id}.k`])
+    state.file = `${id}.k`;
   render();
   graph.fit();
 }
@@ -411,9 +411,9 @@ export function preview(model, proposal) {
   graph.fit();
 }
 function openChat() {
-  if ((state.file === "schema.cue" || state.file === "workspace.cue") && state.snapshot.files["identity.cue"])
+  if ((state.file === "schema.k" || state.file === "workspace.k") && state.snapshot.files["identity.k"])
     state.file =
-      state.context === "scheduling" ? "scheduling.cue" : "identity.cue";
+      state.context === "scheduling" ? "scheduling.k" : "identity.k";
   $("#chat-context").textContent = t("context_included", { file: state.file });
   $("#chat-panel").hidden = false;
   $("#chat-input").focus();
@@ -706,10 +706,10 @@ export async function control(args) {
     case 'draft_get': requireValue(Object.hasOwn({...state.snapshot.files,...state.drafts},file));return edit(file);
     case 'draft_set':
     case 'module_create':
-      requireValue(/^[a-zA-Z0-9][a-zA-Z0-9_.-]*\.cue$/.test(file)&&!file.includes('..')&&file.length<100&&!['schema.cue','sysgraf_contract.cue'].includes(file));
+      requireValue(/^[a-zA-Z0-9][a-zA-Z0-9_.-]*\.k$/.test(file)&&!file.includes('..')&&file.length<100&&!['schema.k','sysgraf_contract.k'].includes(file));
       if(action==='module_create')requireValue(!Object.hasOwn({...state.snapshot.files,...state.drafts},file));
       requireValue(action==='module_create'||typeof args.source==='string');
-      saveDraft(file,args.source??'package architecture\n\nmodel: {}\n');render();
+      saveDraft(file,args.source??'model: Project {}\n');render();
       if($('#source-dialog').open)await openSource(file);
       return edit(file);
     case 'draft_discard': delete state.drafts[file];saveDrafts();render();if($('#source-dialog').open)await openSource();break;

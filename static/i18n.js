@@ -69,7 +69,7 @@ export const messages = {
   skip: ["Skip to model", "モデルへ移動"],
   architecture: ["Architecture", "アーキテクチャ"],
   language: ["Language", "言語"],
-  export: ["Export CUE", "CUE を書き出す"],
+  export: ["Export KCL", "KCL を書き出す"],
   navigation: ["Workspace navigation", "ワークスペースのナビゲーション"],
   workspace: ["WORKSPACE", "ワークスペース"],
   care_platform: ["Care platform", "医療プラットフォーム"],
@@ -88,7 +88,7 @@ export const messages = {
     "Follow the intent. Understand the system.",
     "意図をたどり、システムを理解する。",
   ],
-  source: ["〈 〉 CUE source", "〈 〉 CUE ソース"],
+  source: ["〈 〉 KCL source", "〈 〉 KCL ソース"],
   ask_codex: ["Ask Codex", "Codex に相談"],
   presentation: ["Model presentation", "モデルの表示形式"],
   map: ["Map", "マップ"],
@@ -134,8 +134,8 @@ export const messages = {
   close_chat: ["Close assistant", "アシスタントを閉じる"],
   think_together: ["Think it through, together.", "一緒に、設計を深めよう。"],
   assistant_intro: [
-    "Describe a change. Codex will propose a validated CUE model and redraw your architecture.",
-    "変更したいことを伝えると、Codex が検証済みの CUE モデルを提案し、図を描き直します。",
+    "Describe a change. Codex will propose a validated KCL model and redraw your architecture.",
+    "変更したいことを伝えると、Codex が検証済みの KCL モデルを提案し、図を描き直します。",
   ],
   suggest_webauthn: [
     "Add passkeys to the sign-in flow",
@@ -156,14 +156,14 @@ export const messages = {
   ],
   generate: ["Generate proposal", "提案を生成"],
   codex_note: [
-    "Uses your local Codex CLI and its authenticated model provider. The current CUE workspace is included in the request.",
-    "ローカルの Codex CLI と認証済みのモデルプロバイダーを使用します。現在の CUE ワークスペースがリクエストに含まれます。",
+    "Uses your local Codex CLI and its authenticated model provider. The current KCL workspace is included in the request.",
+    "ローカルの Codex CLI と認証済みのモデルプロバイダーを使用します。現在の KCL ワークスペースがリクエストに含まれます。",
   ],
   source_of_truth: ["SOURCE OF TRUTH", "唯一の正本"],
-  cue_workspace: ["CUE workspace", "CUE ワークスペース"],
+  kcl_workspace: ["KCL workspace", "KCL ワークスペース"],
   close_source: ["Close source", "ソースを閉じる"],
   module: ["Module", "モジュール"],
-  cue_source: ["CUE source code", "CUE ソースコード"],
+  kcl_source: ["KCL source code", "KCL ソースコード"],
   history: ["Revision history", "リビジョン履歴"],
   validate: ["Validate & preview", "検証してプレビュー"],
   save: ["Save module", "モジュールを保存"],
@@ -195,8 +195,8 @@ export const messages = {
     "モジュールを保存し、図を更新しました。",
   ],
   valid: [
-    "CUE is valid. Preview updated.",
-    "CUE は有効です。プレビューを更新しました。",
+    "KCL is valid. Preview updated.",
+    "KCL は有効です。プレビューを更新しました。",
   ],
   draft: ["Unsaved draft", "未保存の下書き"],
   clean: ["Saved on disk", "保存済み"],
@@ -219,16 +219,16 @@ export const messages = {
   ],
   source_preview: ["Source preview", "ソースのプレビュー"],
   source_preview_note: [
-    "Validated source preview. Save the module in the CUE editor to keep this change.",
-    "検証済みソースのプレビューです。変更を保持するには、CUE エディターでモジュールを保存してください。",
+    "Validated source preview. Save the module in the KCL editor to keep this change.",
+    "検証済みソースのプレビューです。変更を保持するには、KCL エディターでモジュールを保存してください。",
   ],
   export_done: [
-    "Current module downloaded as CUE.",
-    "現在のモジュールを CUE として保存しました。",
+    "Current module downloaded as KCL.",
+    "現在のモジュールを KCL として保存しました。",
   ],
   module_name: [
-    "Module filename (for example billing.cue)",
-    "モジュール名（例：billing.cue）",
+    "Module filename (for example billing.k)",
+    "モジュール名（例：billing.k）",
   ],
   module_created: [
     "New draft module created. Add your model, then validate and save.",
@@ -266,9 +266,9 @@ export const messages = {
     "Cannot reach the local server. Your draft is kept in this browser.",
     "ローカルサーバーに接続できません。下書きはブラウザーに保持されています。",
   ],
-  invalid_cue: [
-    "CUE validation failed. The saved model has not changed.",
-    "CUE の検証に失敗しました。保存済みモデルは変更されていません。",
+  invalid_kcl: [
+    "KCL validation failed. The saved model has not changed.",
+    "KCL の検証に失敗しました。保存済みモデルは変更されていません。",
   ],
   invalid_model: [
     "The model does not match the schema.",
@@ -291,16 +291,16 @@ export const messages = {
     "下書きを開いた後にワークスペースが変更されました。再読み込みして最新モデルを確認してください。下書きは保持されます。",
   ],
   filename: [
-    "Use a filename such as billing.cue; the schema is read only.",
-    "billing.cue のような名前を使用してください。スキーマは読み取り専用です。",
+    "Use a filename such as billing.k; the schema is read only.",
+    "billing.k のような名前を使用してください。スキーマは読み取り専用です。",
   ],
   validation_timeout: [
-    "CUE validation exceeded 30 seconds.",
-    "CUE の検証が30秒を超えました。",
+    "KCL validation exceeded 30 seconds.",
+    "KCL の検証が30秒を超えました。",
   ],
-  cue_unavailable: [
-    "CUE is not available. Check the server setup.",
-    "CUE を実行できません。サーバーの設定を確認してください。",
+  kcl_unavailable: [
+    "KCL is not available. Check the server setup.",
+    "KCL を実行できません。サーバーの設定を確認してください。",
   ],
   codex_unavailable: [
     "Codex CLI is not available. Check its installation.",
@@ -367,7 +367,7 @@ export const messages = {
     "A module with that name already exists.",
     "その名前のモジュールは既に存在します。",
   ],
-  preview_source: ["Review proposed CUE", "提案された CUE を確認"],
+  preview_source: ["Review proposed KCL", "提案された KCL を確認"],
   removed_elements: ["Removed elements", "削除される要素"],
   link_changes: [
     "Links: +{added} added · {changed} changed · −{removed} removed",

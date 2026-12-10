@@ -6,10 +6,10 @@ if prompt.startswith('SYSGRAF_INTERVIEW'):
     from interview_codex import respond
     respond(prompt)
     sys.exit(0)
-files = json.loads(prompt.split('CURRENT CUE FILES:\n', 1)[1])
-source = files['identity.cue'] + '''
-model: {
-    nodes: passkey: {
+files = json.loads(prompt.split('CURRENT KCL FILES:\n', 1)[1])
+source = files['identity.k'] + '''
+model: Project {
+    nodes: {passkey: {
         kind: "command"
         name: {en: "Verify passkey", ja: "パスキーを検証"}
         description: {en: "Verify a WebAuthn assertion.", ja: "WebAuthn のアサーションを検証する。"}
@@ -19,8 +19,9 @@ model: {
         y: 570
         properties: {protocol: "WebAuthn"}
     }
-    links: verify_passkey: {from: "identity_service", to: "passkey", label: {en: "verifies", ja: "検証"}}
+    }
+    links: {verify_passkey: {from: "identity_service", to: "passkey", label: {en: "verifies", ja: "検証"}}}
 }
 '''
 with open('response.json', 'w') as f:
-    json.dump({'cue': source, 'summary': 'Adds a passkey-verification command and its relationship.'}, f)
+    json.dump({'kcl': source, 'summary': 'Adds a passkey-verification command and its relationship.'}, f)

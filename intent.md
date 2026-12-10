@@ -6,7 +6,7 @@ Architecture is often scattered across API documents, event diagrams, database s
 
 The core interaction should feel obvious: choose an intent, follow its consequences, inspect a detail, propose a change, and see what changes. Human and machine participants are both principals. Bounded contexts provide ownership and focus. Commands, events, services, APIs, aggregates, entities, policies, and screens describe the implementation consequences.
 
-We prioritize understandable models, delightful interactions, accessibility, complete localization of supported interface languages, and ownership of user data. CUE source remains inspectable and editable outside the app. AI changes are proposals, validated and reviewable before adoption.
+We prioritize understandable models, delightful interactions, accessibility, complete localization of supported interface languages, and ownership of user data. KCL source remains inspectable and editable outside the app. AI changes are proposals, validated and reviewable before adoption.
 
 The local edition integrates with a locally installed Codex CLI. A future hosted experience at https://sysgraf.com should make exploration and quick specification generation approachable without pretending a website can directly execute a visitor's local CLI.
 

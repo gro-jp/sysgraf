@@ -379,7 +379,7 @@ nav {
   font-size: 9px;
   color: var(--muted);
 }
-.cue-badge {
+.k-badge {
   font-family: ui-monospace, monospace;
   font-size: 9px;
   border: 1px solid #b4c6a1;
@@ -981,7 +981,7 @@ dialog::backdrop {
   font-size: 11px;
   margin-left: auto;
 }
-#cue-editor {
+#kcl-editor {
   resize: none;
   flex: 1;
   min-height: 200px;
@@ -997,7 +997,7 @@ dialog::backdrop {
   white-space: pre;
   overflow: auto;
 }
-#cue-editor:focus-visible {
+#kcl-editor:focus-visible {
   outline-offset: -3px;
 }
 #validation-result {
@@ -1330,7 +1330,7 @@ dialog::backdrop {
 .nav-heading {
   color: #56664f;
 }
-.cue-badge {
+.k-badge {
   color: #45642f;
 }
 .node-description {

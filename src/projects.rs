@@ -95,18 +95,15 @@ pub(crate) async fn create(app: &App, input: ProjectInput) -> Result<Project> {
     .await
     .map_err(io)?;
     tokio::fs::write(
-        staging.path().join("models/schema.cue"),
-        include_str!("../models/schema.cue"),
+        staging.path().join("models/schema.k"),
+        include_str!("../models/schema.k"),
     )
     .await
     .map_err(io)?;
     let model = json!({"version":1,"name":{"en":project.name},"description":{"en":project.description},"contexts":{},"nodes":{},"links":{}});
     tokio::fs::write(
-        staging.path().join("models/workspace.cue"),
-        format!(
-            "package architecture\n\nmodel: {}\n",
-            serde_json::to_string_pretty(&model).map_err(io)?
-        ),
+        staging.path().join("models/workspace.k"),
+        model::source(&model),
     )
     .await
     .map_err(io)?;
@@ -206,7 +203,7 @@ mod tests {
 
     fn fixture(root: PathBuf) -> App {
         App {
-            cue: PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(".tools/cue"),
+            model_worker: PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("target/debug/sgf-model"),
             root,
             codex: PathBuf::from("codex"),
             process_timeout: Duration::from_secs(1),
@@ -248,19 +245,14 @@ mod tests {
         persist(
             &a,
             Edit {
-                file: "appointments.cue".into(),
-                source: "package architecture\nmodel: {}".into(),
+                file: "appointments.k".into(),
+                source: "model: Project {}".into(),
                 revision: before.revision,
             },
         )
         .await
         .unwrap();
-        assert!(
-            !read_files(&b)
-                .await
-                .unwrap()
-                .contains_key("appointments.cue")
-        );
+        assert!(!read_files(&b).await.unwrap().contains_key("appointments.k"));
         assert!(!Arc::ptr_eq(&a.jobs, &b.jobs));
         assert!(Arc::ptr_eq(
             &a.jobs,
@@ -272,7 +264,7 @@ mod tests {
             read_files(&resolve(&restarted, &first.id).await.unwrap())
                 .await
                 .unwrap()
-                .contains_key("appointments.cue")
+                .contains_key("appointments.k")
         );
     }
     #[tokio::test]
@@ -338,7 +330,7 @@ mod tests {
                 status: "ready".into(),
                 summary: String::new(),
                 detail: String::new(),
-                file: "workspace.cue".into(),
+                file: "workspace.k".into(),
                 source: String::new(),
                 revision: String::new(),
                 model: None,

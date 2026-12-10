@@ -12,9 +12,13 @@ The launcher opens http://127.0.0.1:3000 and keeps a terminal running. Press **C
 
 Windows support and signed desktop installers are planned, not available in this release.
 
+### Existing v0.0.1 models
+
+v0.0.2 changes authored source from CUE to KCL. Renaming `.cue` files is insufficient: schema instances, comments, interpolation and merge operators differ. Keep the original application and a complete backup until converted `.k` modules produce the same compiled JSON model. Historical interview transcripts and revision backups should retain their original source language. An automatic end-user migration command is not yet included.
+
 ## Build from source
 
-Requirements: Git, Rust via rustup, and Go 1.26 or later. The repository's `rust-toolchain.toml` selects Rust 1.100.1. Ensure `$HOME/.cargo/bin` precedes other Rust installations on `PATH`.
+Requirements: Git and Rust via rustup. The repository's `rust-toolchain.toml` selects Rust 1.100.1. Ensure `$HOME/.cargo/bin` precedes other Rust installations on `PATH`.
 
 ```sh
 git clone https://github.com/gro-jp/sysgraf.git
@@ -23,7 +27,7 @@ cd sysgraf
 cargo run
 ```
 
-`setup.sh` installs CUE 0.18.0 into the repository's `.tools` directory. Node.js is needed only to run browser tests, not to build or run the application.
+`setup.sh` builds all three Rust binaries, including the native KCL 0.13.4 worker. No Go installation or separate KCL CLI is required. Node.js is needed only to run browser tests, not to build or run the application.
 
 ## Optional Codex CLI
 
@@ -37,7 +41,7 @@ SysGraf invokes `codex exec` in an isolated temporary directory with a read-only
 |---|---|---|
 | `PORT` | `3000` | Local HTTP port |
 | `SYSGRAF_ROOT` | Current directory | Folder containing `models` and `static` |
-| `SYSGRAF_CUE` | `.tools/cue`, then `cue` on PATH | CUE executable |
+| `SYSGRAF_MODEL_WORKER` | `sgf-model` beside the server binary | Native KCL worker executable |
 | `SYSGRAF_CODEX` | `codex` on PATH | Codex executable |
 | `SYSGRAF_CODEX_MODEL` | CLI default | Optional model override |
 
@@ -46,7 +50,7 @@ Example: `PORT=3100 cargo run`, then visit http://127.0.0.1:3100. The server bin
 ## Troubleshooting
 
 - **Port already in use:** stop the existing server or choose another `PORT`.
-- **Workspace validation failed:** run `.tools/cue export models/*.cue -e model`; fix the reported CUE or restore your backup.
+- **Workspace validation failed:** read the reported KCL error; fix the source or restore your backup. Ensure `sgf-model` is beside the server binary.
 - **Codex not found:** check `codex --version` in the same shell used to launch SysGraf.
 - **Conflicting revision:** another tab or process changed the files. Reload to get the current model; review your preserved draft against it before saving.
 - **Offline:** cached model viewing and browser drafts work; validation, saving, and Codex require the local server.

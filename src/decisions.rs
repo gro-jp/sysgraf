@@ -141,7 +141,7 @@ mod tests {
                 {"id":"patient","label":{"en":"Patient","ja":"患者"},"reason":{"en":"Direct ownership","ja":"本人が管理"},"recommended":true},
                 {"id":"staff","label":{"en":"Staff","ja":"スタッフ"},"reason":{"en":"Assisted booking","ja":"代理予約"},"recommended":false}
             ]},"answer":"Staff / スタッフ","option":"staff"}],
-            "file":"story.cue","source":"","summary":{"en":"","ja":""},"revision":"","model":null,"error":"","detail":""
+            "file":"story.k","source":"","summary":{"en":"","ja":""},"revision":"","model":null,"error":"","detail":""
         })).unwrap()
     }
     #[test]

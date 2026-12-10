@@ -6,7 +6,7 @@ Status: accepted product direction from the owner; this document distinguishes t
 
 1. Create or open a project. Every story, interview, domain concept, model module, view, specification, generation run and test artifact belongs to that project.
 2. Describe a user story in chat. Codex conducts a focused interview: exactly one question at a time, explicit options, one recommended option with a reason, and a free-text answer.
-3. Review the resulting model. Codex generates CUE modules with stable IDs, reusable shared domain concepts, requirements, contracts and test expectations. SysGraf validates them before rendering.
+3. Review the resulting model. Codex generates KCL modules with stable IDs, reusable shared domain concepts, requirements, contracts and test expectations. SysGraf validates them before rendering.
 4. Review the same model through swimlane, node, tree, card and tabular projections. Switching views does not duplicate or change domain semantics.
 5. Refine through chat or direct UI editing of values, relationships and sequence. Manual diagram drawing is optional. Every edit follows the same validation/revision path.
 6. Export reviewed specifications through the Codex engine, with source revision and traceability to stories and model elements.
@@ -36,7 +36,7 @@ Generated content is a proposal, not proof that the design is correct. Fixed sch
 
 A project may contain hundreds or thousands of use cases. Organize reusable definitions by bounded context, with separate use-case/flow modules and view definitions. Build an indexed dependency graph so a change request includes its target, owning contracts, relevant tests and affected neighbors. Send a bounded context bundle plus a project summary to Codex; record what was included and omitted. Expand context deliberately when a requested change crosses ownership boundaries. Never silently truncate required source.
 
-Do not serialize compiled JSON back into authored CUE. Preserve definitions, references, constraints and comments. Multi-file changes require validated, revision-checked atomic acceptance and an inspectable diff.
+Do not serialize compiled JSON back into authored KCL. Preserve definitions, references, constraints and comments. Multi-file changes require validated, revision-checked atomic acceptance and an inspectable diff.
 
 ## Interaction requirements
 

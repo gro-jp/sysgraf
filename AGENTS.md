@@ -2,7 +2,7 @@
 
 ## Product and stack
 
-Read `intent.md`, `docs/prd.md`, and the relevant technical spec/ADR before changing behavior. Rust stable is pinned in `rust-toolchain.toml`; use Axum, Maud, HTMX and vanilla ES modules with dynamic imports. Never add React or JSX. CUE is authored source; generated JSON is interchange. Keep user content separate from interface translations.
+Read `intent.md`, `docs/prd.md`, and the relevant technical spec/ADR before changing behavior. Rust stable is pinned in `rust-toolchain.toml`; use Axum, Maud, HTMX and vanilla ES modules with dynamic imports. Never add React or JSX. KCL is authored source; generated JSON is interchange. Keep user content separate from interface translations.
 
 ## Test-first development
 
@@ -22,9 +22,9 @@ Update `CHANGELOG.md` with user-visible outcomes and limitations, not commit noi
 
 ## Boundaries
 
-Bind the local app to loopback. Validate Host/Origin on the API. Do not add shell interpolation for CUE or Codex. AI output must pass the same validation as manual source. Preserve revision-conflict checks and backups. Do not log prompt contents or credentials. Do not send Slack/email messages as part of this workflow.
+Bind the local app to loopback. Validate Host/Origin on the API. Do not add shell interpolation for KCL or Codex. AI output must pass the same validation as manual source. Preserve revision-conflict checks and backups. Do not log prompt contents or credentials. Do not send Slack/email messages as part of this workflow.
 
-Use MIT OR Apache-2.0 for first-party code and retain third-party notices. Release bundles must carry both licenses and CUE/HTMX notices. Do not include local `.sysgraf` history, personal models, browser drafts, credentials, generated test reports, or `.tools` binaries in Git.
+Use MIT OR Apache-2.0 for first-party code and retain third-party notices. Release bundles must carry both licenses and KCL/HTMX notices. Do not include local `.sysgraf` history, personal models, browser drafts, credentials, generated test reports, or `.tools` binaries in Git.
 
 ## GitHub account scope
 

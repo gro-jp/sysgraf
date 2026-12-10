@@ -12,18 +12,18 @@ test('creates projects from the first screen and isolates source and drafts',asy
   await expect(page.locator('#workspace-name')).toHaveText('Appointments 医療');
   await expect(page.locator('#empty-project')).toBeVisible();
   await page.locator('#open-source').click();
-  await expect(page.locator('#cue-editor')).toHaveValue(/Appointments 医療/);
-  const source=await page.locator('#cue-editor').inputValue();
-  await page.locator('#cue-editor').fill(source+'\n// private draft');
+  await expect(page.locator('#kcl-editor')).toHaveValue(/Appointments 医療/);
+  const source=await page.locator('#kcl-editor').inputValue();
+  await page.locator('#kcl-editor').fill(source+'\n# private draft');
   await page.goto('/');
   await page.getByLabel('Project name',{exact:true}).fill('Inventory');
   await page.getByRole('button',{name:'Create project',exact:true}).click();
   await expect(page.locator('#workspace-name')).toHaveText('Inventory');
   await page.locator('#open-source').click();
-  await expect(page.locator('#cue-editor')).not.toHaveValue(/private draft|Appointments/);
+  await expect(page.locator('#kcl-editor')).not.toHaveValue(/private draft|Appointments/);
   await page.goto(first);
   await page.locator('#open-source').click();
-  await expect(page.locator('#cue-editor')).toHaveValue(/private draft/);
+  await expect(page.locator('#kcl-editor')).toHaveValue(/private draft/);
 });
 
 test('project entry is localized, keyboard accessible and touch-sized',async({page})=>{
