@@ -47,7 +47,9 @@ Save or discard source drafts and finish any proposal preview before opening the
 
 ### Adjust connections and scenario order
 
-In the card inspector, select **Edit relationship** beneath a connection to choose its source/destination and edit its bilingual label. In **Swimlanes**, choose an authored scenario and select a card. The inspector lists each occurrence of that concept and its transitions. **Edit scenario step** changes that occurrence's logical order or referenced element. Equal orders remain parallel. **Edit scenario transition** chooses from occurrence IDs, so two appearances of the same screen stay distinguishable. Every form uses **Validate changes**, source review, then **Save changes**.
+In the card inspector, select **Edit relationship** beneath a connection to choose its source/destination and edit its bilingual label. In **Swimlanes**, choose an authored scenario and select a card. The inspector lists each occurrence of that concept and its transitions. **Edit scenario step** changes that occurrence's logical order, referenced element, or English/Japanese description. Use descriptions to explain different states of the same screen, such as entering credentials and showing a signed-in session; other occurrences and the shared concept stay unchanged. Equal orders remain parallel. **Edit scenario transition** chooses from occurrence IDs, so two appearances of the same screen stay distinguishable. Every form uses **Validate changes**, source review, then **Save changes**.
+
+![Japanese-first bilingual scenario step editing on a touch viewport](screenshots/step-editor.png)
 
 ## 4. Make a small source change
 
@@ -77,7 +79,7 @@ The CLI uses its authenticated provider; prompts and model context may leave you
 
 Select **New module**, use a filename such as `billing.k`, and add context, nodes, and relationships using the [modeling guide](modeling.md). Save to create the file. Stable IDs connect elements across files.
 
-For this release, authoring is through KCL and Codex. Drag-to-create elements, direct property editing, auto-layout persistence, and full schema/code generation are not implemented yet.
+Author with KCL, Codex, or the direct edit forms. Drag-to-create elements, auto-layout persistence, and full schema/code generation are not implemented yet.
 
 ## Choose a perspective
 

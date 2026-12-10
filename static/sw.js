@@ -1,4 +1,4 @@
-const CACHE = "sysgraf-shell-v16";
+const CACHE = "sysgraf-shell-v17";
 const SHELL = [
   "/",
   "/workspace",

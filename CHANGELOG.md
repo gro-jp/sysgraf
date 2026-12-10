@@ -2,6 +2,11 @@
 
 Versions are sequential release numbers, not semantic-version compatibility promises. Each entry describes what users can do differently and what still needs work.
 
+## v0.0.12 — 2026-12-11
+
+- Describe each scenario occurrence directly in English and Japanese, including steps that had no authored description. Repeated appearances of a screen can explain different states without changing their shared concept or other occurrences.
+- The same fields are available through browser automation, with validation, source review, revision checks and touch/keyboard support. Clearing both descriptions restores the shared concept description in the timeline.
+
 ## v0.0.11 — 2026-12-11
 
 - Generate persistent, project-owned specification drafts through local Codex using bounded semantic batches. Retain exact KCL/model inputs and all interview alternatives and answers with revision and provenance fingerprints.
