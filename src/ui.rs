@@ -63,13 +63,13 @@ pub async fn index() -> Markup {
       form #chat-form {label for="chat-input" {(t("your_change","What would you like to change?"))} textarea #chat-input rows="4" required maxlength="16000" data-i18n-placeholder="chat_placeholder" placeholder="Change the login flow to add WebAuthn…" {} div .chat-form-footer {small {(t("preview_first","Preview first. You decide what to keep."))} button #send-chat .primary type="submit" {(t("generate","Generate proposal"))}}}
       p .privacy-note {(t("codex_note","Uses your local Codex CLI and its authenticated model provider. The current CUE workspace is included in the request."))}
      }
-     dialog #source-dialog {div .panel-title {div {span .eyebrow {(t("source_of_truth","SOURCE OF TRUTH"))} h2 {(t("cue_workspace","CUE workspace"))}} button #close-source .icon-button aria-label="Close source" data-i18n-aria="close_source" {"×"}}
+     dialog #source-dialog aria-labelledby="source-title" {div .panel-title {div {span .eyebrow {(t("source_of_truth","SOURCE OF TRUTH"))} h2 id="source-title" {(t("cue_workspace","CUE workspace"))}} button #close-source .icon-button aria-label="Close source" data-i18n-aria="close_source" {"×"}}
       div .source-toolbar {label for="source-file" {(t("module","Module"))} select #source-file {} span #draft-state {}}
       label for="cue-editor" .sr-only {(t("cue_source","CUE source code"))} textarea #cue-editor spellcheck="false" autocapitalize="off" autocomplete="off" {}
       pre #validation-result role="status" aria-live="polite" {}
       div .dialog-actions {button #history type="button" {(t("history","Revision history"))} div .toolbar-spacer {} (button("validate-source","validate","Validate & preview")) button #save-source .primary type="button" {(t("save","Save module"))}}
      }
-     dialog #small-dialog {form #small-form {h2 #small-title {} label #small-label for="small-input" {} input #small-input required; div #small-content {} div .dialog-actions {button #small-cancel type="button" {(t("cancel","Cancel"))} button #small-submit .primary type="submit" {(t("create","Create"))}}}}
+     dialog #small-dialog aria-labelledby="small-title" {form #small-form {h2 #small-title {} label #small-label for="small-input" {} input #small-input required; div #small-content {} div .dialog-actions {button #small-cancel type="button" {(t("cancel","Cancel"))} button #small-submit .primary type="submit" {(t("create","Create"))}}}}
      div #toast role="status" aria-live="polite" hidden {}
      noscript {p {"JavaScript modules are required for the interactive architecture canvas. / インタラクティブな図には JavaScript が必要です。"}}
     }

@@ -41,6 +41,7 @@ test("validates invalid source without changing saved graph; retains drafts", as
   page,
 }) => {
   await page.locator("#open-source").click();
+  await expect(page.getByRole("dialog", { name: "CUE workspace" })).toBeVisible();
   await page
     .locator("#cue-editor")
     .fill("package architecture\nmodel: invalid: [");
