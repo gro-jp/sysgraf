@@ -8,3 +8,7 @@ First-party SysGraf code is MIT OR Apache-2.0. Dependencies retain their own ter
 - **Playwright and axe-core** are development/test dependencies recorded in `package-lock.json` and are not bundled in the application archives.
 
 The application uses system fonts and makes no third-party font requests.
+
+## Patched KCL source-position dependency
+
+`vendor/rustc_span` retains the upstream Rust/KCL notices under MIT OR Apache-2.0. The source revision, local modifications and maintenance instructions are recorded in [the patch record](docs/rustc-span-upstream.md). Release dependency-license collection includes its original `src/LICENSE`.
