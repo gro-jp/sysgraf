@@ -179,6 +179,32 @@ mod tests {
         assert_eq!(count.load(Ordering::SeqCst), 3);
     }
     #[tokio::test]
+    async fn an_evicted_failed_worker_cannot_remove_a_new_successful_entry() {
+        let cache = Arc::new(Cache::default());
+        let old_cache = cache.clone();
+        let (started, ready) = tokio::sync::oneshot::channel();
+        let (finish, finished) = tokio::sync::oneshot::channel();
+        let old = tokio::spawn(async move {
+            old_cache
+                .get(key("same"), || async {
+                    started.send(()).unwrap();
+                    finished.await.unwrap();
+                    Err(crate::fail("invalid_kcl", "old worker failed"))
+                })
+                .await
+        });
+        ready.await.unwrap();
+        let count = AtomicUsize::new(0);
+        for i in 0..MAX_ENTRIES {
+            read(&cache, key(&i.to_string()), &count).await;
+        }
+        let replacement = read(&cache, key("same"), &count).await;
+        finish.send(()).unwrap();
+        assert!(old.await.unwrap().is_err());
+        assert_eq!(read(&cache, key("same"), &count).await, replacement);
+        assert_eq!(count.load(Ordering::SeqCst), MAX_ENTRIES + 1);
+    }
+    #[tokio::test]
     async fn a_cancelled_initializer_does_not_poison_future_reads() {
         let cache = Arc::new(Cache::default());
         let clone = cache.clone();
