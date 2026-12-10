@@ -162,6 +162,7 @@ test('failed interview retries with its diagnostic and preserves answers across 
   const project=await (await request.post('/api/projects',{data:{name:'Retry evidence',description:'Keep this project description'}})).json();
   await page.goto(`/projects/${project.id}`);
   await expect(page.locator('#start-story')).toBeEnabled();
+  await page.waitForFunction(()=>Boolean(window.sysgraf));
   const original=await page.evaluate(()=>window.sysgraf.call('workspace_get'));
   await page.locator('#start-story').click();
   await page.locator('#chat-input').fill('diagnostic-aware retry fixture; clarify repair');
@@ -186,6 +187,7 @@ test('failed interview retries with its diagnostic and preserves answers across 
   await expect(page.locator('#proposal-banner')).toBeHidden();
   await page.reload();
   await expect(page.locator('#start-story')).toBeEnabled();
+  await page.waitForFunction(()=>Boolean(window.sysgraf));
   const saved=await page.evaluate(()=>window.sysgraf.call('workspace_get'));
   expect(saved.model.description).toEqual(original.model.description);
   expect(saved.model.contexts.tasks.en).toBe('Tasks');
