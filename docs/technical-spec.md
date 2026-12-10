@@ -10,7 +10,9 @@ The process validates the initial workspace, then listens on 127.0.0.1. The serv
 
 ## Source and compiled model
 
-`models/*.k` compose one project model. The server sends source to a separate `sgf-model` process using the pinned KCL Rust interpreter. The worker parses import restrictions, evaluates the source, and validates its JSON projection again against the immutable embedded schema. The server checks semantic references. Evaluation has a 30-second timeout; source input is limited to 16 MiB.
+`models/*.k` compose one project model. The server sends source to a separate `sgf-model` process using the pinned KCL Rust interpreter. The worker parses import restrictions, evaluates the source, and validates its JSON projection again against the immutable embedded schema. The server checks semantic references. Evaluation has a 30-second timeout; source input is limited to 16 MiB. Successful semantic validation results are cached in memory by project root, worker path and the SHA-256 revision of all module names/source, including the app schema. Every read still reloads and hashes current disk source. Concurrent requests for a retained key share one initialization; failed or cancelled work can retry. The LRU retains at most four results, each limited to 8 MiB of serialized model JSON. Larger valid results are returned without retention. These limits bound retained serialized data, not exact process memory or concurrent workers. Restart clears the cache; replacing a worker binary requires restarting the server.
+
+Before execution, the import walker gathers JSON/YAML aliases and checks their uses across authored modules. JSON permits `encode`, `decode`, `validate`, and `merge`; YAML permits `encode`, `decode`, `validate`, `encode_all`, and `decode_all`. File-writing helpers and passing whole serialization modules as values are rejected, including aliases and dynamic access. Use direct named members; aliases for pure functions remain supported. Alias names are reserved across authored modules during this conservative check, so choose descriptive names that do not shadow model fields. The immutable app schema is trusted and excluded from this authored-use scan.
 
 The exported root has `version`, localized `name` and `description`, `contexts`, `nodes`, and `links`. Node/link map keys are stable IDs. Node kinds and fields are defined in [`models/schema.k`](../models/schema.k). Each node's context and non-empty intent reference must exist; each link endpoint must exist. Unknown kinds and structurally invalid fields fail KCL validation.
 
@@ -68,7 +70,7 @@ Planned, not implemented:
 1. A KCL package root (`kcl.mod`) and packages per bounded context, with versioned shared contracts and explicit dependencies.
 2. Separate semantic model and named view/layout packages. Coordinates should not pollute business-contract changes.
 3. A normalized indexed graph with stable namespaced IDs, source ownership, and adjacency indexes.
-4. Content-hash compilation cache and dependency-aware invalidation; validate changed contexts plus affected contracts.
+4. Whole-workspace content-hash compilation reuse is implemented. Dependency-aware invalidation and validation of changed contexts plus affected contracts remain future work.
 5. Server-side neighborhood queries, level-of-detail rendering, and viewport virtualization.
 6. AI context selection by intent, ownership and dependency closure; a multi-file proposal manifest with atomic acceptance.
 7. Benchmarks for compilation, memory, first render, navigation, and incremental change at agreed sizes.

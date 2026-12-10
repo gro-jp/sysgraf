@@ -40,21 +40,41 @@ pub fn evaluate(files: &BTreeMap<String, String>) -> Result<Value, String> {
         .unwrap_or_else(|poisoned| poisoned.into_inner());
     let mut source = files.clone();
     source.insert("schema.k".into(), CONTRACT.into());
+    let mut modules = Vec::new();
+    let mut imports = ModelImports::default();
     for (file, code) in &source {
         if !file.ends_with(".k") || file.contains(['/', '\\']) || file.contains("..") {
             return Err(format!("Invalid KCL module filename: {file}"));
         }
         let module = kcl_parser::parse_file_force_errors(file, Some(code.clone()))
             .map_err(|e| e.to_string())?;
-        let mut imports = ModelImports::default();
         for statement in &module.body {
             imports.walk_stmt(&statement.node);
         }
-        if let Some(path) = imports.denied {
+        if let Some(path) = &imports.denied {
             return Err(format!(
                 "KCL import '{path}' is unavailable in model evaluation"
             ));
         }
+        if file != "schema.k" {
+            modules.push(module);
+        }
+    }
+    // Gather imports across the complete package before checking uses. Module
+    // values must not escape through aliases, containers, or dynamic indexing.
+    let mut uses = PureSerializationUses {
+        aliases: imports.serialization_aliases,
+        denied: None,
+    };
+    for module in &modules {
+        for statement in &module.body {
+            uses.walk_stmt(&statement.node);
+        }
+    }
+    if let Some(name) = uses.denied {
+        return Err(format!(
+            "KCL serialization reference '{name}' is unavailable in model evaluation; use named encode/decode functions"
+        ));
     }
     let output = execute(&source, vec![])?;
     let candidate = output.get("model").ok_or("KCL source must define model")?;
@@ -114,15 +134,62 @@ pub fn source(model: &Value) -> String {
 #[derive(Default)]
 struct ModelImports {
     denied: Option<String>,
+    serialization_aliases: BTreeMap<String, String>,
 }
 impl MutSelfWalker for ModelImports {
     fn walk_import_stmt(&mut self, import: &kcl_ast::ast::ImportStmt) {
+        if ["json", "yaml"].contains(&import.path.node.as_str()) {
+            let alias = import
+                .asname
+                .as_ref()
+                .map_or(&import.name, |name| &name.node);
+            self.serialization_aliases
+                .insert(alias.clone(), import.path.node.clone());
+        }
         if ![
             "json", "yaml", "math", "regex", "base64", "units", "strings",
         ]
         .contains(&import.path.node.as_str())
         {
             self.denied = Some(import.path.node.clone());
+        }
+    }
+}
+
+struct PureSerializationUses {
+    aliases: BTreeMap<String, String>,
+    denied: Option<String>,
+}
+impl PureSerializationUses {
+    fn permits(module: &str, member: &str) -> bool {
+        matches!(member, "encode" | "decode" | "validate")
+            || (module == "json" && member == "merge")
+            || (module == "yaml" && matches!(member, "encode_all" | "decode_all"))
+    }
+}
+impl MutSelfWalker for PureSerializationUses {
+    fn walk_selector_expr(&mut self, selector: &kcl_ast::ast::SelectorExpr) {
+        if let kcl_ast::ast::Expr::Identifier(identifier) = &selector.value.node {
+            let names = identifier.get_names();
+            if names.len() == 1
+                && let Some(module) = self.aliases.get(&names[0])
+                && Self::permits(module, &selector.attr.node.get_name())
+            {
+                return;
+            }
+        }
+        self.walk_expr(&selector.value.node);
+        self.walk_identifier(&selector.attr.node);
+    }
+
+    fn walk_identifier(&mut self, identifier: &kcl_ast::ast::Identifier) {
+        let names = identifier.get_names();
+        let Some(module) = names.first().and_then(|name| self.aliases.get(name)) else {
+            return;
+        };
+        let pure = names.len() == 2 && Self::permits(module, &names[1]);
+        if !pure {
+            self.denied = Some(identifier.get_name());
         }
     }
 }

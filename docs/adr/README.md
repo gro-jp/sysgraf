@@ -35,3 +35,5 @@ ADRs record choices, alternatives, and consequences. Current mechanics belong in
 - [0019 — Persistent refinement conversations](0019-persistent-refinement-conversations.md)
 
 - [0020 — Declarative screen sketches](0020-declarative-screen-sketches.md)
+
+- [0021 — Validated whole-workspace model cache](0021-validated-model-cache.md)
