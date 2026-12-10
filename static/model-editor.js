@@ -25,6 +25,28 @@ function field(parent,path,title,value,multiline=false,lang=null,options=null) {
   parent.append(label,input);
   fields.push({path,input,label,original:value,options});
 }
+function sketchFields(parent,sketch,path,languages) {
+  const section=document.createElement('section');section.className='sketch-edit-section';
+  const title=document.createElement('h3');title.dataset.i18n='ui_sketch';title.textContent=t('ui_sketch');section.append(title);
+  const help=document.createElement('p');help.dataset.i18n=kind==='step'?'sketch_edit_occurrence':'sketch_edit_shared';help.textContent=t(help.dataset.i18n);section.append(help);
+  function bilingual(parent,path,key,value) {
+    const group=document.createElement('div');group.className='model-edit-languages';parent.append(group);
+    for(const lang of languages){
+      const column=document.createElement('div');column.dataset.lang=lang;group.append(column);
+      field(column,[...path,lang],`${t(key)} · ${lang==='en'?'English':'日本語'}`,value?.[lang],true,lang);
+      fields.at(-1).sketchLabel=key;fields.at(-1).input.rows=2;
+    }
+  }
+  bilingual(section,[...path,'title'],'sketch_title',sketch.title);
+  for(const [index,item] of sketch.elements.entries()){
+    const group=document.createElement('fieldset');group.className='sketch-edit-element';
+    const legend=document.createElement('legend');legend.textContent=`${index+1} · ${item.id}`;group.append(legend);section.append(group);
+    const itemPath=[...path,'elements',String(index)];
+    bilingual(group,[...itemPath,'label'],'sketch_label',item.label);
+    bilingual(group,[...itemPath,'value'],'sketch_value',item.value);
+  }
+  parent.append(section);
+}
 function setBusy(value) {
   busy=value;
   $('#model-edit-fields').disabled=value;
@@ -126,6 +148,7 @@ export function open(context,id,targetKind='node',scope='') {
       field(column,['step','transition'].includes(kind)?['scenarios',scope,kind==='step'?'steps':'transitions',id,key,lang]:[kind==='link'?'links':'nodes',id,key,lang],`${t(key==='label'?'relationship_label':key)} · ${lang==='en'?'English':'日本語'}`,node[key]?.[lang],key==='description',lang);
     }
   }
+  if(node.sketch&&['node','step'].includes(kind))sketchFields(values,node.sketch,kind==='step'?['scenarios',scope,'steps',id,'sketch']:['nodes',id,'sketch'],languages);
   for(const [key,value] of Object.entries(kind==='node'?node.properties||{}:{}))field(properties,['nodes',id,'properties',key],key,value);
   $('#model-edit-key').value='';$('#model-edit-value').value='';
   invalidate();setBusy(false);translate($('#model-edit-dialog'));
@@ -185,7 +208,7 @@ export function localize() {
   }
   for(const field of fields){
     if(field.input.lang){
-      const lang=field.input.lang;const key=field.path.at(-2);field.label.textContent=`${t(key==='label'?'relationship_label':key)} · ${lang==='en'?'English':'日本語'}`;
+      const lang=field.input.lang;const key=field.path.at(-2);field.label.textContent=`${t(field.sketchLabel??(key==='label'?'relationship_label':key))} · ${lang==='en'?'English':'日本語'}`;
     }
   }
   for(const field of fields.filter(field=>field.options)){

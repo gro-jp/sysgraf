@@ -22,7 +22,7 @@ pub struct Request {
 
 /// Produce a validated candidate in the isolated worker; never write source files.
 pub fn apply(request: Request) -> Result<Value, String> {
-    if request.edits.is_empty() || request.edits.len() > 100 {
+    if request.edits.is_empty() || request.edits.len() > 256 {
         return Err("edit_count".into());
     }
     let mut files = request.files;
@@ -56,7 +56,7 @@ fn locate(
     path: &[&str],
     found: &mut Vec<(usize, usize)>,
     insertions: &mut Vec<(usize, String, usize)>,
-    optional_description: bool,
+    optional_text: bool,
 ) -> Result<(), String> {
     if path.is_empty() {
         found.push((
@@ -72,8 +72,21 @@ fn locate(
             path,
             found,
             insertions,
-            optional_description,
+            optional_text,
         )?,
+        Expr::List(list)
+            if list
+                .elts
+                .iter()
+                .all(|item| matches!(item.node, Expr::Config(_))) =>
+        {
+            if let Some(index) = path.first().and_then(|key| key.parse::<usize>().ok())
+                && index.to_string() == path[0]
+                && let Some(item) = list.elts.get(index)
+            {
+                locate(source, item, &path[1..], found, insertions, optional_text)?;
+            }
+        }
         Expr::Config(config) => {
             let mut owns_leaf = false;
             for entry in &config.items {
@@ -94,13 +107,15 @@ fn locate(
                         &path[keys.len()..],
                         found,
                         insertions,
-                        optional_description,
+                        optional_text,
                     )?;
                 }
             }
             if !owns_leaf
                 && (path.len() == 1
-                    || (optional_description && path.len() == 2 && path[0] == "description"))
+                    || (optional_text
+                        && path.len() == 2
+                        && matches!(path[0], "description" | "value")))
             {
                 let close = offset(source, expression.end_line, expression.end_column)?
                     .checked_sub(1)
@@ -138,9 +153,21 @@ pub(crate) fn set(
     let _guard = crate::model::EVALUATOR
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
-    let optional_description = matches!(
+    let optional_text = matches!(
         path,
         ["scenarios", _, "steps", _, "description", "en" | "ja"]
+            | ["nodes", _, "sketch", "elements", _, "value", "en" | "ja"]
+            | [
+                "scenarios",
+                _,
+                "steps",
+                _,
+                "sketch",
+                "elements",
+                _,
+                "value",
+                "en" | "ja"
+            ]
     );
     let mut matches = Vec::new();
     let mut additions = Vec::new();
@@ -163,7 +190,7 @@ pub(crate) fn set(
                     path,
                     &mut found,
                     &mut insertions,
-                    optional_description,
+                    optional_text,
                 )?,
                 Stmt::Assign(assign)
                     if assign.targets.len() == 1
@@ -176,7 +203,7 @@ pub(crate) fn set(
                         path,
                         &mut found,
                         &mut insertions,
-                        optional_description,
+                        optional_text,
                     )?
                 }
                 _ => {}
@@ -237,6 +264,108 @@ mod tests {
             ("other.k".into(),"# Unrelated authored source\n".into()),
         ])
     }
+    #[test]
+    fn a_full_bilingual_sketch_can_be_edited_in_one_validated_batch() {
+        let mut model = crate::model::evaluate(&BTreeMap::from([(
+            "example.k".into(),
+            include_str!("../docs/examples/task-scenario.k").into(),
+        )]))
+        .unwrap();
+        model["nodes"]["board"]["sketch"]["elements"] = Value::Array((0..32).map(|i| json!({"id":format!("field_{i}"),"kind":"field","label":{"en":"Old","ja":"旧"},"value":{"en":"Old","ja":"旧"}})).collect());
+        let files = BTreeMap::from([("screen.k".into(), crate::model::source(&model))]);
+        let mut edits = Vec::new();
+        for index in 0..32 {
+            for key in ["label", "value"] {
+                for lang in ["en", "ja"] {
+                    edits.push(Edit {
+                        path: vec![
+                            "nodes".into(),
+                            "board".into(),
+                            "sketch".into(),
+                            "elements".into(),
+                            index.to_string(),
+                            key.into(),
+                            lang.into(),
+                        ],
+                        value: json!(format!("{lang}-{key}-{index}")),
+                    });
+                }
+            }
+        }
+        let result = apply(Request {
+            files: files.clone(),
+            edits,
+        })
+        .unwrap();
+        for (index, element) in result["model"]["nodes"]["board"]["sketch"]["elements"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .enumerate()
+        {
+            for key in ["label", "value"] {
+                for lang in ["en", "ja"] {
+                    assert_eq!(element[key][lang], format!("{lang}-{key}-{index}"));
+                }
+            }
+        }
+        for count in [0, 257] {
+            let edits = (0..count)
+                .map(|_| Edit {
+                    path: vec!["name".into(), "en".into()],
+                    value: json!("No"),
+                })
+                .collect();
+            assert_eq!(
+                apply(Request {
+                    files: files.clone(),
+                    edits
+                })
+                .unwrap_err(),
+                "edit_count"
+            );
+        }
+    }
+
+    #[test]
+    fn sketch_element_edits_preserve_surrounding_source_and_literal_list_positions() {
+        let source = "# keep\nmodel: Project {nodes: {screen: {sketch: {title: {en: \"Screen\"}, elements: [\n {id: \"first\", kind: \"text\", label: {en: \"Before\"}}, # first\n {id: \"second\", kind: \"text\", label: {en: \"Other\"}} # second\n]}}}}\n";
+        let files = BTreeMap::from([("screen.k".into(), source.into())]);
+        let path = ["nodes", "screen", "sketch", "elements", "0", "label", "en"];
+        let changed = set(&files, &path, &json!("After 日本語")).unwrap();
+        assert_eq!(
+            changed["screen.k"],
+            source.replacen("Before", "After 日本語", 1)
+        );
+        let value_path = ["nodes", "screen", "sketch", "elements", "1", "value", "ja"];
+        let added = set(&files, &value_path, &json!("入力値")).unwrap();
+        assert_eq!(
+            added["screen.k"].replacen("\"value\": {\"ja\": \"入力値\"}, ", "", 1),
+            source
+        );
+        for index in ["-1", "01", "2", "not-an-index"] {
+            let mut bad = path;
+            bad[4] = index;
+            assert!(set(&files, &bad, &json!("No")).is_err(), "accepted {index}");
+        }
+        for items in [
+            "[{label: {en: \"Before\"}} for x in [1]]",
+            "[item]",
+            "[*items, {label: {en: \"Before\"}}]",
+        ] {
+            let source =
+                format!("model: Project {{nodes: {{screen: {{sketch: {{elements: {items}}}}}}}}}");
+            assert!(
+                set(
+                    &BTreeMap::from([("computed.k".into(), source)]),
+                    &path,
+                    &json!("No")
+                )
+                .is_err()
+            );
+        }
+    }
+
     #[test]
     fn inserts_optional_step_description_without_rewriting_other_fields() {
         let source = "# keep\nmodel: Project {scenarios: {journey: {steps: {before: {node: \"screen\", order: 1}}}}}\n";

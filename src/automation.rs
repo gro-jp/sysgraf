@@ -145,7 +145,7 @@ pub fn catalog() -> Vec<Value> {
         add(
             name,
             "Edit authored KCL fields by model path. Preview returns validated source changes; save rechecks revision and publishes atomically with backup. Ambiguous or computed ownership is rejected.",
-            json!({"revision":string,"edits":{"type":"array","minItems":1,"maxItems":100,"items":{"type":"object","properties":{"path":{"type":"array","minItems":1,"items":{"type":"string"}},"value":{}},"required":["path","value"],"additionalProperties":false}}}),
+            json!({"revision":string,"edits":{"type":"array","minItems":1,"maxItems":256,"items":{"type":"object","properties":{"path":{"type":"array","minItems":1,"items":{"type":"string"}},"value":{}},"required":["path","value"],"additionalProperties":false}}}),
             vec!["revision", "edits"],
             read,
         );
@@ -1435,6 +1435,8 @@ mod tests {
         for name in ["model_edits_preview", "model_edits_save"] {
             assert!(validate(name, &json!({"revision":"base","edits":[{"path":["nodes","n","name","ja"],"value":"日本語"}]})).is_ok());
             assert!(validate(name, &json!({"revision":"base","edits":[{"path":["nodes","n"],"value":{"name":{"en":"New"}}}]})).is_ok());
+            let complete_sketch: Vec<Value> = (0..32).flat_map(|index| ["label","value"].into_iter().flat_map(move |key| ["en","ja"].into_iter().map(move |lang| json!({"path":["nodes","screen","sketch","elements",index.to_string(),key,lang],"value":"Updated"})))).collect();
+            assert!(validate(name, &json!({"revision":"base","edits":complete_sketch})).is_ok());
             for edits in [
                 json!([]),
                 json!({}),
@@ -1442,7 +1444,7 @@ mod tests {
                 json!([{"path":[1],"value":1}]),
                 json!([{"path":["name"]}]),
                 json!([{"path":["name"],"value":"Name","typo":true}]),
-                json!(vec![json!({"path":["name"],"value":"x"}); 101]),
+                json!(vec![json!({"path":["name"],"value":"x"}); 257]),
             ] {
                 assert!(
                     validate(name, &json!({"revision":"base","edits":edits})).is_err(),
