@@ -2,6 +2,12 @@
 
 Versions are sequential release numbers, not semantic-version compatibility promises. Each entry describes what users can do differently and what still needs work.
 
+## Unreleased
+
+- Generate persistent, project-owned specification drafts through local Codex using bounded semantic batches. Retain exact KCL/model inputs and all interview alternatives and answers with revision and provenance fingerprints.
+- Reject unknown references and incomplete source coverage; keep generated text explicitly unreviewed. Expose generation, status, listing and complete source bundles through project HTTP APIs, `sgf`, MCP and WebMCP.
+- Development limits: no specification review screen or formatted document download yet. Semantic batches do not extract arbitrary KCL checks; a single oversized record fails explicitly. Generated test descriptions are not executed tests.
+
 ## v0.0.10 — 2026-12-11
 
 - Edit card names, descriptions and properties with ordered English/Japanese fields. Validate and review source changes before saving; preserve unsaved form values on revision conflicts.

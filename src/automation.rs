@@ -74,7 +74,7 @@ pub fn catalog() -> Vec<Value> {
         if !name.starts_with("project_") {
             props["project"] = json!({"type":"string","description":"Project ID from project_list. Defaults to current scoped project or the example project."});
         }
-        tools.push(json!({"name":name,"description":description,"inputSchema":{"type":"object","properties":props,"required":required,"additionalProperties":false},"annotations":{"readOnlyHint":read,"destructiveHint":!read,"openWorldHint":matches!(name,"proposal_create"|"proposal_create_scoped"|"interview_start"|"interview_answer"|"interview_retry")}}));
+        tools.push(json!({"name":name,"description":description,"inputSchema":{"type":"object","properties":props,"required":required,"additionalProperties":false},"annotations":{"readOnlyHint":read,"destructiveHint":!read,"openWorldHint":matches!(name,"proposal_create"|"proposal_create_scoped"|"interview_start"|"interview_answer"|"interview_retry"|"specification_start")}}));
     };
     add(
         "project_list",
@@ -201,6 +201,34 @@ pub fn catalog() -> Vec<Value> {
         "List connected browser tab IDs. Specify a client when multiple tabs are open.",
         json!({}),
         vec![],
+        true,
+    );
+    add(
+        "specification_start",
+        "Generate an unreviewed specification from the saved project revision and interview decisions using local Codex. Poll specification_get.",
+        json!({"revision":string}),
+        vec!["revision"],
+        false,
+    );
+    add(
+        "specification_list",
+        "List this project's persistent specification jobs.",
+        json!({}),
+        vec![],
+        true,
+    );
+    add(
+        "specification_get",
+        "Read specification job status and captured revision without retrieving source files.",
+        json!({"id":string}),
+        vec!["id"],
+        true,
+    );
+    add(
+        "specification_bundle",
+        "Retrieve a completed unreviewed specification with all captured KCL sources, model, interview decisions and provenance.",
+        json!({"id":string}),
+        vec!["id"],
         true,
     );
     add(
@@ -592,12 +620,26 @@ async fn dispatch(app: &App, name: &str, mut args: Value) -> Result<Value> {
     validate(name, &args).map_err(|e| fail("invalid_arguments", e))?;
     let scoped = if let Some(project) = args.as_object_mut().unwrap().remove("project") {
         Some(projects::resolve(app, project.as_str().unwrap()).await?)
+    } else if name.starts_with("specification_") && projects::current_id(app).is_none() {
+        Some(projects::resolve(app, "demo").await?)
     } else {
         None
     };
     let app = scoped.as_ref().unwrap_or(app);
     let string = |key: &str| args[key].as_str().unwrap_or("").to_string();
     match name {
+        "specification_start" => {
+            specification_jobs::start(
+                app,
+                specification_jobs::Input {
+                    revision: string("revision"),
+                },
+            )
+            .await
+        }
+        "specification_list" => specification_jobs::list(app).await,
+        "specification_get" => specification_jobs::get(app, &string("id")).await,
+        "specification_bundle" => specification_jobs::bundle(app, &string("id")).await,
         "decision_list" => Ok(json!({"decisions":decisions::list(app).await?})),
         "decision_export" => decisions::export(app, &args).await,
         "project_list" => Ok(json!({"projects":projects::list(app).await?})),
@@ -1025,7 +1067,48 @@ mod tests {
             projects: Default::default(),
             project_home: None,
             interview_jobs: Default::default(),
+            specification_jobs: Default::default(),
         }
+    }
+    #[tokio::test]
+    async fn specification_tools_are_discoverable_and_dispatch_project_scoped_jobs() {
+        for (name, args, readonly) in [
+            ("specification_start", json!({"revision":"current"}), false),
+            ("specification_list", json!({}), true),
+            ("specification_get", json!({"id":"example"}), true),
+            ("specification_bundle", json!({"id":"example"}), true),
+        ] {
+            let tool = catalog()
+                .into_iter()
+                .find(|tool| tool["name"] == name)
+                .expect("missing specification tool");
+            assert_eq!(tool["annotations"]["readOnlyHint"], readonly);
+            assert_eq!(
+                tool["annotations"]["openWorldHint"],
+                name == "specification_start"
+            );
+            assert!(validate(name, &args).is_ok());
+        }
+        assert!(validate("specification_start", &json!({})).is_err());
+        assert!(validate("specification_get", &json!({"id":42})).is_err());
+        let temp = tempfile::tempdir().unwrap();
+        let mut app = app();
+        app.root = temp.path().into();
+        tokio::fs::create_dir(app.root.join("models"))
+            .await
+            .unwrap();
+        let result = dispatch(&app, "specification_list", json!({}))
+            .await
+            .unwrap();
+        assert_eq!(result, json!({"specifications":[]}));
+        let error = dispatch(
+            &app,
+            "specification_get",
+            json!({"id":Uuid::new_v4().to_string()}),
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(error.0, StatusCode::NOT_FOUND);
     }
     #[tokio::test]
     async fn departing_tabs_release_registration_capacity() {

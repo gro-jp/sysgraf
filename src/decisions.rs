@@ -22,6 +22,14 @@ pub(crate) async fn list(app: &App) -> Result<Vec<Value>> {
     }
     Ok(decisions)
 }
+/// Caller must hold the project writes lock to capture source and decisions together.
+pub(crate) async fn capture_unlocked(app: &App) -> Result<Vec<Value>> {
+    Ok(interviews::capture_unlocked(app)
+        .await?
+        .iter()
+        .flat_map(records)
+        .collect())
+}
 fn localized(value: &Value, locale: &str) -> String {
     locale
         .split('-')
