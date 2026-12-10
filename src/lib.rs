@@ -3,6 +3,7 @@ mod decisions;
 mod interviews;
 pub mod model;
 mod projects;
+mod transactions;
 mod ui;
 use axum::{
     Json, Router,
@@ -70,6 +71,11 @@ struct Edit {
     revision: String,
 }
 #[derive(Deserialize)]
+struct BatchEdit {
+    changes: transactions::Changes,
+    revision: String,
+}
+#[derive(Deserialize)]
 struct Chat {
     file: String,
     source: String,
@@ -88,6 +94,10 @@ fn valid_file(s: &str) -> bool {
         && s != "sysgraf_contract.k"
 }
 async fn read_files(app: &App) -> Result<Files> {
+    let _guard = app.writes.lock().await;
+    read_files_unlocked(app).await
+}
+async fn read_files_unlocked(app: &App) -> Result<Files> {
     let mut entries = tokio::fs::read_dir(app.root.join("models"))
         .await
         .map_err(io)?;
@@ -191,7 +201,6 @@ async fn snapshot(app: &App) -> Result<Snapshot> {
     })
 }
 async fn workspace(State(app): State<App>) -> Result<Json<Snapshot>> {
-    let _guard = app.writes.lock().await;
     Ok(Json(snapshot(&app).await?))
 }
 async fn preview(State(app): State<App>, Json(edit): Json<Edit>) -> Result<Json<Value>> {
@@ -208,19 +217,12 @@ async fn persist(app: &App, edit: Edit) -> Result<Snapshot> {
         return Err(fail("filename", edit.file));
     }
     let _guard = app.writes.lock().await;
-    let mut files = read_files(app).await?;
+    let mut files = read_files_unlocked(app).await?;
     check_revision(&files, &edit.revision)?;
     let old = files.clone();
     files.insert(edit.file.clone(), edit.source.clone());
     let model = compile(app, &files).await?;
-    let history = app.root.join(".sysgraf/history");
-    tokio::fs::create_dir_all(&history).await.map_err(io)?;
-    tokio::fs::write(
-        history.join(format!("{}.json", revision(&old))),
-        serde_json::to_vec_pretty(&old).map_err(io)?,
-    )
-    .await
-    .map_err(io)?;
+    backup(app, &old).await?;
     let temp = app
         .root
         .join("models")
@@ -234,6 +236,104 @@ async fn persist(app: &App, edit: Edit) -> Result<Snapshot> {
         files,
         model,
     })
+}
+async fn backup(app: &App, files: &Files) -> Result<()> {
+    let root = app.root.clone();
+    let name = format!("{}.json", revision(files));
+    let bytes = serde_json::to_vec_pretty(files).map_err(io)?;
+    tokio::task::spawn_blocking(move || -> std::io::Result<()> {
+        use std::io::Write;
+        let history = root.join(".sysgraf/history");
+        std::fs::create_dir_all(&history)?;
+        let mut temp = tempfile::NamedTempFile::new_in(&history)?;
+        temp.write_all(&bytes)?;
+        temp.as_file().sync_all()?;
+        temp.persist(history.join(name))
+            .map_err(|error| error.error)?;
+        for directory in [&history, &root.join(".sysgraf"), &root] {
+            std::fs::File::open(directory)?.sync_all()?;
+        }
+        Ok(())
+    })
+    .await
+    .map_err(io)?
+    .map_err(io)
+}
+fn changed_files(files: &Files, edit: &BatchEdit) -> Result<(Files, Value)> {
+    check_revision(files, &edit.revision)?;
+    if edit.changes.is_empty() {
+        return Err(fail("empty_changes", ""));
+    }
+    let mut candidate = files.clone();
+    let mut changes = serde_json::Map::new();
+    for (name, source) in &edit.changes {
+        if !valid_file(name) {
+            return Err(fail("filename", name));
+        }
+        let kind = match source {
+            Some(source) => {
+                let kind = if files.contains_key(name) {
+                    "modified"
+                } else {
+                    "added"
+                };
+                candidate.insert(name.clone(), source.clone());
+                kind
+            }
+            None => {
+                if candidate.remove(name).is_none() {
+                    return Err(fail("not_found", name));
+                }
+                "deleted"
+            }
+        };
+        changes.insert(name.clone(), json!(kind));
+    }
+    Ok((candidate, Value::Object(changes)))
+}
+async fn preview_changes(
+    State(app): State<App>,
+    Json(edit): Json<BatchEdit>,
+) -> Result<Json<Value>> {
+    let files = read_files(&app).await?;
+    let (candidate, changes) = changed_files(&files, &edit)?;
+    Ok(Json(
+        json!({"model":compile(&app, &candidate).await?, "changes":changes, "revision":edit.revision}),
+    ))
+}
+async fn persist_changes(app: &App, edit: BatchEdit) -> Result<Snapshot> {
+    let guard = app.writes.clone().lock_owned().await;
+    let old = read_files_unlocked(app).await?;
+    let (files, _) = changed_files(&old, &edit)?;
+    let model = compile(app, &files).await?;
+    backup(app, &old).await?;
+    let root = app.root.clone();
+    tokio::task::spawn_blocking(move || {
+        // Keep readers/writers excluded even if the requesting HTTP task is cancelled.
+        let _guard = guard;
+        transactions::commit(&root, &edit.changes)
+    })
+    .await
+    .map_err(io)?
+    .map_err(|error| match error {
+        transactions::CommitError::Unchanged(error) => io(error),
+        transactions::CommitError::Published(error) => ApiError(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "commit_uncertain",
+            error.to_string(),
+        ),
+    })?;
+    Ok(Snapshot {
+        revision: revision(&files),
+        files,
+        model,
+    })
+}
+async fn save_changes(
+    State(app): State<App>,
+    Json(edit): Json<BatchEdit>,
+) -> Result<Json<Snapshot>> {
+    Ok(Json(persist_changes(&app, edit).await?))
 }
 async fn save(State(app): State<App>, Json(edit): Json<Edit>) -> Result<Json<Snapshot>> {
     Ok(Json(persist(&app, edit).await?))
@@ -492,6 +592,8 @@ fn router(app: App) -> Router {
         .route("/api/workspace", get(workspace))
         .route("/api/preview", post(preview))
         .route("/api/save", post(save))
+        .route("/api/changes/preview", post(preview_changes))
+        .route("/api/changes/save", post(save_changes))
         .route("/api/chat", post(chat))
         .route(
             "/api/interviews",
@@ -713,6 +815,111 @@ mod contract_tests {
             serde_json::from_slice(&bytes).unwrap_or(Value::Null),
         )
     }
+    #[tokio::test]
+    async fn batch_edits_validate_together_save_atomically_and_retain_history() {
+        let (_dir, app) = fixture().await;
+        let before = snapshot(&app).await.unwrap();
+        let mut identity: Value = serde_json::from_str(
+            before.files["identity.k"]
+                .strip_prefix("model: Project ")
+                .unwrap(),
+        )
+        .unwrap();
+        let event = identity["nodes"]
+            .as_object_mut()
+            .unwrap()
+            .remove("signed_in")
+            .unwrap();
+        let source = model::source(&identity);
+        let changes = json!({"identity.k":source, "events.k":model::source(&json!({"nodes":{"signed_in":event}}))});
+        let edit = json!({"changes":changes,"revision":before.revision});
+        assert_eq!(
+            request(
+                app.clone(),
+                "POST",
+                "/api/preview",
+                json!({"file":"identity.k","source":source,"revision":before.revision})
+            )
+            .await
+            .0,
+            StatusCode::UNPROCESSABLE_ENTITY
+        );
+        let (status, preview) =
+            request(app.clone(), "POST", "/api/changes/preview", edit.clone()).await;
+        assert_eq!(status, StatusCode::OK, "{preview}");
+        assert_eq!(preview["model"], before.model);
+        assert_eq!(preview["changes"]["events.k"], "added");
+        assert_eq!(read_files(&app).await.unwrap(), before.files);
+        let (status, saved) = request(app.clone(), "POST", "/api/changes/save", edit.clone()).await;
+        assert_eq!(status, StatusCode::OK, "{saved}");
+        assert_eq!(saved["model"], before.model);
+        assert_ne!(saved["revision"], before.revision);
+        assert_eq!(saved["files"]["identity.k"], changes["identity.k"]);
+        assert_eq!(saved["files"]["workspace.k"], before.files["workspace.k"]);
+        let (_, history) = request(
+            app.clone(),
+            "GET",
+            &format!("/api/history/{}", before.revision),
+            Value::Null,
+        )
+        .await;
+        assert_eq!(history, json!(before.files));
+        assert_eq!(
+            request(app.clone(), "POST", "/api/changes/save", edit)
+                .await
+                .0,
+            StatusCode::CONFLICT
+        );
+        let (status, restored) = request(app.clone(),"POST","/api/changes/save",json!({"revision":saved["revision"],"changes":{"identity.k":before.files["identity.k"],"events.k":null}})).await;
+        assert_eq!(status, StatusCode::OK, "{restored}");
+        assert_eq!(restored["files"], json!(before.files));
+        assert!(!app.root.join("models/events.k").exists());
+    }
+
+    #[tokio::test]
+    async fn invalid_batch_requests_never_publish_the_valid_part() {
+        let (_dir, app) = fixture().await;
+        let before = snapshot(&app).await.unwrap();
+        for changes in [
+            json!({}),
+            json!({"schema.k":"model: {}"}),
+            json!({"../outside.k":"bad"}),
+            json!({"missing.k":null}),
+            json!({"identity.k":format!("{}\n# valid draft",before.files["identity.k"]),"bad.k":"model: {broken"}),
+        ] {
+            let (status, _) = request(
+                app.clone(),
+                "POST",
+                "/api/changes/save",
+                json!({"revision":before.revision,"changes":changes}),
+            )
+            .await;
+            assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+            assert_eq!(read_files(&app).await.unwrap(), before.files);
+        }
+    }
+
+    #[tokio::test]
+    async fn concurrent_batches_allow_one_revision_winner() {
+        let (_dir, app) = fixture().await;
+        let before = snapshot(&app).await.unwrap();
+        let edit = |comment: &str| json!({"revision":before.revision,"changes":{"identity.k":format!("{}\n# {comment}",before.files["identity.k"]),"workspace.k":format!("{}\n# {comment}",before.files["workspace.k"])}});
+        let (first, second) = tokio::join!(
+            request(app.clone(), "POST", "/api/changes/save", edit("first")),
+            request(app.clone(), "POST", "/api/changes/save", edit("second"))
+        );
+        let statuses = [first.0, second.0];
+        assert!(statuses.contains(&StatusCode::OK));
+        assert!(statuses.contains(&StatusCode::CONFLICT));
+        let files = read_files(&app).await.unwrap();
+        for comment in ["first", "second"] {
+            assert_eq!(
+                files["identity.k"].ends_with(comment),
+                files["workspace.k"].ends_with(comment)
+            );
+        }
+    }
+
     #[tokio::test]
     async fn http_preview_save_conflict_and_history() {
         let (_dir, app) = fixture().await;

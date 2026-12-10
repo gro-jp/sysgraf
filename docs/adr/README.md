@@ -17,3 +17,5 @@ ADRs record choices, alternatives, and consequences. Current mechanics belong in
 - [0010 — Event-modeling swimlanes](0010-event-modeling-projections.md)
 
 - [0011 — Tree and card projections](0011-tree-and-card-projections.md)
+
+- [0012 — Atomic model changes](0012-atomic-model-changes.md)

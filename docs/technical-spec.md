@@ -1,6 +1,6 @@
 # Technical specification
 
-Status: implementation contract through v0.0.4. Product scope is owned by the [PRD](prd.md); design rationale is owned by [ADRs](adr/README.md).
+Status: implementation contract through v0.0.5. Product scope is owned by the [PRD](prd.md); design rationale is owned by [ADRs](adr/README.md).
 
 ## Execution
 
@@ -18,7 +18,11 @@ The exported root has `version`, localized `name` and `description`, `contexts`,
 
 The revision is SHA-256 of the serialized, ordered filename/content map. Preview, save, and chat creation include the client's revision. A stale revision returns HTTP 409. Save operations hold a per-project mutex, validate the full candidate workspace, write the old source map to `.sysgraf/history/<revision>.json`, then atomically rename one replacement file into `models/`.
 
+Multi-module preview/save accepts `{changes, revision}`, where `changes` maps filenames to complete replacement source or `null` for deletion. Empty changes, protected names and missing deletion targets fail validation. All changes compile together. Save records history through a synced temporary file and atomic rename, stages the model directory, then atomically exchanges it with `models/`. The write lock also covers application source reads and remains held if the requesting task is cancelled during publication. Unsupported directory exchange fails without a sequential fallback. HTTP 500 `commit_uncertain` means publication completed but the following directory sync failed; refresh before retrying. See ADR 0012 for tradeoffs.
+
 This is single-process serialization. Concurrent external file writers or multiple SysGraf processes targeting the same folder are not supported transactional collaborators. Backups are local and currently have no automatic retention policy. History restoration loads one previous file as a draft and uses the normal save path.
+
+The source editor reviews all pending changes, including explicit deletion marks, and validates/saves them together. Restore cancels a deletion while retaining prior source edits. Save completion clears only submitted drafts that have not changed in flight; newer drafts remain based on their original revision and require conflict resolution. Single-module save remains available.
 
 Browser storage retains per-file drafts with their base revisions, last loaded workspace, selected locale, and a running job ID. Drafts never silently become the saved model. Storage is local to the browser origin.
 
@@ -33,6 +37,8 @@ Browser storage retains per-file drafts with their base revisions, last loaded w
 | GET `/api/workspace` | — | `{files, model, revision}` |
 | POST `/api/preview` | `{file, source, revision}` | `{model}`; no persistence |
 | POST `/api/save` | `{file, source, revision}` | Updated workspace snapshot |
+| POST `/api/changes/preview` | `{changes, revision}` | `{model, changes, revision}`; per-file added/modified/deleted summary, no persistence |
+| POST `/api/changes/save` | `{changes, revision}` | Updated snapshot after atomic publication |
 | POST `/api/chat` | Edit fields plus `{prompt, locale}` | `{id}` of background job |
 | GET `/api/jobs/{id}` | Job ID | Status and, if ready, proposed source/model |
 | POST `/api/jobs/{id}/accept` | Empty JSON object | Saved snapshot, using job's base revision |

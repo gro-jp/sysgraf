@@ -3189,7 +3189,7 @@ dependencies = [
 
 [[package]]
 name = "sysgraf"
-version = "0.0.4"
+version = "0.0.5"
 dependencies = [
  "axum",
  "kcl-ast",
@@ -3198,6 +3198,7 @@ dependencies = [
  "maud",
  "reqwest",
  "rmcp",
+ "rustix",
  "serde",
  "serde_json",
  "sha2 0.10.9",

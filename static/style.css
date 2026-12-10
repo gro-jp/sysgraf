@@ -1548,3 +1548,8 @@ dialog::backdrop {
 .model-toolbar .segmented { max-width:100%; min-width:0; overflow-x:auto; flex-shrink:0; }
 .model-toolbar .segmented button { min-height:44px; flex-shrink:0; white-space:nowrap; }
 @media(max-width:700px) { #tree, #cards { padding:12px; } .tree-group .tree-group { margin-inline:6px; } .tree-group .card-grid { padding:8px; } }
+
+#pending-changes { max-height: 96px; overflow: auto; margin: 0; padding: 8px 40px; font-size: 12px; }
+#batch-actions { border-top: 1px solid var(--border); }
+.source-toolbar { flex-wrap: wrap; }
+#source-dialog button { min-height: 44px; }

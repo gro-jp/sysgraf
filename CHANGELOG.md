@@ -2,6 +2,24 @@
 
 Versions are sequential release numbers, not semantic-version compatibility promises. Each entry describes what users can do differently and what still needs work.
 
+## v0.0.5 — 2026-12-10
+
+### Added
+
+- Review, validate and save coordinated KCL module changes together; move concepts between modules without intermediate invalid saves.
+- Mark modules for deletion or restore them before saving. Pending changes survive browser reload and preserve newer edits made during a save.
+- Use the same change-set operations through `sgf`, MCP and WebMCP, with revision conflicts, complete-workspace validation and source history.
+
+### Reliability
+
+- Publish multi-module changes through one atomic directory exchange. Readers see a complete generation; unsupported filesystems fail before publication.
+- Persist source history through a synced temporary file before publication. Report post-publication synchronization failures explicitly.
+
+### Known limitations
+
+- Multi-module staging copies the model directory and requires filesystem support for atomic directory exchange. Interrupted staging directories have no automatic cleanup yet.
+- Codex still proposes one module at a time. Scoped multi-module AI proposals, external concurrent writers and multi-server transactions remain future work.
+
 ## v0.0.4 — 2026-12-10
 
 ### Added

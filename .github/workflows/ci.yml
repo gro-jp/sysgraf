@@ -94,6 +94,7 @@ jobs:
           python3 -c 'import json; m=json.load(open("/tmp/workspace.json")); assert len(m["model"]["nodes"]) == 15'
           "$bundle/sgf" --url http://127.0.0.1:3198 workspace_get > /tmp/cli-workspace.json
           python3 -c 'import json; assert json.load(open("/tmp/cli-workspace.json"))["revision"] == json.load(open("/tmp/workspace.json"))["revision"]'
+          python3 scripts/smoke_changes.py "$bundle/sgf" http://127.0.0.1:3198
           "$bundle/sgf" tools > /tmp/tools.json
           python3 -c 'import json; assert any(t["name"] == "browser_locale" for t in json.load(open("/tmp/tools.json"))["tools"])'
       - uses: actions/upload-artifact@v4

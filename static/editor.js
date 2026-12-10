@@ -1,3 +1,4 @@
+import {draftChanges,clearSavedDrafts} from './changes.js';
 import { translate } from "./i18n.js";
 let ctx,
   initialized = false;
@@ -9,6 +10,24 @@ function editorChanged() {
 export function localize() {
   if (!ctx) return;
   translate($("#source-dialog"));
+  const {state}=ctx;
+  const deleted=Boolean(state.drafts[state.file]?.deleted);
+  const protectedFile=['schema.k','sysgraf_contract.k'].includes(state.file);
+  $('#delete-module').hidden=protectedFile||deleted;
+  $('#restore-module').hidden=!deleted;
+  $('#delete-module').textContent=ctx.t(Object.hasOwn(state.snapshot.files,state.file)?'delete_module':'discard_new_module');
+  $('#kcl-editor').readOnly=protectedFile||deleted;
+  $('#save-source').disabled=protectedFile||deleted||state.offline;
+  $('#validate-source').disabled=protectedFile||deleted||state.offline;
+  const pending=$('#pending-changes');pending.replaceChildren();
+  for(const [file,draft] of Object.entries(state.drafts)){
+    const item=document.createElement('li');
+    item.textContent=`${file} · ${ctx.t(draft.deleted?'change_deleted':Object.hasOwn(state.snapshot.files,file)?'change_modified':'change_added')}`;
+    pending.append(item);
+  }
+  $('#batch-actions').hidden=!pending.children.length;
+  $('#save-changes').disabled=state.offline;
+  $('#validate-changes').disabled=state.offline;
   $("#draft-state").textContent = ctx.t(
     ctx.state.file === "schema.k"
       ? "readonly"
@@ -42,6 +61,10 @@ export function open(context) {
     $("#validate-source").addEventListener("click", () => perform(false));
     $("#save-source").addEventListener("click", () => perform(true));
     $("#history").addEventListener("click", showHistory);
+    $('#validate-changes').addEventListener('click',()=>runBatch(false).catch(showError));
+    $('#save-changes').addEventListener('click',()=>runBatch(true).catch(showError));
+    $('#delete-module').addEventListener('click',()=>markDeletion(true));
+    $('#restore-module').addEventListener('click',()=>markDeletion(false));
   }
   const select = $("#source-file");
   select.replaceChildren();
@@ -83,6 +106,41 @@ async function perform(save) {
   } finally {
     buttons.forEach((b) => (b.disabled = false));
   }
+}
+function showError(error){$('#validation-result').textContent=error.message;}
+export function markDeletion(deleted,file=ctx.state.file) {
+  const {state}=ctx;
+  if(['schema.k','sysgraf_contract.k'].includes(file)||!Object.hasOwn({...state.snapshot.files,...state.drafts},file))throw new Error(ctx.t('filename'));
+  if(deleted&&!Object.hasOwn(state.snapshot.files,file)){
+    delete state.drafts[file];
+    if(state.file===file)state.file=Object.keys(state.snapshot.files).find(name=>name!=='schema.k')||'workspace.k';
+  }else{
+    const previous=state.drafts[file]||{source:state.snapshot.files[file],revision:state.snapshot.revision};
+    state.drafts[file]={...previous,deleted};
+    if(!deleted&&previous.source===state.snapshot.files[file])delete state.drafts[file];
+  }
+  ctx.storageSet('sysgraf.drafts',state.drafts);open(ctx);
+}
+export async function runBatch(save) {
+  let edit;
+  try{edit=draftChanges(ctx.state.drafts,ctx.state.snapshot.revision);}
+  catch(error){throw new Error(ctx.t(error.message));}
+  const sent=structuredClone(ctx.state.drafts);
+  $('#validation-result').textContent=ctx.t('working');
+  try{
+    const result=await ctx.api(save?'/api/changes/save':'/api/changes/preview',edit);
+    if(save){
+      clearSavedDrafts(ctx.state.drafts,sent);
+      ctx.storageSet('sysgraf.drafts',ctx.state.drafts);
+      ctx.setSnapshot(result);open(ctx);
+      $('#validation-result').textContent=ctx.t('changes_saved');
+      ctx.toast(ctx.t('changes_saved'));
+    }else{
+      ctx.preview(result.model,{id:null});
+      $('#validation-result').textContent=ctx.t('valid')+' '+ctx.t('source_preview_note');
+    }
+    return result;
+  }catch(error){showError(error);throw error;}
 }
 export function newModule({ state, t, toast, saveDraft, openSource }) {
   const dialog = $("#small-dialog");

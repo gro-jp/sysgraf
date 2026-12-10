@@ -70,8 +70,9 @@ pub async fn index() -> Markup {
       p .privacy-note {(t("codex_note","Uses your local Codex CLI and its authenticated model provider. The current KCL workspace is included in the request."))}
      }
      dialog #source-dialog aria-labelledby="source-title" {div .panel-title {div {span .eyebrow {(t("source_of_truth","SOURCE OF TRUTH"))} h2 id="source-title" {(t("kcl_workspace","KCL workspace"))}} button #close-source .icon-button aria-label="Close source" data-i18n-aria="close_source" {"×"}}
-      div .source-toolbar {label for="source-file" {(t("module","Module"))} select #source-file {} span #draft-state {}}
+      div .source-toolbar {label for="source-file" {(t("module","Module"))} select #source-file {} span #draft-state {} (button("delete-module","delete_module","Mark for deletion")) button #restore-module type="button" hidden {(t("restore_module","Restore module"))}}
       label for="kcl-editor" .sr-only {(t("kcl_source","KCL source code"))} textarea #kcl-editor spellcheck="false" autocapitalize="off" autocomplete="off" {}
+      div #batch-actions hidden {ul #pending-changes {} div .dialog-actions {(button("validate-changes","validate_changes","Validate all changes")) (button("save-changes","save_changes","Save all changes"))}}
       pre #validation-result role="status" aria-live="polite" {}
       div .dialog-actions {button #history type="button" {(t("history","Revision history"))} div .toolbar-spacer {} (button("validate-source","validate","Validate & preview")) button #save-source .primary type="button" {(t("save","Save module"))}}
      }

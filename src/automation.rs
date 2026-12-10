@@ -26,6 +26,10 @@ pub const ACTIONS: &[&str] = &[
     "draft_discard",
     "draft_validate",
     "draft_save",
+    "drafts_preview",
+    "drafts_save",
+    "module_delete",
+    "module_restore",
     "module_create",
     "history_open",
     "history_restore",
@@ -98,6 +102,18 @@ pub fn catalog() -> Vec<Value> {
         vec!["file", "source", "revision"],
         false,
     );
+    for (name, read) in [
+        ("model_changes_preview", true),
+        ("model_changes_save", false),
+    ] {
+        add(
+            name,
+            "Validate a complete KCL change set; save atomically with revision check and backup when requested. Map filenames to replacement source or null to delete.",
+            json!({"changes":{"type":"object","additionalProperties":{"type":["string","null"]}},"revision":string}),
+            vec!["changes", "revision"],
+            read,
+        );
+    }
     add(
         "proposal_create",
         "Ask local Codex for a validated KCL proposal. Does not apply it. Poll proposal_get.",
@@ -310,6 +326,22 @@ pub fn catalog() -> Vec<Value> {
                 "Validate and save selected draft or file with conflict check and backup.",
                 vec![],
             ),
+            "drafts_preview" => (
+                "Validate and preview all browser drafts together without saving.",
+                vec![],
+            ),
+            "drafts_save" => (
+                "Validate and atomically save all browser drafts, including marked deletions.",
+                vec![],
+            ),
+            "module_delete" => (
+                "Mark a saved module for deletion; discard an unsaved module. Save all changes to publish.",
+                vec![],
+            ),
+            "module_restore" => (
+                "Restore a module marked for deletion, retaining any source draft.",
+                vec![],
+            ),
             "draft_discard" => (
                 "Discard unsaved browser draft for optional file, default selected module.",
                 vec![],
@@ -358,6 +390,44 @@ pub fn catalog() -> Vec<Value> {
     tools
 }
 
+fn valid_value(schema: &Value, value: &Value) -> bool {
+    let matches = |kind: &Value| match kind.as_str() {
+        Some("string") => value.is_string(),
+        Some("number") => value.is_number(),
+        Some("null") => value.is_null(),
+        Some("object") => value.is_object(),
+        _ => false,
+    };
+    let valid_type = schema["type"].as_array().map_or_else(
+        || matches(&schema["type"]),
+        |types| types.iter().any(matches),
+    );
+    if !valid_type
+        || schema["enum"]
+            .as_array()
+            .is_some_and(|items| !items.contains(value))
+    {
+        return false;
+    }
+    if let Some(object) = value.as_object() {
+        if schema["required"].as_array().is_some_and(|keys| {
+            keys.iter()
+                .any(|key| key.as_str().is_none_or(|key| !object.contains_key(key)))
+        }) {
+            return false;
+        }
+        for (key, value) in object {
+            let rule = schema["properties"]
+                .get(key)
+                .unwrap_or(&schema["additionalProperties"]);
+            if !rule.is_object() || !valid_value(rule, value) {
+                return false;
+            }
+        }
+    }
+    true
+}
+
 /// Validate the supported JSON-schema subset; reject misspelled/unknown inputs.
 pub fn validate(name: &str, args: &Value) -> std::result::Result<(), String> {
     let tool = catalog()
@@ -365,26 +435,13 @@ pub fn validate(name: &str, args: &Value) -> std::result::Result<(), String> {
         .find(|t| t["name"] == name)
         .ok_or("Unknown tool")?;
     let object = args.as_object().ok_or("Arguments must be an object")?;
-    let schema = &tool["inputSchema"];
-    for required in schema["required"].as_array().unwrap() {
+    for required in tool["inputSchema"]["required"].as_array().unwrap() {
         if !object.contains_key(required.as_str().unwrap()) {
             return Err(format!("Missing {required}"));
         }
     }
-    for (key, value) in object {
-        let prop = &schema["properties"][key];
-        let valid = match prop["type"].as_str() {
-            Some("string") => value.is_string(),
-            Some("number") => value.is_number(),
-            _ => false,
-        };
-        if !valid
-            || prop["enum"]
-                .as_array()
-                .is_some_and(|items| !items.contains(value))
-        {
-            return Err(format!("Invalid argument {key}"));
-        }
+    if !valid_value(&tool["inputSchema"], args) {
+        return Err("Invalid arguments".into());
     }
     if name == "browser_control" {
         let mut args = args.clone();
@@ -478,6 +535,16 @@ async fn dispatch(app: &App, name: &str, mut args: Value) -> Result<Value> {
             serde_json::to_value(persist(app, serde_json::from_value(args).map_err(io)?).await?)
                 .map_err(io)
         }
+        "model_changes_preview" => Ok(preview_changes(
+            State(app.clone()),
+            Json(serde_json::from_value(args).map_err(io)?),
+        )
+        .await?
+        .0),
+        "model_changes_save" => serde_json::to_value(
+            persist_changes(app, serde_json::from_value(args).map_err(io)?).await?,
+        )
+        .map_err(io),
         "proposal_create" => Ok(chat(
             State(app.clone()),
             Json(serde_json::from_value(args).map_err(io)?),
@@ -911,6 +978,27 @@ mod tests {
         app.bridge.lock().await.clients.get_mut(&a).unwrap().seen =
             Instant::now() - Duration::from_secs(31);
         assert!(poll(State(app), Path(a), Json(json!({}))).await.is_err());
+    }
+    #[test]
+    fn batch_tool_arguments_validate_nullable_source_maps() {
+        for name in ["model_changes_preview", "model_changes_save"] {
+            assert!(
+                validate(
+                    name,
+                    &json!({"revision":"base", "changes":{"a.k":"source", "b.k":null}})
+                )
+                .is_ok()
+            );
+            for args in [
+                json!({"revision":"base", "changes":{"a.k":42}}),
+                json!({"revision":"base", "changes":[]}),
+                json!({"revision":"base", "changes":null}),
+                json!({"revision":"base"}),
+                json!({"revision":"base", "changes":{}, "typo":true}),
+            ] {
+                assert!(validate(name, &args).is_err(), "{name}: {args}");
+            }
+        }
     }
     #[tokio::test]
     async fn tool_dispatch_uses_revision_validation_and_proposal_state_rules() {

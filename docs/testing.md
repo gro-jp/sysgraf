@@ -12,6 +12,7 @@ Write and run a failing test, implement the behavior, then refactor with checks 
 |---|---|
 | KCL contract, kinds, malformed input, semantic references | Rust unit/contract tests with the native KCL worker |
 | Revision protection, preview isolation, atomic replacement, backups, history | Rust API/persistence tests and Playwright save/reload/history |
+| Coordinated edits, deletion, symlink preservation, process-exit boundaries, publication/sync failures | Rust transaction/API tests; Playwright draft review, stale conflicts, restore/history; three-platform packaged CLI smoke |
 | Path traversal, Host, Origin, cross-site requests, response headers | Rust boundary tests |
 | Codex structured response, failures, timeout, invalid generated KCL, job acceptance | Rust subprocess tests with controlled executables |
 | Generated graph preview, apply/discard and persisted links | Playwright against fixture Codex through the actual server |
