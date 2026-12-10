@@ -5,6 +5,7 @@ mod interviews;
 pub mod model;
 mod projects;
 mod proposals;
+pub mod refinement_history;
 mod scenarios;
 pub mod scope;
 pub mod source_edits;
