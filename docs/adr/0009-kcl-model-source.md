@@ -1,6 +1,6 @@
 # 0009 — KCL replaces CUE as model source
 
-Status: accepted direction; migration in progress. Date: 2026-12-10.
+Status: accepted. Date: 2026-12-10.
 Supersedes [0002 — CUE as authored source](0002-cue-source.md).
 
 ## Context

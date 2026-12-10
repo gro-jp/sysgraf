@@ -29,6 +29,8 @@ cargo run
 
 `setup.sh` builds all three Rust binaries, including the native KCL 0.13.4 worker. No Go installation or separate KCL CLI is required. Node.js is needed only to run browser tests, not to build or run the application.
 
+For large models, use an optimized build: `cargo build --release --bins --locked`, then `./target/release/sysgraf`. The debug KCL parser is substantially slower on large source files; downloaded release archives are already optimized.
+
 ## Optional Codex CLI
 
 Install the CLI using the [official instructions](https://developers.openai.com/codex/cli/), then run `codex login` and confirm `codex login status`. Restart SysGraf after changing your shell's PATH.

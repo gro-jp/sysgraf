@@ -74,3 +74,13 @@ fn import_restrictions_cannot_be_bypassed_by_a_conditional() {
     source.insert("conditional.k".into(), "if True:\n    import file\n".into());
     assert!(sysgraf::model::evaluate(&source).is_err());
 }
+#[test]
+fn generated_source_preserves_currency_without_interpolation() {
+    let value = serde_json::json!({"version":1,"name":{"en":"Budget $100 / $200"},"description":{"en":"test"},"contexts":{},"nodes":{},"links":{}});
+    let compiled = sysgraf::model::evaluate(&BTreeMap::from([(
+        "workspace.k".into(),
+        sysgraf::model::source(&value),
+    )]))
+    .unwrap();
+    assert_eq!(compiled, value);
+}

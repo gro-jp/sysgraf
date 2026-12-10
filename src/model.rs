@@ -87,7 +87,7 @@ pub fn source(model: &Value) -> String {
             Value::Null => "None".into(),
             Value::Bool(true) => "True".into(),
             Value::Bool(false) => "False".into(),
-            Value::String(text) => serde_json::to_string(text).unwrap().replace('$', "\\$"),
+            Value::String(text) => serde_json::to_string(text).unwrap().replace("${", "\\${"),
             Value::Number(number) => number.to_string(),
             Value::Array(items) => format!(
                 "[{}]",
