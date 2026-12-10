@@ -18,7 +18,7 @@ schema UISketch:
         len(elements) <= 32
 
 schema DomainNode:
-    kind: "principal" | "intent" | "command" | "event" | "service" | "aggregate" | "entity" | "api" | "view" | "policy" | "read_model"
+    kind: "principal" | "intent" | "command" | "event" | "service" | "aggregate" | "entity" | "api" | "view" | "policy" | "read_model" | "value_object" | "external_system" | "event_handler"
     name: Text
     description: Text
     context: str

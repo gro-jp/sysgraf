@@ -91,6 +91,9 @@ export const icons = {
   view: "▣",
   read_model: "▥",
   policy: "◇",
+  value_object: "⬟",
+  external_system: "⇥",
+  event_handler: "↳",
 };
 export function element(tag, className, text) {
   const el = document.createElement(tag);

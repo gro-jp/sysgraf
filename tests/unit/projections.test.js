@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {flowRanks, typeLanes, swimlaneLayout} from '../../static/projections.js';
+import {flowRanks, typeLanes, swimlaneLayout, legendKinds} from '../../static/projections.js';
 const model = {
   contexts:{orders:{en:'Orders',ja:'注文'},shipping:{en:'Shipping',ja:'配送'}},
   lanes:{customer:{en:'Customer',ja:'顧客'},service:{en:'Order service',ja:'注文サービス'}},
@@ -60,4 +60,28 @@ test('empty projections and deep flows are bounded and do not recurse on the JS 
 test('a four-type monolingual flow fits a normal desktop canvas vertically',()=>{
   const layout=swimlaneLayout(model,entries(),'en');
   assert.ok(layout.height<=700,`Timeline height ${layout.height} hides its fourth type row`);
+});
+
+test('explicit DDD roles have stable lanes and event-to-handler information flow',()=>{
+  const nodes=Object.entries({handler:{kind:'event_handler'},address:{kind:'value_object'},carrier:{kind:'external_system'},event:{kind:'event'},actor:{kind:'principal'}});
+  const links={subscription:{from:'event',to:'handler'},output:{from:'handler',to:'carrier'}};
+  assert.deepEqual(typeLanes(nodes).map(l=>l.id),['principal','external_system','event','event_handler','value_object']);
+  const ranks=flowRanks(nodes,links);
+  assert.ok(ranks.get('event')<ranks.get('handler'));
+  assert.ok(ranks.get('handler')<ranks.get('carrier'));
+  for(const mode of ['en','ja','en-ja','ja-en']){
+    const layout=swimlaneLayout({links},nodes,mode);
+    assert.equal(layout.nodes.length,5);
+    assert.equal(layout.lanes.length,5);
+  }
+});
+
+test('legend kinds follow filtered concepts and authored scenario occurrences',()=>{
+  const nodes=Object.entries({handler:{kind:'event_handler'},address:{kind:'value_object'},carrier:{kind:'external_system'},event:{kind:'event'}});
+  const m={scenarios:{one:{steps:{a:{node:'event'},b:{node:'handler'},c:{node:'handler'}}}}};
+  assert.deepEqual(legendKinds(m,nodes),['external_system','event','event_handler','value_object']);
+  assert.deepEqual(legendKinds(m,nodes,'one'),['event','event_handler']);
+  assert.deepEqual(legendKinds(m,nodes.filter(([id])=>id==='handler'),'one'),['event_handler']);
+  assert.deepEqual(legendKinds(m,[]),[]);
+  assert.deepEqual(legendKinds(m,nodes.filter(([id])=>id==='address'),'one'),[]);
 });

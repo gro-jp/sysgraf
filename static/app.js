@@ -46,6 +46,7 @@ let graph,
   swimlanes,
   scenarioControls,
   graphModule,
+  projectionModule,
   editor,
   modelEditor,
   interviews,
@@ -253,6 +254,14 @@ export function render() {
     : null;
   updateViewVisibility();
   const visible=graphModule.visibleNodes(state.model,{context:state.context,intent:state.intent,search:state.search});
+  const kinds=projectionModule.legendKinds(state.model,visible,state.view==='swimlane'?state.scenario:'');
+  const legend=$('#model-legend');
+  legend.hidden=kinds.length===0;
+  legend.replaceChildren(...kinds.map(kind=>{
+    const item=graphModule.element('span','legend-item');item.setAttribute('role','listitem');
+    item.append(graphModule.element('i',kind),graphModule.element('span','',t(kind)));
+    return item;
+  }));
   const ids=new Set(visible.map(([id])=>id));
   let count={nodes:visible.length,links:Object.values(state.model.links).filter(link=>ids.has(link.from)&&ids.has(link.to)).length};
   const filters={context:state.context,intent:state.intent,search:state.search};
@@ -613,6 +622,7 @@ async function start() {
   const savedView=storageGet("sysgraf.view","graph");
   state.view=VIEWS.includes(savedView)?savedView:'graph';
   graphModule = await import("./graph.js");
+  projectionModule = await import("./projections.js");
   graph = graphModule.createGraph({ onSelect: select });
   const swimlaneModule=await import("./swimlanes.js");
   swimlanes=swimlaneModule.createSwimlanes({onSelect:select});

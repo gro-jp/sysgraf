@@ -251,3 +251,17 @@ assert j.merge({value: "Before"}, {value: "After"}).value == "After"
         "Example"
     );
 }
+
+#[test]
+fn kcl_contract_has_explicit_value_objects_external_systems_and_handlers() {
+    let mut source = files();
+    for kind in ["value_object", "external_system", "event_handler"] {
+        source.insert(format!("{kind}.k"), format!("model: Project {}\n", serde_json::json!({"nodes":{(kind):{
+            "kind":kind,"name":{"en":"Concept","ja":"概念"},"description":{"en":"Description","ja":"説明"},"context":"care","intent":"","x":0,"y":0,"properties":{}
+        }}})));
+    }
+    let model = sysgraf::model::evaluate(&source).unwrap();
+    for kind in ["value_object", "external_system", "event_handler"] {
+        assert_eq!(model["nodes"][kind]["kind"], kind);
+    }
+}
