@@ -109,3 +109,86 @@ fn event_models_distinguish_read_models_from_ui_views() {
     let model = sysgraf::model::evaluate(&source).unwrap();
     assert_eq!(model["nodes"]["available"]["kind"], "read_model");
 }
+
+#[test]
+fn ui_sketches_preserve_order_bilingual_examples_and_occurrence_overrides() {
+    let mut source = files();
+    source.insert("screen.k".into(), r#"model: Project {
+        nodes: {
+            screen: {
+                kind: "view"
+                name: {en: "Tasks", ja: "タスク"}
+                description: {en: "Task board"}
+                context: "care"
+                intent: ""
+                x: 0
+                y: 0
+                properties: {}
+                sketch: {
+                    title: {en: "My tasks", ja: "自分のタスク"}
+                    elements: [
+                        {id: "name", kind: "field", label: {en: "Task", ja: "タスク"}, value: {en: "Buy milk", ja: "牛乳を買う"}},
+                        {id: "save", kind: "action", label: {en: "Add", ja: "追加"}}
+                    ]
+                }
+            }
+        }
+        scenarios: {
+            task: {
+                name: {en: "Task flow"}
+                description: {en: "Two states"}
+                intent: "future_intent"
+                steps: {
+                    before: {node: "screen", order: 1}
+                    after: {node: "screen", order: 2, sketch: {
+                        title: {en: "Saved", ja: "保存済み"}
+                        elements: [{id: "done", kind: "text", label: {en: "Task added", ja: "タスクを追加しました"}}]
+                    }}
+                }
+                transitions: {}
+            }
+        }
+}
+"#.into());
+    let result = sysgraf::model::evaluate(&source).unwrap();
+    assert_eq!(
+        result["nodes"]["screen"]["sketch"]["elements"][0]["value"]["ja"],
+        "牛乳を買う"
+    );
+    assert_eq!(
+        result["nodes"]["screen"]["sketch"]["elements"][1]["id"],
+        "save"
+    );
+    assert!(
+        result["scenarios"]["task"]["steps"]["before"]
+            .get("sketch")
+            .is_none()
+    );
+    assert_eq!(
+        result["scenarios"]["task"]["steps"]["after"]["sketch"]["title"]["en"],
+        "Saved"
+    );
+    let mut many = result.clone();
+    let element = many["nodes"]["screen"]["sketch"]["elements"][0].clone();
+    many["nodes"]["screen"]["sketch"]["elements"] = serde_json::json!(vec![element; 33]);
+    assert!(
+        sysgraf::model::evaluate(&BTreeMap::from([(
+            "many.k".into(),
+            sysgraf::model::source(&many)
+        )]))
+        .is_err()
+    );
+    for (from, to) in [
+        ("kind: \"field\"", "kind: \"script\""),
+        (
+            "kind: \"action\"",
+            "kind: \"action\", onclick: \"alert(1)\"",
+        ),
+    ] {
+        let mut bad = source.clone();
+        bad.get_mut("screen.k")
+            .unwrap()
+            .replace_range(.., &source["screen.k"].replace(from, to));
+        assert!(sysgraf::model::evaluate(&bad).is_err());
+    }
+}

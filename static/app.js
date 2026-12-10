@@ -392,6 +392,10 @@ function renderDetails() {
     dl.append(element("dt", "", t(key)), element("dd", "", value));
   metadata.append(dl);
   body.append(metadata);
+  if(n.sketch){
+    const section=element('div','detail-section');
+    section.append(element('h4','',t('ui_sketch')),element('p','',t('sketch_help')),graphModule.createSketch(n.sketch));body.append(section);
+  }
   const props = element("div", "detail-section");
   props.append(element("h4", "", t("properties")));
   const pd = element("dl");
@@ -439,6 +443,10 @@ function renderDetails() {
       button.type='button';button.dataset.editStep=stepId;button.disabled=state.offline;
       button.addEventListener('click',async()=>{modelEditor=await import('./model-editor.js');modelEditor.open({state,api,setSnapshot,toast},stepId,'step',state.scenario);});
       section.append(button);
+      if(step.sketch){
+        const preview=element('div','occurrence-sketch');preview.dataset.sketchOccurrence=stepId;
+        preview.append(element('h5','',`${t('ui_sketch')} · ${step.order}`),graphModule.createSketch(step.sketch));section.append(preview);
+      }
     }
     const occurrences=new Set(Object.entries(scenario.steps).filter(([,step])=>step.node===state.selected).map(([id])=>id));
     for(const [transitionId,transition] of Object.entries(scenario.transitions).filter(([,transition])=>occurrences.has(transition.from)||occurrences.has(transition.to))){

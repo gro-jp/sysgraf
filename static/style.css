@@ -1653,3 +1653,21 @@ dialog::backdrop {
 
 .has-discussion #chat-messages {min-height:240px;flex-basis:300px;}
 #refinement-scope-details > summary {min-height:44px;display:list-item;align-content:center;cursor:pointer;}
+
+/* Screen sketches remain model illustrations, not nested live controls. */
+.ui-sketch { display:block; width:100%; min-width:0; border:1px solid #bbc7c0; border-radius:6px; background:#fff; color:#273b36; padding:10px; font-weight:400; }
+.sketch-columns { display:grid; gap:10px; }
+.sketch-column { display:flex; flex-direction:column; min-width:0; gap:8px; }
+.sketch-column + .sketch-column { border-left:1px solid #dce1d5; padding-left:10px; }
+.sketch-title { display:block; font-size:12px; font-weight:650; overflow-wrap:anywhere; }
+.sketch-element { display:flex; flex-direction:column; gap:3px; min-width:0; font-size:11px; overflow-wrap:anywhere; }
+.sketch-field .sketch-value { border:1px solid #bdc9c1; border-radius:3px; padding:4px 6px; min-height:25px; background:#f8faf7; }
+.sketch-action { align-self:flex-start; border-radius:4px; padding:5px 8px; background:#e6eedf; border:1px solid #bac9af; font-weight:600; }
+.sketch-value { display:block; white-space:pre-wrap; }
+.sketch-more { display:block; font-size:10px; color:#53664e; }
+.with-sketch .node-columns { height:auto; flex-shrink:0; }
+.with-sketch .ui-sketch { margin-top:auto; height:230px; flex-shrink:0; text-align:left; }
+.sketch-preview { overflow:hidden; }
+.sketch-preview .sketch-title, .sketch-preview .sketch-label, .sketch-preview .sketch-value { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.sketch-preview .sketch-title { max-height:20px; }
+.occurrence-sketch { margin:10px 0 18px; }

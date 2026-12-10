@@ -2,6 +2,12 @@
 
 Versions are sequential release numbers, not semantic-version compatibility promises. Each entry describes what users can do differently and what still needs work.
 
+## v0.0.14 — 2026-12-11
+
+- Show declarative screen sketches in swimlanes, with ordered text, fields and action illustrations. Reuse a shared screen while showing different before/after sketches at its scenario occurrences.
+- Keep bilingual sketch columns, safe literal rendering, complete inspector content and offline viewing. The public task example demonstrates three screen states. Existing project source is preserved.
+- Sketches are illustrations, not executable forms. Richer layouts and a dedicated visual sketch editor remain unfinished.
+
 ## v0.0.13 — 2026-12-11
 
 - Keep refinement discussions inside their project, with complete requests, scopes, source revisions, summaries and apply/discard outcomes. Follow-ups use current scoped KCL alongside earlier decisions.
