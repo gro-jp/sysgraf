@@ -2,6 +2,14 @@
 
 Versions are sequential release numbers, not semantic-version compatibility promises. Each entry describes what users can do differently and what still needs work.
 
+## v0.0.9 — 2026-12-11
+
+- Generate a story across multiple KCL modules, including replacements and explicit deletions within retrieved context ownership. Validate and accept the whole change set atomically.
+- Review every interview source change in a read-only before/after dialog; preserve editor drafts during review and acceptance. Older single-file interviews remain readable and applicable.
+- Open interview source review through `browser_story_review` in CLI, MCP and WebMCP.
+- Replace a timing-dependent concurrency test with an explicit synchronization signal.
+- Limits: context retrieval still uses whole-project compilation/indexing; typed artifact schemas, visual editing, specification export and code generation remain unfinished.
+
 ## v0.0.8 — 2026-12-11
 
 - Start story interviews with a compact model catalog; Codex retrieves relevant bounded-context source as needed instead of sending every module before the first question.

@@ -6,6 +6,8 @@ use std::collections::{BTreeMap, BTreeSet};
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub(crate) struct Manifest {
     pub contexts: Vec<String>,
+    #[serde(default)]
+    pub editable: Vec<String>,
     pub read_only: Vec<String>,
     pub omitted: Vec<String>,
     pub fallback: bool,
@@ -28,6 +30,7 @@ pub(crate) fn build(
     let contexts: BTreeSet<_> = contexts.iter().cloned().collect();
     let mut included = BTreeSet::from(["schema.k".to_owned()]);
     let mut fallback = false;
+    let mut editable = BTreeSet::new();
     for id in &contexts {
         let plan = crate::scope::plan(
             files,
@@ -38,6 +41,7 @@ pub(crate) fn build(
                 id: id.clone(),
             },
         )?;
+        editable.extend(plan.editable.iter().cloned());
         included.extend(plan.editable);
         included.extend(plan.read_only);
         fallback |= plan.fallback;
@@ -68,7 +72,8 @@ pub(crate) fn build(
         .collect::<Result<BTreeMap<_, _>, _>>()?;
     let manifest = Manifest {
         contexts: contexts.into_iter().collect(),
-        read_only: included.iter().cloned().collect(),
+        editable: editable.iter().cloned().collect(),
+        read_only: included.difference(&editable).cloned().collect(),
         omitted: files
             .keys()
             .filter(|name| !included.contains(*name))
@@ -234,6 +239,15 @@ mod tests {
         assert_eq!(bundle.manifest.contexts, vec!["sales"]);
         assert!(bundle.files.contains_key("sales.k"));
         assert!(bundle.files.contains_key("stock.k"));
+        let manifest = serde_json::to_value(&bundle.manifest).unwrap();
+        assert!(
+            manifest["editable"]
+                .as_array()
+                .unwrap()
+                .contains(&json!("sales.k"))
+        );
+        assert!(!bundle.manifest.read_only.contains(&"sales.k".into()));
+        assert!(bundle.manifest.read_only.contains(&"stock.k".into()));
         assert!(!bundle.manifest.fallback);
         assert!(build(&files, &model(), Some(&index), &["missing".into()]).is_err());
         assert!(build(&files, &model(), None, &["sales".into()]).is_err());

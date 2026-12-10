@@ -45,7 +45,7 @@ test('guided story interview asks one question, survives reload, and previews be
   await page.getByRole('button',{name:'Create project',exact:true}).click();
   await expect(page.locator('#empty-project')).toBeVisible();
   await page.locator('#start-story').click();
-  await page.locator('#chat-input').fill('As a patient I want to book an appointment.\nI need accessible booking.');
+  await page.locator('#chat-input').fill('As a patient I want to book an appointment.\nI need accessible booking, modeled as a multi-module story.');
   await page.locator('#send-chat').click();
   await expect(page.locator('#interview-question')).toHaveText('Who may book an appointment?');
   await expect(page.locator('#interview-options button')).toHaveCount(2);
@@ -57,6 +57,23 @@ test('guided story interview asks one question, survives reload, and previews be
   await expect(page.locator('#proposal-banner')).toBeVisible();
   await expect(page.locator('.graph-node')).toHaveCount(1);
   await expect(page.locator('#chat-input')).toHaveAttribute('placeholder','As a patient, I want to book an appointment…');
+  const personalDraft='model: Project {}\n# Keep my unsaved notes';
+  await page.evaluate(source=>window.sysgraf.call('browser_draft_set',{file:'booking_nodes.k',source}),personalDraft);
+  await page.getByRole('button',{name:'Review proposed KCL',exact:true}).click();
+  await expect(page.locator('#proposal-source-dialog')).toBeVisible();
+  await expect(page.locator('#proposal-source-file option')).toHaveCount(2);
+  await page.locator('#proposal-source-file').selectOption('booking_nodes.k');
+  await expect(page.locator('#proposal-after')).toHaveValue(/booking_customer/);
+  await expect(page.locator('#proposal-after')).toHaveJSProperty('readOnly',true);
+  expect((await page.evaluate(()=>window.sysgraf.call('browser_draft_get',{file:'booking_nodes.k'}))).source).toBe(personalDraft);
+  await page.locator('#close-proposal-source').click();
+  const interviewId=await page.evaluate(async()=> (await window.sysgraf.call('interview_list')).interviews[0].id);
+  await page.evaluate(id=>window.sysgraf.call('browser_story_review',{id}),interviewId);
+  await expect(page.locator('#proposal-source-dialog')).toBeVisible();
+  await page.evaluate(()=>window.sysgraf.call('browser_proposal_file',{file:'booking_context.k'}));
+  await expect(page.locator('#proposal-after')).toHaveValue(/contexts/);
+  await page.evaluate(()=>window.sysgraf.call('browser_proposal_review_close'));
+
   await page.locator('#review-interview').click();
   await page.locator('#open-decisions').click();
   await expect(page.locator('#decisions-dialog')).toBeVisible();
@@ -75,6 +92,7 @@ test('guided story interview asks one question, survives reload, and previews be
   expect(Object.keys(before.model.nodes)).toHaveLength(0);
   await page.locator('#apply-proposal').click();
   await expect(page.locator('#proposal-banner')).not.toBeVisible();
+  expect((await page.evaluate(()=>window.sysgraf.call('browser_draft_get',{file:'booking_nodes.k'}))).source).toBe(personalDraft);
   await page.reload();
   await expect(page.locator('.graph-node')).toHaveCount(1);
   await expect(page.locator('#use-cases')).toContainText('As a patient');

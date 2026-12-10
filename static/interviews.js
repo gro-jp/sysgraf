@@ -62,7 +62,7 @@ export async function create(ctx){
         const model=el('button',ctx.t('review_model'),'primary');model.type='button';model.id='review-interview';
         model.addEventListener('click',()=>{ctx.closeChat();$('#apply-proposal').focus();});root.append(model);
         const review=el('button',ctx.t('preview_source'),'text-button');review.type='button';
-        review.addEventListener('click',()=>{ctx.saveDraft(session.file,session.source);ctx.state.drafts[session.file].revision=session.revision;ctx.storageSet('sysgraf.drafts',ctx.state.drafts);ctx.openSource(session.file);});root.append(review);
+        review.addEventListener('click',()=>ctx.reviewSource(session).catch(error=>ctx.toast(error.message)));root.append(review);
       }
       root.append(el('div',ctx.t(session.status==='applied'?'interview_applied':'interview_review'),'message'));
     }

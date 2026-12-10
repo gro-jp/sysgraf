@@ -633,10 +633,9 @@ async function start() {
       const proposal=state.proposal;
       const file = proposal.file,
         s = await api(proposal.kind === "interview" ? `/api/interviews/${proposal.id}/apply` : `/api/jobs/${proposal.id}/accept`, {});
-      if(proposal.kind==='interview')delete state.drafts[file];
-      else clearProposalDrafts(state.drafts,proposal);
+      if(proposal.kind!=='interview')clearProposalDrafts(state.drafts,proposal);
       storageSet("sysgraf.drafts", state.drafts);
-      state.file = file;
+      state.file = Object.hasOwn(s.files,file)?file:Object.keys(proposal.changes||{}).find(name=>Object.hasOwn(s.files,name))??"workspace.k";
       setSnapshot(s);
       await interviews?.applied();
       fitView();
@@ -685,7 +684,7 @@ async function start() {
     connecting ??= (async () => {
       if (!interviews) {
         const module = await import("./interviews.js");
-        interviews = await module.create({projectId,state,api,label,t,toast,storageGet,storageSet,preview,openChat,closeChat,saveDraft,openSource});
+        interviews = await module.create({projectId,state,api,label,t,toast,storageGet,storageSet,preview,openChat,closeChat,saveDraft,openSource,reviewSource:async proposal=>(await ensureRefinement()).review(proposal)});
       }
       if (!decisions) decisions = (await import("./decisions.js")).create({api,toast});
       for (const id of ["open-chat", "new-story", "start-story", "open-decisions"]) $("#" + id).disabled = false;
@@ -738,6 +737,7 @@ export async function control(args) {
     case 'decisions_open': requireValue(Boolean(decisions));await decisions.open();break;
     case 'decisions_close': requireValue(Boolean(decisions));decisions.close();break;
     case 'new_story': requireValue(Boolean(interviews));interviews.newStory();break;
+    case 'story_review': {const session=await api(`/api/interviews/${encodeURIComponent(args.id)}`);requireValue(session.status==='ready');(await ensureRefinement()).review(session);break;}
     case 'story_open': requireValue(Boolean(interviews));await interviews.open(args.id);break;
     case 'refresh': setSnapshot(await api('/api/workspace')); fitView(); break;
     case 'locale':

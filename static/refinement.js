@@ -1,4 +1,4 @@
-import {draftChanges} from './changes.js';
+import {draftChanges,proposalChanges} from './changes.js';
 const $=selector=>document.querySelector(selector);
 const KINDS=['context','intent','node','module','project'];
 export function create(ctx){
@@ -73,7 +73,7 @@ export function create(ctx){
   }
   function reviewFile(file){
     if(!reviewed)throw fail('not_ready');
-    const changes=reviewed.changes||{[reviewed.file]:reviewed.source};
+    const changes=proposalChanges(reviewed);
     if(!Object.hasOwn(changes,file))throw fail('invalid_arguments');
     $('#proposal-source-file').value=file;
     $('#proposal-before').value=reviewed.originals?.[file]??(reviewed.revision===ctx.state.snapshot.revision?ctx.state.snapshot.files[file]??'':'');
@@ -82,7 +82,7 @@ export function create(ctx){
   }
   function review(job){
     reviewed=job;
-    const changes=job.changes||{[job.file]:job.source};
+    const changes=proposalChanges(job);
     const select=$('#proposal-source-file');select.replaceChildren();
     for(const file of Object.keys(changes).sort())select.add(new Option(file,file));
     $('#proposal-source-revision').textContent=ctx.t('proposal_base',{revision:job.revision.slice(0,12)});

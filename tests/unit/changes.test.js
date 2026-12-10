@@ -28,3 +28,13 @@ test('proposal acceptance clears only matching submitted or accepted drafts from
  clearProposalDrafts(drafts,{revision:'base',drafts:{'same.k':'submitted','newer.k':'old','revision.k':'submitted','deleted.k':null},changes:{'reviewed.k':'accepted','deleted.k':null}});
  assert.deepEqual(Object.keys(drafts),['newer.k','revision.k']);
 });
+
+test('proposal source review supports old single-file records and explicit multi-file deletions',async()=>{
+ const {proposalChanges}=await import('../../static/changes.js');
+ const old={file:'story.k',source:'model: Project {}',changes:{}};
+ assert.deepEqual(proposalChanges(old),{'story.k':'model: Project {}'});
+ assert.deepEqual(proposalChanges({...old,changes:undefined}),{'story.k':'model: Project {}'});
+ const modern={...old,changes:{'one.k':'one','old.k':null}};
+ assert.deepEqual(proposalChanges(modern),{'one.k':'one','old.k':null});
+ assert.deepEqual(old.changes,{});
+});

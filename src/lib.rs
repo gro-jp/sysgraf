@@ -1479,12 +1479,21 @@ mod contract_tests {
     async fn failed_jobs_surface_errors_and_concurrent_jobs_are_rejected() {
         let (_dir, mut app) = fixture().await;
         let files = read_files(&app).await.unwrap();
-        fake_codex(&mut app, "sleep 0.2; exit 3").await;
+        fake_codex(
+            &mut app,
+            "while [ ! -e \"$0.release\" ]; do sleep 0.01; done; exit 3",
+        )
+        .await;
         let body = json!({"file":"identity.k","source":files["identity.k"],"revision":revision(&files),"prompt":"change","locale":"en"});
         let (_, created) = request(app.clone(), "POST", "/api/chat", body.clone()).await;
         let (status, busy) = request(app.clone(), "POST", "/api/chat", body).await;
         assert_eq!(status, StatusCode::CONFLICT);
         assert_eq!(busy["error"], "busy");
+        let mut release = app.codex.as_os_str().to_os_string();
+        release.push(".release");
+        tokio::fs::write(PathBuf::from(release), "release")
+            .await
+            .unwrap();
         let id = created["id"].as_str().unwrap();
         let mut failed = false;
         for _ in 0..400 {
