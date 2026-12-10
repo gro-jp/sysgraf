@@ -62,3 +62,7 @@ The CLI uses its authenticated provider; prompts and model context may leave you
 Select **New module**, use a filename such as `billing.k`, and add context, nodes, and relationships using the [modeling guide](modeling.md). Save to create the file. Stable IDs connect elements across files.
 
 For this release, authoring is through KCL and Codex. Drag-to-create elements, direct property editing, auto-layout persistence, and full schema/code generation are not implemented yet.
+
+## Choose a perspective
+
+The view buttons show the same model: **Map** for spatial relationships, **Outline** for a table, **Swimlanes** for type-by-flow sequence, **Tree** for context/intent ownership, and **Cards** for a responsive overview. Filters and selection carry across views. Tree groups can be expanded with touch or the keyboard. English/Japanese meeting modes work on every card; changes to the view never rewrite your KCL.

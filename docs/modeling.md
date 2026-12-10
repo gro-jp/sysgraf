@@ -47,3 +47,9 @@ Choose **Swimlanes** to group elements by type vertically and follow logical flo
 `view` represents a UI screen. `read_model` represents a query projection populated from events and used to inform a screen. See the [task-lifecycle example](examples/event-modeling.k): create an empty project, replace its editable `workspace.k` with that source, validate/save, and choose Swimlanes.
 
 The horizontal axis shows dependency order, not elapsed duration. Loop members share a step. Explicit repeated scenario occurrences and generated interactive wireframes are not implemented yet. See [ADR 0010](adr/0010-event-modeling-projections.md).
+
+## Tree and Cards
+
+**Tree** groups elements by owning bounded context, then intent. **Shared elements** contains concepts without an intent assignment. Expand or collapse a group with its disclosure label, or use **Expand all** and **Collapse all**. Collapsed groups are remembered per project. Search opens matching groups; selecting an element through automation reveals its ancestors.
+
+**Cards** presents the same filtered elements in a responsive grid. Both views use bilingual cards in the chosen language order. Select a card to inspect its properties and follow relationships. Switching presentations changes neither the KCL nor its revision. The tree is an ownership hierarchy, not an execution sequence; use Swimlanes for dependency order.

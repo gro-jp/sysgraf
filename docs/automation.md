@@ -105,4 +105,6 @@ Each automation action shows a localized notification. Actions operate through t
 
 Call `interview_start`, then poll `interview_get` until it asks a question or reports a failure. Present one question and all options, including the recommendation reason. Submit `interview_answer` with the returned version and either an option ID or a free-text answer. Repeat until `ready`; inspect the returned source/model before `interview_apply`. The apply operation uses the captured source revision, so edits made after generation cause a conflict instead of being overwritten. A failed/interrupted run can be retried with its current version. Applying does not require an open browser; refresh a tab to see externally applied changes.
 
-`browser_view` accepts `graph`, `list`, or `swimlane`. In Swimlanes, `browser_pan` scrolls the timeline and `browser_fit` returns to its start. Zoom controls apply to the graph view.
+`browser_view` accepts `graph`, `list`, `swimlane`, `tree`, or `cards`. In Swimlanes, `browser_pan` scrolls the timeline and `browser_fit` returns to its start. Zoom controls apply to the graph view.
+
+Tree and Cards also support `browser_pan` scrolling. In Tree, `browser_state.treeGroups` reports stable group IDs and their open state. Call `browser_tree_expand` with `value: "true"` or `"false"` and optional `id`; omitting `id` expands/collapses all rendered groups. Selecting a tree element opens its ancestors. The same operation is registered with CLI, MCP and native WebMCP.

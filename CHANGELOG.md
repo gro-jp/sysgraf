@@ -2,6 +2,22 @@
 
 Versions are sequential release numbers, not semantic-version compatibility promises. Each entry describes what users can do differently and what still needs work.
 
+## v0.0.4 — 2026-12-10
+
+### Added
+
+- Explore bounded contexts and their intents in a collapsible Tree, or browse the same elements in a responsive Cards view.
+- Preserve filters, selection and bilingual ordering across all five presentations; use the new views offline.
+- Expand/collapse tree groups with touch, keyboard, CLI, MCP or WebMCP; collapsed groups are remembered per project.
+
+### Fixed
+
+- Skip-to-model navigation now focuses the active presentation, including Outline and Swimlanes.
+
+### Known limitations
+
+- The tree describes context ownership and intent membership; it does not infer a call hierarchy. These projections do not add manual sequence editing or browser virtualization.
+
 ## v0.0.3 — 2026-12-10
 
 ### Added

@@ -38,7 +38,9 @@ export function storageSet(key, value) {
     return false;
   }
 }
+const VIEWS = ["graph", "list", "swimlane", "tree", "cards"];
 let graph,
+  collections,
   swimlanes,
   graphModule,
   editor,
@@ -120,6 +122,8 @@ export function setSnapshot(snapshot) {
     "graph-tab",
     "list-tab",
     "swimlane-tab",
+    "tree-tab",
+    "cards-tab",
   ])
     $("#" + id).disabled = false;
 }
@@ -246,6 +250,7 @@ export function render() {
   const filters={context:state.context,intent:state.intent,search:state.search};
   if(state.view==='graph')graph.render(state.model,filters,diff);else graph.clear();
   if(state.view==='swimlane')swimlanes.render(state.model,filters,diff,state.selected);else swimlanes.clear();
+  if(['tree','cards'].includes(state.view))collections.render(state.view,state.model,filters,diff,state.selected);else collections.clear();
   if(state.view==='list')renderOutline();else $('#outline').replaceChildren();
   $("#model-count").textContent=t("elements",{n:count.nodes,l:count.links});
   renderDetails();
@@ -276,8 +281,13 @@ function updateViewVisibility() {
   $('#canvas').hidden=state.view!=='graph';
   $('#outline').hidden=state.view!=='list';
   $('#swimlanes').hidden=state.view!=='swimlane';
-  $('#fit').hidden=state.view==='list';
-  for(const mode of ['graph','list','swimlane']) {
+  $('#tree').hidden=state.view!=='tree';
+  $('#cards').hidden=state.view!=='cards';
+  $('#tree-controls').hidden=state.view!=='tree';
+  $('#skip-model').href={graph:'#canvas',list:'#outline',swimlane:'#swimlanes',tree:'#tree',cards:'#cards'}[state.view];
+  $('#fit').hidden=!['graph','swimlane'].includes(state.view);
+  $('#show-labels').closest('label').hidden=!['graph','swimlane'].includes(state.view);
+  for(const mode of VIEWS) {
     const button=$(`#${mode}-tab`);
     button.classList.toggle('active',mode===state.view);
     button.setAttribute('aria-pressed',String(mode===state.view));
@@ -333,6 +343,7 @@ function select(id) {
   state.selected = id;
   graph.select(id);
   swimlanes.select(id);
+  collections.select(id);
   renderDetails();
   $("#detail-panel").classList.add("open");
 }
@@ -528,11 +539,16 @@ async function start() {
   translate();
   state.drafts = storageGet("sysgraf.drafts", {});
   const savedView=storageGet("sysgraf.view","graph");
-  state.view=['graph','list','swimlane'].includes(savedView)?savedView:'graph';
+  state.view=VIEWS.includes(savedView)?savedView:'graph';
   graphModule = await import("./graph.js");
   graph = graphModule.createGraph({ onSelect: select });
   const swimlaneModule=await import("./swimlanes.js");
   swimlanes=swimlaneModule.createSwimlanes({onSelect:select});
+  const collectionModule=await import("./collections.js");
+  const closedGroups=storageGet("sysgraf.tree.closed",[]);
+  collections=collectionModule.createCollections({onSelect:select,closed:Array.isArray(closedGroups)?closedGroups:[],onClosedChange:value=>storageSet("sysgraf.tree.closed",value)});
+  $("#tree-expand").addEventListener("click",()=>collections.expand(true));
+  $("#tree-collapse").addEventListener("click",()=>collections.expand(false));
   $("#locale").value = locale;
   $("#locale").addEventListener("change", (e) => {
     setLocale(e.target.value);
@@ -563,7 +579,7 @@ async function start() {
   });
   $("#fit").addEventListener("click", () => fitView());
   $("#show-labels").addEventListener("change", () => render());
-  for(const mode of ['graph','list','swimlane']) $(`#${mode}-tab`).addEventListener('click',()=>{
+  for(const mode of VIEWS) $(`#${mode}-tab`).addEventListener('click',()=>{
     state.view=mode;storageSet('sysgraf.view',mode);render();fitView();
   });
   $("#close-details").addEventListener("click", () => {
@@ -571,6 +587,7 @@ async function start() {
     state.selected = null;
     graph.select(null);
     swimlanes.select(null);
+    collections.select(null);
     renderDetails();
   });
   $("#open-source").addEventListener("click", () => openSource());
@@ -713,11 +730,12 @@ export async function control(args) {
     case 'search': requireValue(typeof value==='string');$('#search').value=value;$('#search').dispatchEvent(new Event('input'));break;
     case 'select': requireValue(Object.hasOwn(state.model.nodes,value));select(value);break;
     case 'details_close': $('#close-details').click();break;
-    case 'view': requireValue(['graph','list','swimlane'].includes(value));$(`#${value}-tab`).click();break;
+    case 'view': requireValue(VIEWS.includes(value));$(`#${value}-tab`).click();break;
+    case 'tree_expand': requireValue(state.view==='tree'&&['true','false'].includes(value));collections.expand(value==='true',args.id);break;
     case 'labels': requireValue(['true','false'].includes(value));$('#show-labels').checked=value==='true';render();break;
     case 'fit': fitView();break;
     case 'zoom': requireValue(state.view==='graph'&&['in','out'].includes(value));$(`#zoom-${value}`).click();break;
-    case 'pan': requireValue(Number.isFinite(args.x)&&Number.isFinite(args.y));if(state.view==='swimlane')swimlanes.pan(args.x,args.y);else graph.pan(args.x,args.y);break;
+    case 'pan': requireValue(Number.isFinite(args.x)&&Number.isFinite(args.y));if(state.view==='swimlane')swimlanes.pan(args.x,args.y);else if(['tree','cards'].includes(state.view))collections.pan(state.view,args.x,args.y);else graph.pan(args.x,args.y);break;
     case 'source_open': requireValue(Object.hasOwn({...state.snapshot.files,...state.drafts},value||file));await openSource(value||file);break;
     case 'source_close': $('#source-dialog').close();$('#small-dialog').close();break;
     case 'draft_get': requireValue(Object.hasOwn({...state.snapshot.files,...state.drafts},file));return edit(file);
@@ -745,5 +763,5 @@ export async function control(args) {
   return viewState();
 }
 export function viewState() {
-  return {project:projectId,locale,context:state.context,intent:state.intent,search:state.search,selected:state.selected,file:state.file,revision:state.snapshot?.revision,proposal:state.proposal?.id??null,view:state.view,offline:state.offline,sourceOpen:$('#source-dialog').open,chatOpen:!$('#chat-panel').hidden};
+  return {project:projectId,locale,context:state.context,intent:state.intent,search:state.search,selected:state.selected,file:state.file,revision:state.snapshot?.revision,proposal:state.proposal?.id??null,view:state.view,treeGroups:state.view==='tree'?collections.groups():[],offline:state.offline,sourceOpen:$('#source-dialog').open,chatOpen:!$('#chat-panel').hidden};
 }

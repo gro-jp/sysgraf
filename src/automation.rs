@@ -14,6 +14,7 @@ pub const ACTIONS: &[&str] = &[
     "select",
     "details_close",
     "view",
+    "tree_expand",
     "labels",
     "fit",
     "zoom",
@@ -244,7 +245,14 @@ pub fn catalog() -> Vec<Value> {
                 "Inspect the node ID in value and its relationships.",
                 vec!["value"],
             ),
-            "view" => ("Choose graph, list or swimlane in value.", vec!["value"]),
+            "view" => (
+                "Choose graph, list, swimlane, tree or cards in value.",
+                vec!["value"],
+            ),
+            "tree_expand" => (
+                "Expand or collapse tree groups. value is true or false; optional id comes from browser_state.treeGroups. Omit id for all visible groups. Requires tree view.",
+                vec!["value"],
+            ),
             "labels" => (
                 "Set edge labels; value is the string true or false.",
                 vec!["value"],
@@ -328,8 +336,8 @@ pub fn catalog() -> Vec<Value> {
         };
         let values = match *action {
             "locale" => Some(json!(["en", "ja", "en-ja", "ja-en"])),
-            "view" => Some(json!(["graph", "list", "swimlane"])),
-            "labels" => Some(json!(["true", "false"])),
+            "view" => Some(json!(["graph", "list", "swimlane", "tree", "cards"])),
+            "labels" | "tree_expand" => Some(json!(["true", "false"])),
             "zoom" => Some(json!(["in", "out"])),
             _ => None,
         };
