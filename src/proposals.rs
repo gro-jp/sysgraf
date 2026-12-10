@@ -66,7 +66,13 @@ fn response_changes(response: &Value) -> Result<transactions::Changes> {
     }
     Ok(changes)
 }
-fn prompt(input: &Input, files: &Files, model: &Value, plan: &scope::Plan) -> Result<String> {
+fn prompt(
+    input: &Input,
+    files: &Files,
+    model: &Value,
+    plan: &scope::Plan,
+    decision_records: &[Value],
+) -> Result<String> {
     let included: Files = plan
         .editable
         .iter()
@@ -85,7 +91,7 @@ fn prompt(input: &Input, files: &Files, model: &Value, plan: &scope::Plan) -> Re
             )
         })
         .collect();
-    let bundle = json!({"manifest":plan,"files":included,"draft_deletions":input.drafts.iter().filter(|(_,source)|source.is_none()).map(|(file,_)|file).collect::<Vec<_>>(),"reference_catalog":{"contexts":model["contexts"],"nodes":catalog,"scenarios":scenarios,"behaviors":crate::behaviors::catalog(model)}});
+    let bundle = json!({"decisions":decision_records,"manifest":plan,"files":included,"draft_deletions":input.drafts.iter().filter(|(_,source)|source.is_none()).map(|(file,_)|file).collect::<Vec<_>>(),"reference_catalog":{"contexts":model["contexts"],"nodes":catalog,"scenarios":scenarios,"behaviors":crate::behaviors::catalog(model)}});
     let domain_rules = crate::ddd::MODEL_RULES;
     let behavior_rules = crate::behaviors::MODEL_RULES;
     let prompt = format!(
@@ -182,7 +188,8 @@ async fn create_owned(State(app): State<App>, Json(input): Json<Input>) -> Resul
         plan,
         original_plan,
     } = prepare(&app, input.scope.clone(), &input.revision, &input.drafts).await?;
-    let mut prompt = prompt(&input, &files, &model, &plan)?;
+    let evidence = decisions::linked_for_cases(&app, &model, &plan.focus_behaviors).await?;
+    let mut prompt = prompt(&input, &files, &model, &plan, &evidence)?;
     let id = Uuid::new_v4().to_string();
     let _guard = app.refinement_actions.clone().lock_owned().await;
     check_revision(&read_files(&app).await?, &input.revision)?;

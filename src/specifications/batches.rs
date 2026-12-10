@@ -139,6 +139,11 @@ pub fn plan(source: &CapturedSource, byte_limit: usize) -> Result<Vec<Batch>, St
                     for scenario in value["scenarios"].as_array().ok_or("spec_source")? {
                         add(ReferenceKind::Scenario, scenario)?;
                     }
+                    if let Some(ids) = value.get("decision_ids") {
+                        for id in ids.as_array().ok_or("spec_source")? {
+                            add(ReferenceKind::Decision, id)?;
+                        }
+                    }
                 }
                 ReferenceKind::Scenario => {
                     add(ReferenceKind::Node, &value["intent"])?;

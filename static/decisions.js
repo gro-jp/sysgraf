@@ -2,7 +2,7 @@ import {locale,languages,t,translate} from './i18n.js';
 const $=selector=>document.querySelector(selector);
 const el=(tag,text='',className='')=>{const node=document.createElement(tag);node.textContent=text;node.className=className;return node;};
 export function create({api,toast}){
-  let records=[];
+  let records=[],selected=null;
   const call=(name,args={})=>api('/api/tools/call',{name,arguments:args});
   function columns(value){
     const root=el('span','','decision-columns');
@@ -14,11 +14,14 @@ export function create({api,toast}){
     const list=$('#decision-list');list.replaceChildren();
     if(!records.length)list.append(el('p',t('decisions_empty')));
     for(const record of records){
-      const card=el('article','','decision-card');
+      const card=el('article','','decision-card');card.dataset.decisionId=record.id;card.tabIndex=-1;
       card.append(el('p',record.id,'decision-id'));
       const heading=el('h3');heading.append(columns(record.question));card.append(heading);
       card.append(el('p',record.story,'decision-story'));
-      card.append(el('h4',t('decided_answer')),el('p',record.selected.answer,'decision-answer'));
+      const answer=el('p','','decision-answer');
+      if(record.selected.option_id&&record.selected.option_label)answer.append(columns(record.selected.option_label));
+      else answer.textContent=record.selected.answer;
+      card.append(el('h4',t('decided_answer')),answer);
       card.append(el('h4',t('all_alternatives')));
       const options=el('ul','','decision-alternatives');
       for(const option of record.alternatives){
@@ -35,11 +38,14 @@ export function create({api,toast}){
     }
     $('#export-decisions').disabled=!records.length;
   }
-  async function open(){
-    records=(await call('decision_list')).decisions;render();
+  async function open(id=null){
+    const next=(await call('decision_list')).decisions;
+    if(id!==null&&!next.some(record=>record.id===id))throw new Error(t('invalid_decision_reference'));
+    records=next;selected=id;render();
     if(!$('#decisions-dialog').open)$('#decisions-dialog').showModal();
+    if(selected)[...$('#decision-list').children].find(card=>card.dataset.decisionId===selected)?.focus();
   }
-  function close(){$('#decisions-dialog').close();}
+  function close(){$('#decisions-dialog').close();selected=null;}
   $('#open-decisions').addEventListener('click',()=>open().catch(error=>toast(error.message)));
   $('#close-decisions').addEventListener('click',close);
   $('#export-decisions').addEventListener('click',async()=>{
@@ -49,5 +55,5 @@ export function create({api,toast}){
       const link=el('a');link.href=url;link.download=result.file;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
     }catch(error){toast(error.message);}
   });
-  return {open,close,localize(){if($('#decisions-dialog').open)render();}};
+  return {open,close,selected:()=>$('#decisions-dialog').open?selected:null,localize(){if($('#decisions-dialog').open)render();}};
 }

@@ -41,3 +41,5 @@ ADRs record choices, alternatives, and consequences. Current mechanics belong in
 - [0022 — Explicit DDD roles](0022-explicit-ddd-roles.md)
 
 - [0023 — Structured behavior cases](0023-structured-behavior-cases.md)
+
+- [0024 — Behavior decision traceability](0024-behavior-decision-traceability.md)

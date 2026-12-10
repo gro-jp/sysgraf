@@ -1689,3 +1689,5 @@ dialog::backdrop {
 .behavior-column + .behavior-column > * {border-inline-start:1px solid var(--line);padding-inline-start:12px;}
 .behavior-column h5 {font-size:inherit;margin-block:16px 6px;}
 .behavior-column ol {padding-inline-start:20px;}
+
+.behavior-decisions button { display:block; max-width:100%; overflow-wrap:anywhere; text-align:start; min-height:44px; }

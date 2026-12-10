@@ -2,6 +2,12 @@
 
 Versions are sequential release numbers, not semantic-version compatibility promises. Each entry describes what users can do differently and what still needs work.
 
+## v0.0.19
+
+- Link behavior expectations to recorded interview decisions. Open the exact ADR from a case to inspect every alternative and the actual choice, including choices that differ from the recommendation.
+- Validate linked answers within the project, retain their evidence in scoped refinement and specification batches, and give interview generation stable decision IDs. Cached models still recheck record availability.
+- Decision IDs remain visible offline; opening the interview evidence requires reconnection. Links record provenance, not proof that a case correctly interprets a decision or that a test has run. KCL with decision links requires its project interview records.
+
 ## v0.0.18 — 2026-12-11
 
 - Store structured Given/When/Then behavior expectations in KCL, with validated context/intent ownership and concept/scenario references. Inspect cases beside related concepts in all four language modes, including offline.

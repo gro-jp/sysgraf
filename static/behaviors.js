@@ -9,7 +9,7 @@ export function setExpanded(id,value){
 export function casesForNode(model,id) {
   return Object.entries(model.behaviors||{}).filter(([,item])=>item.intent===id||item.nodes.includes(id));
 }
-export function renderCases(model,id) {
+export function renderCases(model,id,{openDecision=()=>{},offline=false}={}) {
   const cases=casesForNode(model,id);
   const section=element('section','detail-section behavior-cases');
   section.append(element('h4','',t('behavior_cases')),element('p','',t('behavior_expectations_help')));
@@ -37,7 +37,19 @@ export function renderCases(model,id) {
       [...column.children].forEach((child,row)=>child.style.gridRow=String(row+1));
       columns.append(column);
     }
-    details.append(columns,element('p','small-mono',key));section.append(details);
+    details.append(columns);
+    if(item.decision_ids?.length){
+      const references=element('section','behavior-decisions');
+      references.append(element('h5','',t('behavior_decisions')));
+      for(const id of item.decision_ids){
+        const button=element('button','text-button',`${t('open_decision')} · ${id}`);
+        button.type='button';button.dataset.decisionId=id;button.disabled=offline;
+        button.addEventListener('click',()=>openDecision(id));references.append(button);
+      }
+      if(offline)references.append(element('p','',t('decision_offline')));
+      details.append(references);
+    }
+    details.append(element('p','small-mono',key));section.append(details);
   }
   section.hidden=cases.length===0;
   return section;

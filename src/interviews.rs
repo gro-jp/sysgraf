@@ -203,7 +203,7 @@ pub(crate) struct RetryInput {
 fn directory(app: &App) -> PathBuf {
     app.root.join(".sysgraf/interviews")
 }
-async fn read(app: &App, id: &str) -> Result<Interview> {
+pub(crate) async fn read(app: &App, id: &str) -> Result<Interview> {
     if Uuid::parse_str(id).is_err() || id.len() != 36 {
         return Err(fail("not_found", ""));
     }
@@ -461,7 +461,7 @@ async fn run(app: &App, session: &Interview) -> Result<Outcome> {
             current.context_history = session.context_history.clone();
             write(app, &current).await?;
         }
-        let conversation = json!({"id":session.id,"story":session.story,"locale":session.locale,"answers":session.answers,"file":session.file});
+        let conversation = json!({"id":session.id,"story":session.story,"locale":session.locale,"answers":session.answers,"decisions":decisions::records(&session),"file":session.file});
         let domain_rules = crate::ddd::MODEL_RULES;
         let behavior_rules = crate::behaviors::MODEL_RULES;
         let prompt = format!(
