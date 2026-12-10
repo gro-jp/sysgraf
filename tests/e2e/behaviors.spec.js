@@ -44,6 +44,10 @@ test('structured behavior expectations are bilingual, safe, discoverable and ava
  await page.locator('#list-tab').click();
  await page.locator('#outline button').filter({hasText:'Manage my tasks'}).click();
  await expect(page.locator('[data-behavior-id]')).toHaveCount(2);
+ const offlineCase=page.locator('[data-behavior-id="add_task"]');
+ await offlineCase.locator('summary').focus();await page.keyboard.press('Enter');
+ await expect(offlineCase).toHaveAttribute('open','');
+ await page.keyboard.press('Space');await expect(offlineCase).not.toHaveAttribute('open','');
  await page.context().setOffline(false);
 });
 
