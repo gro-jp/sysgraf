@@ -2,6 +2,11 @@
 
 Versions are sequential release numbers, not semantic-version compatibility promises. Each entry describes what users can do differently and what still needs work.
 
+## v0.0.23 — 2026-12-11
+
+- Add or remove domain relationships from the inspector, with bilingual labels, endpoint selection and explicit KCL review before saving. The same commands are available through CLI, MCP and WebMCP.
+- Preserve unrelated source and concepts; reject stale saves, ambiguous/computed ownership, unrelated computed effects and invalid event-handler subscriptions. Empty modules remain after removal; concept and occurrence creation/removal still require source or assistant workflows.
+
 ## v0.0.22 — 2026-12-11
 
 - Let the browser choose map compositing instead of keeping a permanent layer hint; large maps become usable sooner without dropping cards or connections.

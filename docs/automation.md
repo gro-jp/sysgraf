@@ -73,6 +73,9 @@ Client configuration formats differ; the process command is always `sgf mcp`. It
 | Read/export decision ADRs | `decision_list`, `decision_export` | None / optional `id`, `locale` (four modes), `format` (`markdown` or `json`) |
 | Decision panel | `browser_decisions_open`, `browser_decisions_close` | None |
 | Read/export all KCL and graph | `workspace_get`, `model_export` | None |
+| Create relationship | `relationship_create_preview`, `relationship_create_save` | `revision`, `id`, `file`, `from`, `to`, localized `label` |
+| Remove relationship | `relationship_remove_preview`, `relationship_remove_save` | `revision`, `id` |
+| Open create/remove form | `browser_relationship_create_open`, `browser_relationship_remove_open` | Source node ID / relationship ID in `value`; shared `browser_card_edit_*` controls |
 | Preview/save model fields | `model_edits_preview`, `model_edits_save` | `revision`, `edits` (path/value array) |
 | Validate/save/create module | `model_preview`, `model_save` | `file`, `source`, `revision` |
 | Generate proposal | `proposal_create` | Edit fields plus `prompt`, `locale` (`en` or `ja`) |

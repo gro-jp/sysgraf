@@ -252,6 +252,172 @@ pub(crate) fn set(
     Ok(result)
 }
 
+// Separators between parsed entries contain only whitespace, comments and a comma.
+fn separator(source: &str) -> Option<usize> {
+    let mut comment = false;
+    for (index, character) in source.char_indices() {
+        if comment {
+            if character == '\n' {
+                comment = false;
+            }
+            continue;
+        }
+        if character == '#' {
+            comment = true;
+        } else if character == ',' {
+            return Some(index);
+        } else if !character.is_whitespace() {
+            return None;
+        }
+    }
+    None
+}
+
+#[derive(Clone)]
+struct Removal {
+    start: usize,
+    end: usize,
+    replacement: String,
+    comma: Option<usize>,
+}
+fn locate_removal(
+    source: &str,
+    expression: &NodeRef<Expr>,
+    path: &[&str],
+    found: &mut Vec<Removal>,
+) -> Result<(), String> {
+    if let Expr::Schema(schema) = &expression.node {
+        return locate_removal(source, &schema.config, path, found);
+    }
+    let Expr::Config(config) = &expression.node else {
+        return Ok(());
+    };
+    for (index, entry) in config.items.iter().enumerate() {
+        let Some(key) = &entry.node.key else {
+            continue;
+        };
+        let keys: Vec<String> = match &key.node {
+            Expr::StringLit(text) => vec![text.value.clone()],
+            Expr::Identifier(id) => id.get_name().split('.').map(str::to_owned).collect(),
+            _ => continue,
+        };
+        if keys.len() > path.len() || !keys.iter().zip(path).all(|(left, right)| left == right) {
+            continue;
+        }
+        if keys.len() < path.len() {
+            locate_removal(source, &entry.node.value, &path[keys.len()..], found)?;
+            continue;
+        }
+        let start = offset(source, key.line, key.column)?;
+        let end = offset(
+            source,
+            entry.node.value.end_line,
+            entry.node.value.end_column,
+        )?;
+        // A dotted declaration owns its empty parent too. Retain that parent so
+        // deleting its last relationship does not remove the required links map.
+        if keys.len() > 1 {
+            let parent = crate::model::literal(&Value::String(keys[0].clone()));
+            found.push(Removal {
+                start,
+                end,
+                replacement: format!("{parent}: {{}}"),
+                comma: None,
+            });
+            continue;
+        }
+        let next = if let Some(next) = config.items.get(index + 1) {
+            let key = next.node.key.as_ref().ok_or("edit_ambiguous")?;
+            offset(source, key.line, key.column)?
+        } else {
+            offset(source, expression.end_line, expression.end_column)?
+                .checked_sub(1)
+                .ok_or("source_position")?
+        };
+        let previous = if index > 0 {
+            let previous = &config.items[index - 1].node.value;
+            offset(source, previous.end_line, previous.end_column)?
+        } else {
+            offset(source, expression.line, expression.column)? + 1
+        };
+        let following = source.get(end..next).ok_or("source_position")?;
+        let preceding = source.get(previous..start).ok_or("source_position")?;
+        let comma = separator(following)
+            .map(|index| end + index)
+            .or_else(|| separator(preceding).map(|index| previous + index));
+        found.push(Removal {
+            start,
+            end,
+            replacement: String::new(),
+            comma,
+        });
+    }
+    Ok(())
+}
+
+pub(crate) fn remove(
+    files: &BTreeMap<String, String>,
+    path: &[&str],
+) -> Result<BTreeMap<String, String>, String> {
+    if !matches!(path, ["links", _]) {
+        return Err("edit_target".into());
+    }
+    let _guard = crate::model::EVALUATOR
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let mut matches = Vec::new();
+    for (file, source) in files {
+        if file == "schema.k" {
+            continue;
+        }
+        if !crate::valid_file(file) {
+            return Err("filename".into());
+        }
+        let module = kcl_parser::parse_file_force_errors(file, Some(source.clone()))
+            .map_err(|error| error.to_string())?;
+        let mut found = Vec::new();
+        for statement in &module.body {
+            match &statement.node {
+                Stmt::Unification(union) if union.target.node.get_name() == "model" => {
+                    locate_removal(source, &union.value.node.config, path, &mut found)?
+                }
+                Stmt::Assign(assign)
+                    if assign.targets.len() == 1
+                        && assign.targets[0].node.name.node == "model"
+                        && assign.targets[0].node.paths.is_empty() =>
+                {
+                    locate_removal(source, &assign.value, path, &mut found)?
+                }
+                _ => {}
+            }
+        }
+        matches.extend(found.into_iter().map(|range| (file, range)));
+    }
+    if matches.len() != 1 {
+        return Err(if matches.is_empty() {
+            "edit_target"
+        } else {
+            "edit_ambiguous"
+        }
+        .into());
+    }
+    let (file, removal) = &matches[0];
+    let mut result = files.clone();
+    let source = result.get_mut(*file).ok_or("edit_target")?;
+    let mut replacements = vec![(removal.start, removal.end, removal.replacement.as_str())];
+    if let Some(comma) = removal.comma {
+        replacements.push((comma, comma + 1, ""));
+    }
+    replacements.sort_by_key(|range| std::cmp::Reverse(range.0));
+    for (start, end, replacement) in replacements {
+        if source.get(start..end).is_none() {
+            return Err("source_position".into());
+        }
+        source.replace_range(start..end, replacement);
+    }
+    Ok(result)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

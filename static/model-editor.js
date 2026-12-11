@@ -58,6 +58,15 @@ function edits() {
   return fields.filter(({input,original,created})=>created||input.value!==String(original??''))
     .map(({path,input})=>({path,value:input.type==='number'?Number(input.value):input.value}));
 }
+function relationshipInput() {
+  if(kind==='link_remove')return {id:nodeId};
+  const input={label:{}};
+  for(const field of fields){
+    if(field.path.length===1)input[field.path[0]]=field.input.value;
+    else if(field.path[0]==='label')input.label[field.path[1]]=field.input.value;
+  }
+  return input;
+}
 async function validate(event) {
   event.preventDefault();
   if(busy)return;
@@ -65,10 +74,11 @@ async function validate(event) {
   const reason=blocked();if(reason){status(t(reason));return;}
   if(fields.some(({input})=>!input.checkValidity())){status(t('invalid_edit_value'));return;}
   const changes=edits();
-  if(!changes.length){status(t('model_edits_empty'));return;}
+  const structural=['link_create','link_remove'].includes(kind);
+  if(!structural&&!changes.length){status(t('model_edits_empty'));return;}
   setBusy(true);status(t('working'));
   try {
-    candidate=await ctx.api('/api/edits/preview',{revision:base.revision,edits:changes});
+    candidate=await ctx.api(structural?`/api/relationships/${kind==='link_create'?'create':'remove'}/preview`:'/api/edits/preview',structural?{revision:base.revision,...relationshipInput()}:{revision:base.revision,edits:changes});
     const sources=$('#model-edit-sources');sources.replaceChildren();
     for(const [file,source] of Object.entries(candidate.changes)) {
       const title=document.createElement('h3');title.textContent=file;
@@ -106,13 +116,18 @@ export function open(context,id,targetKind='node',scope='') {
   ctx=context;
   const reason=blocked();if(reason){ctx.toast(t(reason));return;}
   const model=ctx.state.snapshot.model;
-  const node=['step','transition'].includes(targetKind)?model.scenarios?.[scope]?.[targetKind==='step'?'steps':'transitions'][id]:model[targetKind==='link'?'links':'nodes'][id];if(!node)return;
+  const creating=targetKind==='link_create';
+  const node=creating?{from:id,to:Object.keys(model.nodes).find(other=>other!==id)??id,label:{en:'',ja:''}}:['step','transition'].includes(targetKind)?model.scenarios?.[scope]?.[targetKind==='step'?'steps':'transitions'][id]:model[['link','link_remove'].includes(targetKind)?'links':'nodes'][id];if(!node)return;
   kind=targetKind;scenarioId=scope;
-  base=ctx.state.snapshot;nodeId=id;fields=[];
+  base=ctx.state.snapshot;nodeId=creating?`link_${crypto.randomUUID().replaceAll('-','')}`:id;fields=[];
   if(!initialized){
     initialized=true;
     $('#model-edit-dialog').addEventListener('close',()=>{
       if($('#model-edit-dialog').open)return;
+      if(['link_create','link_remove'].includes(kind)){
+        const remove=[...document.querySelectorAll('[data-remove-link]')].find(button=>button.dataset.removeLink===nodeId);
+        (kind==='link_remove'&&remove?remove:$('#add-relationship'))?.focus();return;
+      }
       const step=[...document.querySelectorAll('[data-edit-step]')].find(button=>button.dataset.editStep===nodeId);
       if(kind==='step'&&step){step.focus();return;}
       const transition=[...document.querySelectorAll('[data-edit-transition]')].find(button=>button.dataset.editTransition===nodeId);
@@ -129,7 +144,9 @@ export function open(context,id,targetKind='node',scope='') {
   const values=$('#model-edit-values'),properties=$('#model-edit-properties');
   values.replaceChildren();properties.replaceChildren();
   const languages=locale.startsWith('ja')?['ja','en']:['en','ja'];
-  $('#model-edit-title').dataset.i18n=kind==='step'?'edit_step':kind==='transition'?'edit_transition':kind==='link'?'edit_relationship':'edit_card';
+  $('#model-edit-title').dataset.i18n=kind==='link_create'?'add_relationship':kind==='link_remove'?'remove_relationship':kind==='step'?'edit_step':kind==='transition'?'edit_transition':kind==='link'?'edit_relationship':'edit_card';
+  $('#model-edit-save').dataset.i18n=kind==='link_create'?'create_relationship':kind==='link_remove'?'remove_relationship':'save_model_edits';
+  $('#model-edit-validate').dataset.i18n=kind==='link_remove'?'review_removal':'validate_model_edits';
   $('#model-edit-fields .property-add').hidden=kind!=='node';
   if(kind==='step'){
     const options=Object.entries(base.model.nodes).map(([id,node])=>[id,`${label(node.name)} · ${id}`]);
@@ -137,32 +154,46 @@ export function open(context,id,targetKind='node',scope='') {
     field(values,['scenarios',scope,'steps',id,'order'],t('step_order'),node.order);
     const input=fields.at(-1).input;input.type='number';input.min='1';input.max='100000';input.step='1';input.required=true;
   }
-  if(kind==='link'||kind==='transition'){
+  if(['link','link_create','transition'].includes(kind)){
     const options=kind==='transition'?Object.entries(base.model.scenarios[scope].steps).map(([id,step])=>[id,`${step.order} · ${label(base.model.nodes[step.node].name)} · ${id}`]):Object.entries(base.model.nodes).map(([id,node])=>[id,`${label(node.name)} · ${id}`]);
-    for(const key of ['from','to'])field(values,kind==='transition'?['scenarios',scope,'transitions',id,key]:['links',id,key],t(`${key}_${kind==='transition'?'occurrence':'element'}`),node[key],false,null,options);
+    for(const key of ['from','to'])field(values,kind==='link_create'?[key]:kind==='transition'?['scenarios',scope,'transitions',id,key]:['links',id,key],t(`${key}_${kind==='transition'?'occurrence':'element'}`),node[key],false,null,options);
   }
-  for(const key of kind==='step'?['description']:['link','transition'].includes(kind)?['label']:['name','description']){
+  for(const key of kind==='link_remove'?[]:kind==='step'?['description']:['link','link_create','transition'].includes(kind)?['label']:['name','description']){
     const group=document.createElement('div');group.className='model-edit-languages';values.append(group);
     for(const lang of languages){
       const column=document.createElement('div');column.dataset.lang=lang;group.append(column);
-      field(column,['step','transition'].includes(kind)?['scenarios',scope,kind==='step'?'steps':'transitions',id,key,lang]:[kind==='link'?'links':'nodes',id,key,lang],`${t(key==='label'?'relationship_label':key)} · ${lang==='en'?'English':'日本語'}`,node[key]?.[lang],key==='description',lang);
+      field(column,kind==='link_create'?[key,lang]:['step','transition'].includes(kind)?['scenarios',scope,kind==='step'?'steps':'transitions',id,key,lang]:[kind==='link'?'links':'nodes',id,key,lang],`${t(key==='label'?'relationship_label':key)} · ${lang==='en'?'English':'日本語'}`,node[key]?.[lang],key==='description',lang);
     }
+  }
+  if(kind==='link_create'){
+    const details=document.createElement('details');details.className='relationship-source';
+    const summary=document.createElement('summary');summary.dataset.i18n='relationship_source';summary.textContent=t('relationship_source');details.append(summary);
+    const help=document.createElement('p');help.dataset.i18n='relationship_source_help';help.textContent=t('relationship_source_help');details.append(help);
+    for(const [key,value,labelKey] of [['id',nodeId,'relationship_id_label'],['file','relationships.k','relationship_file']]){
+      field(details,[key],t(labelKey),value);const item=fields.at(-1);item.labelKey=labelKey;item.input.required=true;
+      if(key==='id')item.input.maxLength=120;
+    }
+    values.append(details);
+  }
+  if(kind==='link_remove'){
+    const summary=document.createElement('p');summary.id='relationship-remove-summary';
+    const help=document.createElement('p');help.dataset.i18n='relationship_remove_help';help.textContent=t('relationship_remove_help');values.append(summary,help);
   }
   if(node.sketch&&['node','step'].includes(kind))sketchFields(values,node.sketch,kind==='step'?['scenarios',scope,'steps',id,'sketch']:['nodes',id,'sketch'],languages);
   for(const [key,value] of Object.entries(kind==='node'?node.properties||{}:{}))field(properties,['nodes',id,'properties',key],key,value);
   $('#model-edit-key').value='';$('#model-edit-value').value='';
-  invalidate();setBusy(false);translate($('#model-edit-dialog'));
-  $('#model-edit-dialog').showModal();fields[0]?.input.focus();
+  invalidate();setBusy(false);
+  $('#model-edit-dialog').showModal();localize();fields[0]?.input.focus();
 }
 
 export function formState() {
-  return {open:$('#model-edit-dialog').open,node:kind==='node'?nodeId??null:null,target:{kind,id:nodeId??null,...(scenarioId?{scenario:scenarioId}:{})},revision:base?.revision??null,busy,ready:$('#model-edit-dialog').open&&Boolean(candidate),status:$('#model-edit-status').textContent,
+  return {open:$('#model-edit-dialog').open,node:kind==='node'?nodeId??null:null,target:{kind,id:kind==='link_create'?(fields.find(field=>field.path.length===1&&field.path[0]==='id')?.input.value??nodeId):nodeId??null,...(scenarioId?{scenario:scenarioId}:{})},revision:base?.revision??null,busy,ready:$('#model-edit-dialog').open&&Boolean(candidate),status:$('#model-edit-status').textContent,
     fields:fields.map(({path,input,options})=>({id:input.id,path,value:input.value,...(options?{options:[...input.options].map(option=>({value:option.value,label:option.textContent}))}:{})}))};
 }
 export async function control(context,action,args) {
   if(action==='card_edit_state')return formState();
   if(busy)throw new Error(t('working'));
-  const openKinds={card_edit_open:'node',relationship_edit_open:'link',step_edit_open:'step',transition_edit_open:'transition'};
+  const openKinds={card_edit_open:'node',relationship_edit_open:'link',relationship_create_open:'link_create',relationship_remove_open:'link_remove',step_edit_open:'step',transition_edit_open:'transition'};
   if(Object.hasOwn(openKinds,action)){
     ctx=context;const reason=blocked();if(reason)throw new Error(t(reason));
     const kind=openKinds[action];open(context,args.value,kind,['step','transition'].includes(kind)?args.id:'');return formState();
@@ -200,6 +231,10 @@ export async function control(context,action,args) {
 export function localize() {
   if(!$('#model-edit-dialog').open)return;
   translate($('#model-edit-dialog'));
+  if(kind==='link_remove'){
+    const link=base.model.links[nodeId];
+    $('#relationship-remove-summary').textContent=`${label(base.model.nodes[link.from]?.name)} → ${label(base.model.nodes[link.to]?.name)} · ${label(link.label)}`;
+  }
   const first=locale.startsWith('ja')?'ja':'en';
   for(const group of document.querySelectorAll('.model-edit-languages')){
     const columns=[...group.children];
@@ -207,6 +242,7 @@ export function localize() {
     group.append(...columns);
   }
   for(const field of fields){
+    if(field.labelKey)field.label.textContent=t(field.labelKey);
     if(field.input.lang){
       const lang=field.input.lang;const key=field.path.at(-2);field.label.textContent=`${t(field.sketchLabel??(key==='label'?'relationship_label':key))} · ${lang==='en'?'English':'日本語'}`;
     }

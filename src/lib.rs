@@ -12,6 +12,8 @@ mod proposal_records;
 mod proposals;
 pub mod refinement_history;
 mod refinements;
+mod relationship_actions;
+pub mod relationship_edits;
 mod scenarios;
 pub mod scope;
 pub mod source_edits;
@@ -701,6 +703,22 @@ fn router(app: App) -> Router {
         .route("/api/scope", post(scope_preview))
         .route("/api/preview", post(preview))
         .route("/api/save", post(save))
+        .route(
+            "/api/relationships/create/preview",
+            post(relationship_actions::create_preview),
+        )
+        .route(
+            "/api/relationships/create/save",
+            post(relationship_actions::create_save),
+        )
+        .route(
+            "/api/relationships/remove/preview",
+            post(relationship_actions::remove_preview),
+        )
+        .route(
+            "/api/relationships/remove/save",
+            post(relationship_actions::remove_save),
+        )
         .route("/api/edits/preview", post(direct_edits::preview))
         .route("/api/edits/save", post(direct_edits::save))
         .route("/api/changes/preview", post(preview_changes))
@@ -1069,6 +1087,155 @@ mod contract_tests {
             .await
             .0,
             StatusCode::UNPROCESSABLE_ENTITY
+        );
+    }
+
+    #[tokio::test]
+    async fn relationship_tools_expose_and_dispatch_the_same_commands() {
+        let (_dir, app) = fixture().await;
+        let before = snapshot(&app).await.unwrap();
+        let create = json!({"revision":before.revision,"id":"tool_link","file":"relationships.k","from":"patient","to":"authenticate","label":{"en":"Tool relationship","ja":"ツールの関係"}});
+        for stage in ["preview", "save"] {
+            let name = format!("relationship_create_{stage}");
+            assert!(automation::validate(&name, &create).is_ok());
+            let (status, result) = request(
+                app.clone(),
+                "POST",
+                "/api/tools/call",
+                json!({"name":name,"arguments":create}),
+            )
+            .await;
+            assert_eq!(status, StatusCode::OK, "{result}");
+            assert_eq!(
+                result["model"]["links"]["tool_link"]["label"]["ja"],
+                "ツールの関係"
+            );
+            if stage == "preview" {
+                assert_eq!(read_files(&app).await.unwrap(), before.files);
+            }
+        }
+        let saved = snapshot(&app).await.unwrap();
+        let remove = json!({"revision":saved.revision,"id":"tool_link"});
+        for stage in ["preview", "save"] {
+            let name = format!("relationship_remove_{stage}");
+            assert!(automation::validate(&name, &remove).is_ok());
+            let (status, result) = request(
+                app.clone(),
+                "POST",
+                "/api/tools/call",
+                json!({"name":name,"arguments":remove}),
+            )
+            .await;
+            assert_eq!(status, StatusCode::OK, "{result}");
+            assert!(result["model"]["links"].get("tool_link").is_none());
+            if stage == "preview" {
+                assert_eq!(read_files(&app).await.unwrap(), saved.files);
+            }
+        }
+        for name in ["relationship_create_preview", "relationship_create_save"] {
+            for invalid in [
+                json!({"revision":"r","id":"x"}),
+                json!({"revision":"r","id":"x","file":"links.k","from":"a","to":"b","label":{"en":1}}),
+            ] {
+                assert!(automation::validate(name, &invalid).is_err());
+            }
+        }
+        for name in ["relationship_remove_preview", "relationship_remove_save"] {
+            assert!(
+                automation::validate(name, &json!({"revision":"r","id":"x","extra":true})).is_err()
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn relationship_commands_preview_save_preserve_history_and_reject_stale_writes() {
+        let (_dir, app) = fixture().await;
+        let before = snapshot(&app).await.unwrap();
+        let create = json!({"revision":before.revision,"id":"manual","file":"relationships.k","from":"patient","to":"authenticate","label":{"en":"Manual","ja":"手動"}});
+        let (status, preview) = request(
+            app.clone(),
+            "POST",
+            "/api/relationships/create/preview",
+            create.clone(),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{preview}");
+        assert_eq!(preview["model"]["links"]["manual"]["label"]["ja"], "手動");
+        assert_eq!(read_files(&app).await.unwrap(), before.files);
+        let (status, saved) = request(
+            app.clone(),
+            "POST",
+            "/api/relationships/create/save",
+            create.clone(),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{saved}");
+        assert_eq!(saved["model"], preview["model"]);
+        assert!(
+            app.root
+                .join(format!(".sysgraf/history/{}.json", before.revision))
+                .exists()
+        );
+        assert_eq!(
+            request(
+                app.clone(),
+                "POST",
+                "/api/relationships/create/save",
+                create.clone()
+            )
+            .await
+            .0,
+            StatusCode::CONFLICT
+        );
+        let mut duplicate = create;
+        duplicate["revision"] = saved["revision"].clone();
+        let rejected = request(
+            app.clone(),
+            "POST",
+            "/api/relationships/create/save",
+            duplicate,
+        )
+        .await;
+        assert_eq!(rejected.0, StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(rejected.1["error"], "relationship_exists");
+        let stable = read_files(&app).await.unwrap();
+        let remove = json!({"revision":saved["revision"],"id":"manual"});
+        let (status, preview) = request(
+            app.clone(),
+            "POST",
+            "/api/relationships/remove/preview",
+            remove.clone(),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{preview}");
+        assert_eq!(
+            preview["model"],
+            serde_json::to_value(&before.model).unwrap()
+        );
+        assert_eq!(read_files(&app).await.unwrap(), stable);
+        let (status, removed) = request(
+            app.clone(),
+            "POST",
+            "/api/relationships/remove/save",
+            remove.clone(),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{removed}");
+        assert_eq!(removed["model"], preview["model"]);
+        assert_eq!(
+            request(
+                app.clone(),
+                "POST",
+                "/api/relationships/remove/save",
+                remove
+            )
+            .await
+            .0,
+            StatusCode::CONFLICT
+        );
+        assert_eq!(
+            read_files(&app).await.unwrap()["identity.k"],
+            before.files["identity.k"]
         );
     }
 

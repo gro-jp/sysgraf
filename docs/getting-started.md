@@ -132,3 +132,12 @@ The generator splits separate semantic records into bounded calls. A single scen
 Open the assistant and choose **Refine model**. Select the scope, describe the change and review the proposal. Apply or discard it before the next request in that discussion. Follow-ups include the earlier discussion and the current scoped model; a discarded proposal is not treated as an accepted design.
 
 The **Discussion** selector reopens saved requests and decisions after reload. **New discussion** starts a separate thread within the same project. An answer that needs no model changes is saved without an Apply action. If generation was interrupted by a server restart, the app reports it; submit a new request when ready. If the complete discussion and source exceed the context limit, narrow the scope or explicitly start a new discussion.
+
+
+## Add or remove a connection
+
+Select a card in any view and choose **Add relationship** in its inspector. Choose the source and destination, then enter English and Japanese labels. **Validate changes** shows the proposed KCL; **Create relationship** saves it. Source details lets advanced users choose the stable ID and KCL module.
+
+Each relationship has a **Remove relationship** button. Review the source first, then confirm removal. The concepts remain in the project. Unsupported computed ownership requires source editing; removing the last event subscription of a handler is rejected. Save or discard source drafts and resolve an open proposal before using these forms.
+
+![Japanese-first bilingual relationship creation on a touch screen](screenshots/relationship-create.png)
