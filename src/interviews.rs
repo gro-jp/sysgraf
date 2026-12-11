@@ -716,6 +716,9 @@ mod tests {
             project_home: None,
             interview_jobs: Default::default(),
             specification_jobs: Default::default(),
+            generation_jobs: Default::default(),
+            generator: Default::default(),
+            generation_slot: Default::default(),
             refinement_actions: Default::default(),
             model_cache: Default::default(),
         };
@@ -821,6 +824,9 @@ mod tests {
             project_home: None,
             interview_jobs: Default::default(),
             specification_jobs: Default::default(),
+            generation_jobs: Default::default(),
+            generator: Default::default(),
+            generation_slot: Default::default(),
             refinement_actions: Default::default(),
             model_cache: Default::default(),
         };
@@ -983,6 +989,9 @@ mod tests {
             project_home: None,
             interview_jobs: Default::default(),
             specification_jobs: Default::default(),
+            generation_jobs: Default::default(),
+            generator: Default::default(),
+            generation_slot: Default::default(),
             refinement_actions: Default::default(),
             model_cache: Default::default(),
         };

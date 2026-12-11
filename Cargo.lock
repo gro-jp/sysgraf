@@ -3188,9 +3188,10 @@ dependencies = [
 
 [[package]]
 name = "sysgraf"
-version = "0.0.26"
+version = "0.0.27"
 dependencies = [
  "axum",
+ "base64 0.22.1",
  "kcl-ast",
  "kcl-parser",
  "kcl-runner",
@@ -3201,6 +3202,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.10.9",
+ "tar",
  "tempfile",
  "tokio",
  "tower",

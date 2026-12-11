@@ -1,7 +1,7 @@
 import {locale,languages,t,translate} from './i18n.js';
 const $=selector=>document.querySelector(selector);
 const el=(tag,text='',className='')=>{const node=document.createElement(tag);node.textContent=text;node.className=className;return node;};
-export function create({api,state,toast}){
+export function create({api,state,toast,openGeneration}){
   const dialog=$('#specifications-dialog');
   let jobs=[],selected='',bundle=null,busy=false,error=null,timer,serial=0,limit=30,evidence='',renderedContent='';
   const current=()=>jobs.find(job=>job.id===selected);
@@ -38,6 +38,7 @@ export function create({api,state,toast}){
     select.value=selected;select.disabled=busy||!jobs.length;
     $('#spec-generate').disabled=busy||blocked()||jobs.some(item=>item.status==='generating');
     $('#spec-review').disabled=busy||state.offline||!ready||Boolean(job?.reviewed_at);
+    $('#spec-generate-code').disabled=busy||blocked()||!ready||!job?.reviewed_at;
     for(const id of ['spec-download-markdown','spec-download-json'])$('#'+id).disabled=busy||state.offline||!ready;
     const notices=[];
     if(blocked())notices.push(t(state.offline?'offline_write':'spec_drafts'));
@@ -118,6 +119,7 @@ export function create({api,state,toast}){
   $('#spec-selection').addEventListener('change',event=>select(event.target.value).catch(report));
   $('#spec-generate').addEventListener('click',()=>generate().catch(report));
   $('#spec-review').addEventListener('click',()=>review().catch(report));
+  $('#spec-generate-code').addEventListener('click',()=>{if(!bundle?.reviewed_at||blocked())return;close();openGeneration(selected).catch(report);});
   $('#spec-download-markdown').addEventListener('click',()=>download('markdown').catch(report));
   $('#spec-download-json').addEventListener('click',()=>download('json').catch(report));
   $('#spec-evidence-select').addEventListener('change',event=>showEvidence(event.target.value));

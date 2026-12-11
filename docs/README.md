@@ -7,6 +7,7 @@ New here? Start with [what SysGraf is for](../intent.md), then [getting started]
 | [Installation](installation.md) | How do I download, launch, stop, or build it? |
 | [Getting started](getting-started.md) | How do I explore and change my first model? |
 | [Modeling guide](modeling.md) | How do KCL files and domain concepts fit together? |
+| [Code generation (in progress)](code-generation.md) | How do reviewed specifications become tested Rust/HARM code? |
 | [PRD](prd.md) | What needs should the product satisfy? |
 | [Technical specification](technical-spec.md) | What contracts does the implementation follow? |
 | [ADRs](adr/README.md) | Why were consequential design choices made? |

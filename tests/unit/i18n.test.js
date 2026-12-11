@@ -97,3 +97,12 @@ test('DDD concept types and subscription errors have bilingual labels',()=>{
     }
   }
 });
+
+test('code generation errors retain complete English and Japanese summaries',()=>{
+  const keys=new Set(['spec_review_required']);
+  for(const file of ['generation.rs','generation_runtime.rs','generation_jobs.rs']){
+    const source=readFileSync(new URL(`../../src/${file}`,import.meta.url),'utf8');
+    for(const match of source.matchAll(/"(generation_[a-z_]+)"/g))keys.add(match[1]);
+  }
+  for(const key of keys)assert.ok(messages[key]?.every(text=>typeof text==='string'&&text.length),key);
+});

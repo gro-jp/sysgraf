@@ -1695,3 +1695,36 @@ dialog::backdrop {
 .relationship-source summary {cursor:pointer;min-height:44px;display:flex;align-items:center;}
 .relationship-source p {color:var(--muted);line-height:1.6;}
 .relationship-item .text-button {margin-inline-end:6px;}
+
+/* Code review keeps source text literal and evidence inside the project. */
+#generations-dialog {width:min(1080px,calc(100vw - 24px));font-size:14px;padding:0;}
+#generations-dialog > :not(.panel-title):not(.dialog-actions) {margin-inline:24px;}
+#generations-dialog .panel-title h2 {font-size:20px;}
+#generations-dialog button {min-height:44px;}
+#generations-dialog .icon-button {min-width:44px;}
+#generations-dialog .spec-toolbar {margin-block:18px;}
+#generations-dialog label {display:block;margin-block:8px;}
+#generations-dialog select {max-width:100%;min-width:0;min-height:44px;}
+#generation-status {font-weight:650;padding:12px 16px;background:#edf2e6;border-radius:10px;}
+#generation-notice:empty,#generation-summary:empty {display:none;}
+#generation-provenance {font:11px/1.6 var(--font-mono,monospace);overflow-wrap:anywhere;white-space:pre-wrap;}
+#generation-summary {padding:16px;border:1px solid var(--line);border-radius:10px;margin-block:16px;}
+.generation-grid {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:20px;}
+.generation-grid section {min-width:0;}
+.generation-grid h3 {font-size:15px;margin-block:16px;}
+.generation-case {border:1px solid var(--line);border-radius:10px;padding:14px;margin-block:10px;overflow-wrap:anywhere;}
+.generation-case h4 {font:12px/1.5 var(--font-mono,monospace);margin:0;}
+.generation-case p {margin-block:10px;}
+.generation-result {font-weight:650;color:#354e25;}
+.generation-case small {font-size:11px;}
+#generation-file-select {width:100%;}
+#generation-source,#generation-evidence {max-height:460px;overflow:auto;white-space:pre;font-size:12px;line-height:1.65;background:#f4f5ef;border:1px solid var(--line);border-radius:10px;padding:14px;}
+.generation-evidence {margin-block:20px;}
+.generation-evidence summary {padding:12px;cursor:pointer;}
+#generations-dialog .dialog-actions {position:sticky;bottom:0;background:var(--surface);border-top:1px solid var(--line);padding:16px 24px;z-index:1;flex-wrap:wrap;}
+@media(max-width:700px){
+  .generation-grid {grid-template-columns:minmax(0,1fr);}
+  #generations-dialog > :not(.panel-title):not(.dialog-actions) {margin-inline:16px;}
+  #generations-dialog .dialog-actions {padding:12px 16px;gap:8px;}
+  #generations-dialog .dialog-actions button {flex:1 1 140px;}
+}

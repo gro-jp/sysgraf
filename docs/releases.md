@@ -10,7 +10,7 @@ Before merging a PR, fetch tags and run `python3 scripts/release_version.py`. Se
 
 ## Automated delivery
 
-CI runs Rust format/lint/tests, JS and release-counter tests, documentation checks, browser/accessibility scenarios, and package builds/smoke tests for Linux x86-64, macOS ARM64, and macOS Intel. The aggregate `Merge gate` requires all prerequisite jobs to succeed.
+CI runs Rust format/lint/tests, JS and release-counter tests, documentation checks, browser/accessibility scenarios, real-container generated-code red/green conformance, and package builds/smoke tests for Linux x86-64, macOS ARM64, and macOS Intel. The aggregate `Merge gate` requires all prerequisite jobs to succeed.
 
 After merge, main CI repeats the checks, builds release archives, computes SHA-256 checksums, verifies the next version against Cargo and CHANGELOG, and creates a GitHub release at that exact merged SHA. Release notes are extracted from the changelog. No long-lived release branch or direct main version commit is necessary.
 
@@ -22,4 +22,4 @@ If release creation fails before publishing, inspect the failed step and rerun o
 
 ## Packaging
 
-Archives contain the server, `sgf` CLI, native `sgf-model` worker, static interface, seed models, documentation, launchers, licenses and dependency notices. Personal `.sysgraf` state and credentials are excluded. Binaries are currently unsigned/not notarized; release notes and installation docs state this. The hosted sysgraf.com service has a separate deployment lifecycle and is not deployed by this workflow.
+Archives contain the server, `sgf` CLI, native `sgf-model` worker, static interface, seed models, documentation, the Rust/HARM generator image build context, launchers, licenses and dependency notices. Personal `.sysgraf` state and credentials are excluded. Binaries are currently unsigned/not notarized; release notes and installation docs state this. The hosted sysgraf.com service has a separate deployment lifecycle and is not deployed by this workflow.

@@ -71,6 +71,15 @@ pub const ACTIONS: &[&str] = &[
     "decision_open",
     "decisions_open",
     "decisions_close",
+    "generations_open",
+    "generations_close",
+    "generation_state",
+    "generation_select",
+    "generation_specification",
+    "generation_generate",
+    "generation_review",
+    "generation_download",
+    "generation_file",
     "specifications_open",
     "specifications_close",
     "specification_state",
@@ -94,7 +103,7 @@ pub fn catalog() -> Vec<Value> {
         if !name.starts_with("project_") {
             props["project"] = json!({"type":"string","description":"Project ID from project_list. Defaults to current scoped project or the example project."});
         }
-        tools.push(json!({"name":name,"description":description,"inputSchema":{"type":"object","properties":props,"required":required,"additionalProperties":false},"annotations":{"readOnlyHint":read,"destructiveHint":!read,"openWorldHint":matches!(name,"proposal_create"|"proposal_create_scoped"|"interview_start"|"interview_answer"|"interview_retry"|"specification_start"|"browser_specification_generate")}}));
+        tools.push(json!({"name":name,"description":description,"inputSchema":{"type":"object","properties":props,"required":required,"additionalProperties":false},"annotations":{"readOnlyHint":read,"destructiveHint":!read,"openWorldHint":matches!(name,"proposal_create"|"proposal_create_scoped"|"interview_start"|"interview_answer"|"interview_retry"|"specification_start"|"generation_start"|"browser_generation_generate"|"browser_specification_generate")}}));
     };
     add(
         "project_list",
@@ -314,6 +323,48 @@ pub fn catalog() -> Vec<Value> {
         "List connected browser tab IDs. Specify a client when multiple tabs are open.",
         json!({}),
         vec![],
+        true,
+    );
+    add(
+        "generation_start",
+        "Generate Rust/HARM code from a reviewed specification artifact using local Codex and an isolated container runtime. Poll generation_get; tests must fail before implementation and pass afterwards.",
+        json!({"specification":string,"artifact_hash":string,"generator":{"type":"string","enum":["rust-harm-v1"]}}),
+        vec!["specification", "artifact_hash", "generator"],
+        false,
+    );
+    add(
+        "generation_list",
+        "List this project's persistent code-generation jobs.",
+        json!({}),
+        vec![],
+        true,
+    );
+    add(
+        "generation_get",
+        "Read code-generation status and provenance without source or execution logs.",
+        json!({"id":string}),
+        vec!["id"],
+        true,
+    );
+    add(
+        "generation_bundle",
+        "Read captured reviewed specifications, generated files, and actual test execution evidence, including failed or interrupted jobs.",
+        json!({"id":string}),
+        vec!["id"],
+        true,
+    );
+    add(
+        "generation_review",
+        "Record review of the exact generated code and execution-evidence fingerprint. Does not execute or deploy code.",
+        json!({"id":string,"artifact_hash":string}),
+        vec!["id", "artifact_hash"],
+        false,
+    );
+    add(
+        "generation_export",
+        "Download a reviewed generation as a base64 TAR archive or JSON file bundle with provenance and actual test evidence.",
+        json!({"id":string,"artifact_hash":string,"format":{"type":"string","enum":["json","tar"]}}),
+        vec!["id", "artifact_hash", "format"],
         true,
     );
     add(
@@ -666,6 +717,36 @@ pub fn catalog() -> Vec<Value> {
                 vec![],
             ),
             "decisions_close" => ("Close project decision records.", vec![]),
+            "generations_open" => (
+                "Open this project's code-generation and review panel.",
+                vec![],
+            ),
+            "generations_close" => ("Close the code-generation panel.", vec![]),
+            "generation_state" => (
+                "Read code-generation panel state, source filenames and acceptance cases.",
+                vec![],
+            ),
+            "generation_select" => ("Select a generation job from generation_list.", vec!["id"]),
+            "generation_specification" => (
+                "Select a reviewed specification as input for generation.",
+                vec!["id"],
+            ),
+            "generation_generate" => (
+                "Generate code from the panel's reviewed specification with draft and offline protections.",
+                vec![],
+            ),
+            "generation_review" => (
+                "Review the code and evidence currently displayed by the panel.",
+                vec![],
+            ),
+            "generation_download" => (
+                "Download reviewed generated code; value is tar or json.",
+                vec!["value"],
+            ),
+            "generation_file" => (
+                "Display a generated source file; value is a path from generation_state.files.",
+                vec!["value"],
+            ),
             "specifications_open" => ("Open specification history and review panel.", vec![]),
             "specifications_close" => ("Close the specification panel.", vec![]),
             "specification_state" => (
@@ -702,6 +783,7 @@ pub fn catalog() -> Vec<Value> {
             "labels" | "tree_expand" => Some(json!(["true", "false"])),
             "zoom" => Some(json!(["in", "out"])),
             "specification_download" => Some(json!(["markdown", "json"])),
+            "generation_download" => Some(json!(["tar", "json"])),
             _ => None,
         };
         if let Some(values) = values {
@@ -721,6 +803,8 @@ pub fn catalog() -> Vec<Value> {
                     | "card_edit_state"
                     | "draft_get"
                     | "export"
+                    | "generation_state"
+                    | "generation_download"
                     | "specification_state"
                     | "specification_download"
             ),
@@ -831,7 +915,9 @@ async fn dispatch(app: &App, name: &str, mut args: Value) -> Result<Value> {
     validate(name, &args).map_err(|e| fail("invalid_arguments", e))?;
     let scoped = if let Some(project) = args.as_object_mut().unwrap().remove("project") {
         Some(projects::resolve(app, project.as_str().unwrap()).await?)
-    } else if name.starts_with("specification_") && projects::current_id(app).is_none() {
+    } else if (name.starts_with("specification_") || name.starts_with("generation_"))
+        && projects::current_id(app).is_none()
+    {
         Some(projects::resolve(app, "demo").await?)
     } else {
         None
@@ -839,6 +925,41 @@ async fn dispatch(app: &App, name: &str, mut args: Value) -> Result<Value> {
     let app = scoped.as_ref().unwrap_or(app);
     let string = |key: &str| args[key].as_str().unwrap_or("").to_string();
     match name {
+        "generation_start" => {
+            generation_jobs::start(
+                app,
+                generation_jobs::Input {
+                    specification: string("specification"),
+                    artifact_hash: string("artifact_hash"),
+                    generator: string("generator"),
+                },
+            )
+            .await
+        }
+        "generation_list" => generation_jobs::list(app).await,
+        "generation_get" => generation_jobs::get(app, &string("id")).await,
+        "generation_bundle" => generation_jobs::bundle(app, &string("id")).await,
+        "generation_review" => {
+            generation_jobs::review(
+                app,
+                &string("id"),
+                generation_jobs::ReviewInput {
+                    artifact_hash: string("artifact_hash"),
+                },
+            )
+            .await
+        }
+        "generation_export" => {
+            generation_jobs::export(
+                app,
+                &string("id"),
+                generation_jobs::ExportInput {
+                    artifact_hash: string("artifact_hash"),
+                    format: string("format"),
+                },
+            )
+            .await
+        }
         "specification_start" => {
             specification_jobs::start(
                 app,
@@ -1393,6 +1514,9 @@ mod tests {
             project_home: None,
             interview_jobs: Default::default(),
             specification_jobs: Default::default(),
+            generation_jobs: Default::default(),
+            generator: Default::default(),
+            generation_slot: Default::default(),
             refinement_actions: Default::default(),
             model_cache: Default::default(),
         }
@@ -1474,6 +1598,64 @@ mod tests {
         assert_eq!(
             proposal_records::get(&scoped, &id).await.unwrap().status,
             "discarded"
+        );
+    }
+
+    #[tokio::test]
+    async fn generation_tools_are_discoverable_and_dispatch_project_scoped_jobs() {
+        for (name, args, readonly) in [
+            (
+                "generation_start",
+                json!({"specification":"spec", "artifact_hash":"hash", "generator":"rust-harm-v1"}),
+                false,
+            ),
+            ("generation_list", json!({}), true),
+            ("generation_get", json!({"id":"job"}), true),
+            ("generation_bundle", json!({"id":"job"}), true),
+            (
+                "generation_review",
+                json!({"id":"job","artifact_hash":"hash"}),
+                false,
+            ),
+            (
+                "generation_export",
+                json!({"id":"job","artifact_hash":"hash","format":"tar"}),
+                true,
+            ),
+        ] {
+            let tool = catalog()
+                .into_iter()
+                .find(|tool| tool["name"] == name)
+                .expect("missing generation tool");
+            assert_eq!(tool["annotations"]["readOnlyHint"], readonly);
+            assert_eq!(
+                tool["annotations"]["openWorldHint"],
+                name == "generation_start"
+            );
+            assert!(validate(name, &args).is_ok());
+        }
+        assert!(validate("generation_start", &json!({})).is_err());
+        assert!(validate("generation_get", &json!({"id":42})).is_err());
+        let temp = tempfile::tempdir().unwrap();
+        let mut app = app();
+        app.root = temp.path().into();
+        tokio::fs::create_dir(app.root.join("models"))
+            .await
+            .unwrap();
+        assert_eq!(
+            dispatch(&app, "generation_list", json!({})).await.unwrap(),
+            json!({"generations":[]})
+        );
+        assert_eq!(
+            dispatch(
+                &app,
+                "generation_get",
+                json!({"id":Uuid::new_v4().to_string()})
+            )
+            .await
+            .unwrap_err()
+            .0,
+            StatusCode::NOT_FOUND
         );
     }
 

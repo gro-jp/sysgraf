@@ -61,6 +61,26 @@ jobs:
           path: |
             playwright-report/
             test-results/
+  generator:
+    name: Generated Rust/HARM red-green execution
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - uses: Swatinem/rust-cache@v2.9.3
+      - run: rustup show
+      - name: Prepare pinned generator runtime
+        run: docker build --tag sysgraf-generator-rust-harm:1.100.1-v1 generators/rust-harm
+      - name: Execute immutable acceptance tests in fresh containers
+        shell: bash
+        run: |
+          set -o pipefail
+          cargo test --locked --test generation_runtime real_runtime -- --ignored --nocapture 2>&1 | tee generator-runtime.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: generator-runtime-evidence
+          path: generator-runtime.log
   package:
     name: Package (${{ matrix.platform }})
     runs-on: ${{ matrix.runner }}
@@ -106,7 +126,7 @@ jobs:
   merge-gate:
     name: Merge gate
     if: always()
-    needs: [quality, browser, package]
+    needs: [quality, browser, generator, package]
     runs-on: ubuntu-24.04
     steps:
       - name: Require every check to succeed
@@ -114,7 +134,8 @@ jobs:
           QUALITY: ${{ needs.quality.result }}
           BROWSER: ${{ needs.browser.result }}
           PACKAGE: ${{ needs.package.result }}
-        run: test "$QUALITY" = success && test "$BROWSER" = success && test "$PACKAGE" = success
+          GENERATOR: ${{ needs.generator.result }}
+        run: test "$QUALITY" = success && test "$BROWSER" = success && test "$PACKAGE" = success && test "$GENERATOR" = success
   release:
     name: Publish sequential release
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
