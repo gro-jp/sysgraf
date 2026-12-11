@@ -75,7 +75,7 @@ Job states: `running → ready → applied`, or `running → failed`. Completed 
 
 The assistant opens with transform-only motion, preserving text opacity and contrast throughout the animation; reduced-motion preferences disable it.
 
-At mobile widths, the workspace heading occupies the full content width and its actions wrap below with a minimum 44-pixel height. The decorative eyebrow is omitted. Scenario selection and its add-step action share a row where space allows; the scenario label remains available to assistive technology. Full titles and descriptions are not truncated.
+At mobile widths, the workspace heading occupies the full content width and its actions wrap below with a minimum 44-pixel height. The decorative eyebrow is omitted. Scenario selection and its add-step action share a row where space allows; the scenario label remains available to assistive technology. Full titles and descriptions are not truncated. Mobile operation notices remove outer vertical spacing and paragraph margins while retaining full state/error text, scrollable overflow and 44-pixel controls.
 
 The graph uses positioned semantic buttons and SVG edges. Bounded-context filtering reduces visible elements; an all-context overview offsets groups to avoid overlap. This is not viewport virtualization. Pan/zoom are transient view state; saved node positions come from KCL. The outline uses a semantic table.
 
