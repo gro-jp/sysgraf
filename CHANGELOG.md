@@ -2,6 +2,10 @@
 
 Versions are sequential release numbers, not semantic-version compatibility promises. Each entry describes what users can do differently and what still needs work.
 
+## v0.0.31 — 2026-12-11
+
+- Reduce repeated source-position work when compiling long bilingual KCL lines while preserving diagnostic columns and authored source. Whole-project semantic evaluation and the existing 30-second deadline remain; this is not a guarantee for arbitrarily large projects.
+
 ## v0.0.30 — 2026-12-11
 
 - Keep shared scenario concepts visible when switching a focused use case from Swimlanes to Map, Outline, Tree or Cards. Repeated occurrences appear once in concept views, preserving selection, original ownership and explicit context/search filters.
