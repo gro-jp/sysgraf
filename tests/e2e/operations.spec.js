@@ -117,3 +117,33 @@ test('completed mobile operation notices leave space for the model and retain to
   }
   expect((await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21aa']).analyze()).violations).toEqual([]);
 });
+
+test('repeated completed model loads replace their notice without losing results or keyboard focus',async({page,request})=>{
+  await page.setViewportSize({width:390,height:844});
+  await page.goto('/workspace');await page.waitForFunction(()=>Boolean(window.sysgraf));
+  const panel=page.locator('#model-operations');
+  await expect(panel.locator('[role=status]')).toHaveText('Completed');
+  const original=await panel.locator('[data-operation-id]').getAttribute('data-operation-id');
+  let phase='running';
+  await page.route('**/api/projects/demo/tools/call',async route=>{
+    if(route.request().postDataJSON().name==='operation_list')return route.fulfill({json:{operations:[{id:'follow-up-load',tool:'workspace_get',status:phase,can_cancel:phase==='running'}]}});
+    await route.continue();
+  });
+  const latest=panel.locator('[data-operation-id="follow-up-load"]');
+  await expect(latest).toContainText('Working in the background');
+  await panel.locator(`[data-operation-id="${original}"] button`).focus();
+  phase='succeeded';
+  await expect(latest).toContainText('Completed');
+  await expect(panel.locator('[data-operation-id]')).toHaveCount(1);
+  await expect(panel).toBeFocused();
+  for(const locale of ['en','ja','en-ja','ja-en']){
+    await page.locator('#locale').selectOption(locale);
+    expect((await panel.boundingBox()).height).toBeLessThanOrEqual(56);
+    expect((await latest.getByRole('button').boundingBox()).height).toBeGreaterThanOrEqual(44);
+  }
+  const state=await page.evaluate(()=>window.sysgraf.call('browser_state'));
+  expect(state.operations.map(record=>record.id)).toEqual(['follow-up-load']);
+  const saved=await(await request.post('/api/projects/demo/tools/call',{data:{name:'operation_get',arguments:{id:original}}})).json();
+  expect(saved.status).toBe('succeeded');expect(saved.result.revision).toBeTruthy();
+  expect((await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21aa']).analyze()).violations).toEqual([]);
+});

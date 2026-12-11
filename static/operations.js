@@ -1,4 +1,4 @@
-import {runOperation,operationSummary} from './operation-client.js';
+import {runOperation,operationSummary,supersededLoadIds} from './operation-client.js';
 
 export function create({call,t,toast}) {
   const records=new Map(),dismissed=new Set();
@@ -24,6 +24,7 @@ export function create({call,t,toast}) {
     const signature=JSON.stringify([record.tool,record.status,record.can_cancel,record.error?.error]);
     if(records.get(record.id)?.signature===signature)return;
     records.set(record.id,{record,signature});
+    for(const id of supersededLoadIds([...records.values()].map(item=>item.record),record))records.delete(id);
     while(records.size>8){
       const finished=[...records].find(([,value])=>!['queued','running'].includes(value.record.status));
       if(!finished)break;
@@ -63,6 +64,7 @@ export function create({call,t,toast}) {
       panel.append(row);
       if(focused===record.id)(row.querySelector('button')||panel).focus();
     }
+    if(focused&&!records.has(focused)&&!panel.hidden)panel.focus();
   }
   async function sync(){
     try {
