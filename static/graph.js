@@ -12,10 +12,20 @@ export function visibleNodes(
   { context = "all", intent = "", search = "" } = {},
 ) {
   const q = search.toLocaleLowerCase().trim();
+  // A use case may reuse concepts owned by another intent. Membership comes
+  // from authored occurrences; ownership and source nodes remain unchanged.
+  const referenced = new Set();
+  if (intent) {
+    for (const scenario of Object.values(model.scenarios || {})) {
+      if (scenario.intent === intent) {
+        for (const step of Object.values(scenario.steps)) referenced.add(step.node);
+      }
+    }
+  }
   return Object.entries(model.nodes).filter(
     ([id, n]) =>
       (context === "all" || n.context === context) &&
-      (!intent || n.intent === intent || id === intent) &&
+      (!intent || n.intent === intent || id === intent || referenced.has(id)) &&
       (!q ||
         [
           id,

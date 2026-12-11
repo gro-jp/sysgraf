@@ -19,3 +19,7 @@ Validate intent, concept, occurrence and transition references before every save
 Cloning a node for each appearance creates false domain identities. Deriving every workflow from dependency ranks cannot distinguish repeated occurrences. Keeping scenario data only in browser layout would make it unavailable to exports, tests and other clients.
 
 The additive scenario map defaults to empty, so existing KCL compiles without source migration. The app-owned displayed contract changes with the application version. Map, Outline, Tree and Cards continue to show domain concepts; Swimlanes can show occurrences. Logical order is not elapsed time or a scheduling guarantee. Visual sequence editing and generated interactive wireframes remain separate work.
+
+## Projection clarification — 2026-12-11
+
+Selecting a scenario focuses its use case. Map, Outline, Tree, Cards and the dependency timeline must include the unique concepts that use case references through its scenarios, even when a concept has a different original intent. Apply explicit context/search filters afterward and retain original ownership in Tree. Do not copy concepts or rewrite their intent to make them visible.
