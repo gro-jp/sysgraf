@@ -49,3 +49,5 @@ ADRs record choices, alternatives, and consequences. Current mechanics belong in
 - [0026 — Indexed Unicode source positions](0026-indexed-unicode-source-positions.md)
 
 - [0027 — Explicit relationship commands](0027-relationship-commands.md)
+
+- [0028 — Scenario structure commands](0028-scenario-structure-commands.md)

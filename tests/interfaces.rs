@@ -218,3 +218,25 @@ fn interview_lifecycle_is_discoverable_through_every_automation_transport() {
     );
     assert!(sysgraf::automation::validate("interview_answer", &json!({"id":"session"})).is_err());
 }
+
+#[test]
+fn scenario_tools_enforce_bounded_whole_orders() {
+    let input = json!({"revision":"base","scenario":"journey","id":"extra","node":"portal","order":1,"description":{"en":"Again","ja":"再表示"}});
+    for order in [json!(1), json!(1.0), json!(100000)] {
+        let mut args = input.clone();
+        args["order"] = order;
+        assert!(sysgraf::automation::validate("scenario_step_create_preview", &args).is_ok());
+    }
+    for order in [
+        json!(0),
+        json!(-1),
+        json!(1.5),
+        json!(100001),
+        json!("1"),
+        json!(null),
+    ] {
+        let mut args = input.clone();
+        args["order"] = order;
+        assert!(sysgraf::automation::validate("scenario_step_create_save", &args).is_err());
+    }
+}

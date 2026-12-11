@@ -20,3 +20,8 @@ test('direct edit arrays validate nested paths, required values and item limits'
   assert.equal(validArguments(edit,[{path:['nodes','n'],value:{nested:[true,null,42]}}]),true);
   for(const value of [[],{},[{path:[],value:1}],[{path:[1],value:1}],[{path:['name']}],[{path:['name'],value:1,typo:true}],Array.from({length:101},()=>({path:['name'],value:1}))])assert.equal(validArguments(edit,value),false);
 });
+test('scenario orders accept bounded whole numbers and reject fractional or nonnumeric values',()=>{
+  const order={type:'integer',minimum:1,maximum:100000};
+  for(const value of [1,1.0,100000])assert.equal(validArguments(order,value),true);
+  for(const value of [0,-1,1.5,100001,NaN,Infinity,'1',null])assert.equal(validArguments(order,value),false);
+});

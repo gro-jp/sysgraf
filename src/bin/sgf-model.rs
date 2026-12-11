@@ -19,6 +19,9 @@ fn run() -> Result<(), String> {
     } else if mode.as_deref() == Some("--relationships") {
         let request = serde_json::from_slice(&input).map_err(|e| e.to_string())?;
         sysgraf::relationship_edits::apply(request)?
+    } else if mode.as_deref() == Some("--scenarios") {
+        let request = serde_json::from_slice(&input).map_err(|e| e.to_string())?;
+        sysgraf::scenario_edits::apply(request)?
     } else {
         let files: BTreeMap<String, String> =
             serde_json::from_slice(&input).map_err(|e| e.to_string())?;

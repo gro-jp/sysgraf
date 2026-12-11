@@ -15,6 +15,7 @@ export function create({state,t,label,storageSet,render,fitView}) {
     picker.replaceChildren(new Option(t('dependency_timeline'),''));
     for(const [id,scenario] of Object.entries(scenarios))picker.add(new Option(label(scenario.name),id));
     picker.value=state.scenario;picker.disabled=!Object.keys(scenarios).length;
+    document.querySelector('#scenario-add-step').disabled=!state.scenario||state.offline;
     document.querySelector('#scenario-help').textContent=state.scenario?t('scenario_timeline_help'):t('timeline_help');
   }};
 }

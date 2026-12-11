@@ -19,6 +19,10 @@ pub const ACTIONS: &[&str] = &[
     "relationship_edit_open",
     "relationship_create_open",
     "relationship_remove_open",
+    "step_create_open",
+    "step_remove_open",
+    "transition_create_open",
+    "transition_remove_open",
     "step_edit_open",
     "transition_edit_open",
     "card_edit_state",
@@ -176,6 +180,54 @@ pub fn catalog() -> Vec<Value> {
             "Remove exactly one domain relationship while retaining its concepts. Preview validates source and references without publication; save checks revision and backs up source. Ambiguous or computed ownership is rejected.",
             json!({"revision":string,"id":string}),
             vec!["revision", "id"],
+            read,
+        );
+    }
+    for (name, read) in [
+        ("scenario_step_create_preview", true),
+        ("scenario_step_create_save", false),
+    ] {
+        add(
+            name,
+            "Change one scenario occurrence or transition without changing shared concepts or inventing connections. Preview returns reviewed source; save validates, checks revision and backs up source. Computed or ambiguous ownership is rejected.",
+            json!({"revision":string,"scenario":string,"id":string,"node":string,"order":{"type":"integer","minimum":1,"maximum":100000},"description":{"type":"object","required":["en"],"additionalProperties":{"type":"string"}}}),
+            vec!["revision", "scenario", "id", "node", "order", "description"],
+            read,
+        );
+    }
+    for (name, read) in [
+        ("scenario_step_remove_preview", true),
+        ("scenario_step_remove_save", false),
+    ] {
+        add(
+            name,
+            "Remove an occurrence and its incident scenario transitions; preserve shared concepts and other occurrences. Preview returns reviewed source; save validates, checks revision and backs up source. Computed or ambiguous ownership is rejected.",
+            json!({"revision":string,"scenario":string,"id":string}),
+            vec!["revision", "scenario", "id"],
+            read,
+        );
+    }
+    for (name, read) in [
+        ("scenario_transition_create_preview", true),
+        ("scenario_transition_create_save", false),
+    ] {
+        add(
+            name,
+            "Change one scenario occurrence or transition without changing shared concepts or inventing connections. Preview returns reviewed source; save validates, checks revision and backs up source. Computed or ambiguous ownership is rejected.",
+            json!({"revision":string,"scenario":string,"id":string,"from":string,"to":string,"label":{"type":"object","required":["en"],"additionalProperties":{"type":"string"}}}),
+            vec!["revision", "scenario", "id", "from", "to", "label"],
+            read,
+        );
+    }
+    for (name, read) in [
+        ("scenario_transition_remove_preview", true),
+        ("scenario_transition_remove_save", false),
+    ] {
+        add(
+            name,
+            "Change one scenario occurrence or transition without changing shared concepts or inventing connections. Preview returns reviewed source; save validates, checks revision and backs up source. Computed or ambiguous ownership is rejected.",
+            json!({"revision":string,"scenario":string,"id":string}),
+            vec!["revision", "scenario", "id"],
             read,
         );
     }
@@ -409,6 +461,22 @@ pub fn catalog() -> Vec<Value> {
             "search" => (
                 "Filter visible nodes using text in value; empty string clears search.",
                 vec!["value"],
+            ),
+            "step_create_open" => (
+                "Add an occurrence of an existing domain concept. Scenario ID in id, concept ID in value. Shared card_edit tools inspect, validate and save.",
+                vec!["id", "value"],
+            ),
+            "step_remove_open" => (
+                "Review removal of an occurrence and its incident scenario transitions. Scenario ID in id, step ID in value. Shared domain concepts remain.",
+                vec!["id", "value"],
+            ),
+            "transition_create_open" => (
+                "Add a scenario connection. Scenario ID in id, starting step ID in value. Shared card_edit tools select endpoints and labels before review/save.",
+                vec!["id", "value"],
+            ),
+            "transition_remove_open" => (
+                "Review removal of a scenario connection. Scenario ID in id, transition ID in value. Shared card_edit tools validate/save; steps remain.",
+                vec!["id", "value"],
             ),
             "step_edit_open" => (
                 "Open a scenario occurrence editor. Scenario ID in id, step ID in value. Shared card_edit tools read/edit/validate/save the form.",
@@ -668,6 +736,7 @@ fn valid_value(schema: &Value, value: &Value) -> bool {
     let matches = |kind: &Value| match kind.as_str() {
         Some("string") => value.is_string(),
         Some("number") => value.is_number(),
+        Some("integer") => value.as_f64().is_some_and(|number| number.fract() == 0.0),
         Some("array") => value.is_array(),
         Some("null") => value.is_null(),
         Some("object") => value.is_object(),
@@ -681,6 +750,12 @@ fn valid_value(schema: &Value, value: &Value) -> bool {
         || schema["enum"]
             .as_array()
             .is_some_and(|items| !items.contains(value))
+    {
+        return false;
+    }
+    if let Some(number) = value.as_f64()
+        && (schema["minimum"].as_f64().is_some_and(|min| number < min)
+            || schema["maximum"].as_f64().is_some_and(|max| number > max))
     {
         return false;
     }
@@ -877,6 +952,66 @@ async fn dispatch(app: &App, name: &str, mut args: Value) -> Result<Value> {
         .0),
         "relationship_remove_save" => serde_json::to_value(
             relationship_actions::remove_save(
+                State(app.clone()),
+                Json(serde_json::from_value(args).map_err(io)?),
+            )
+            .await?
+            .0,
+        )
+        .map_err(io),
+        "scenario_step_create_preview" => Ok(scenario_actions::step_create_preview(
+            State(app.clone()),
+            Json(serde_json::from_value(args).map_err(io)?),
+        )
+        .await?
+        .0),
+        "scenario_step_create_save" => serde_json::to_value(
+            scenario_actions::step_create_save(
+                State(app.clone()),
+                Json(serde_json::from_value(args).map_err(io)?),
+            )
+            .await?
+            .0,
+        )
+        .map_err(io),
+        "scenario_step_remove_preview" => Ok(scenario_actions::step_remove_preview(
+            State(app.clone()),
+            Json(serde_json::from_value(args).map_err(io)?),
+        )
+        .await?
+        .0),
+        "scenario_step_remove_save" => serde_json::to_value(
+            scenario_actions::step_remove_save(
+                State(app.clone()),
+                Json(serde_json::from_value(args).map_err(io)?),
+            )
+            .await?
+            .0,
+        )
+        .map_err(io),
+        "scenario_transition_create_preview" => Ok(scenario_actions::transition_create_preview(
+            State(app.clone()),
+            Json(serde_json::from_value(args).map_err(io)?),
+        )
+        .await?
+        .0),
+        "scenario_transition_create_save" => serde_json::to_value(
+            scenario_actions::transition_create_save(
+                State(app.clone()),
+                Json(serde_json::from_value(args).map_err(io)?),
+            )
+            .await?
+            .0,
+        )
+        .map_err(io),
+        "scenario_transition_remove_preview" => Ok(scenario_actions::transition_remove_preview(
+            State(app.clone()),
+            Json(serde_json::from_value(args).map_err(io)?),
+        )
+        .await?
+        .0),
+        "scenario_transition_remove_save" => serde_json::to_value(
+            scenario_actions::transition_remove_save(
                 State(app.clone()),
                 Json(serde_json::from_value(args).map_err(io)?),
             )
