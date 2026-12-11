@@ -131,6 +131,34 @@ pub fn catalog() -> Vec<Value> {
         true,
     );
     add(
+        "operation_start",
+        "Run a model read, validation or save in a bounded background job. Choose the project here, not inside arguments. Poll operation_get; cancelling a running save is prohibited.",
+        json!({"tool":{"type":"string","enum":operations::TOOLS},"arguments":{"type":"object","additionalProperties":{}}}),
+        vec!["tool", "arguments"],
+        false,
+    );
+    add(
+        "operation_get",
+        "Read a background model operation, including its terminal result or original error. Results are bounded and retained until evicted or server restart.",
+        json!({"id":string}),
+        vec!["id"],
+        true,
+    );
+    add(
+        "operation_list",
+        "List retained background operations in this project without large result payloads.",
+        json!({}),
+        vec![],
+        true,
+    );
+    add(
+        "operation_cancel",
+        "Cancel a queued operation or running read/validation. A running save must complete through its atomic publication boundary.",
+        json!({"id":string}),
+        vec!["id"],
+        false,
+    );
+    add(
         "model_export",
         "Export the compiled model and authored KCL files without lossy conversion.",
         json!({}),
@@ -952,325 +980,347 @@ pub(crate) async fn call(
 ) -> Result<Json<Value>> {
     dispatch(&app, &input.name, input.arguments).await.map(Json)
 }
-async fn dispatch(app: &App, name: &str, mut args: Value) -> Result<Value> {
-    validate(name, &args).map_err(|e| fail("invalid_arguments", e))?;
-    if name == "preferences_get" {
-        return providers::preferences(app).await;
-    }
-    if name == "preferences_set" {
-        return providers::set_preferences(app, serde_json::from_value(args).map_err(io)?).await;
-    }
-    // Installed capabilities belong to the application, not a project workspace.
-    if name == "generation_profiles" {
-        return Ok(json!({"profiles":crate::generator_profiles::Registry::builtin().catalog()}));
-    }
-    let scoped = if let Some(project) = args.as_object_mut().unwrap().remove("project") {
-        Some(projects::resolve(app, project.as_str().unwrap()).await?)
-    } else if (name.starts_with("specification_") || name.starts_with("generation_"))
-        && projects::current_id(app).is_none()
-    {
-        Some(projects::resolve(app, "demo").await?)
-    } else {
-        None
-    };
-    let app = scoped.as_ref().unwrap_or(app);
-    let string = |key: &str| args[key].as_str().unwrap_or("").to_string();
-    match name {
-        "generation_start" => {
-            generation_jobs::start(
-                app,
-                generation_jobs::Input {
-                    specification: string("specification"),
-                    artifact_hash: string("artifact_hash"),
-                    generator: string("generator"),
-                },
-            )
-            .await
+pub(crate) fn dispatch<'a>(
+    app: &'a App,
+    name: &'a str,
+    mut args: Value,
+) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<Value>> + Send + 'a>> {
+    Box::pin(async move {
+        validate(name, &args).map_err(|e| fail("invalid_arguments", e))?;
+        if name == "preferences_get" {
+            return providers::preferences(app).await;
         }
-        "generation_list" => generation_jobs::list(app).await,
-        "generation_get" => generation_jobs::get(app, &string("id")).await,
-        "generation_bundle" => generation_jobs::bundle(app, &string("id")).await,
-        "generation_review" => {
-            generation_jobs::review(
-                app,
-                &string("id"),
-                generation_jobs::ReviewInput {
-                    artifact_hash: string("artifact_hash"),
-                },
-            )
-            .await
+        if name == "preferences_set" {
+            return providers::set_preferences(app, serde_json::from_value(args).map_err(io)?)
+                .await;
         }
-        "generation_export" => {
-            generation_jobs::export(
-                app,
-                &string("id"),
-                generation_jobs::ExportInput {
-                    artifact_hash: string("artifact_hash"),
-                    format: string("format"),
-                },
-            )
-            .await
+        // Installed capabilities belong to the application, not a project workspace.
+        if name == "generation_profiles" {
+            return Ok(
+                json!({"profiles":crate::generator_profiles::Registry::builtin().catalog()}),
+            );
         }
-        "specification_start" => {
-            specification_jobs::start(
-                app,
-                specification_jobs::Input {
-                    revision: string("revision"),
-                },
-            )
-            .await
-        }
-        "specification_list" => specification_jobs::list(app).await,
-        "specification_get" => specification_jobs::get(app, &string("id")).await,
-        "specification_bundle" => specification_jobs::bundle(app, &string("id")).await,
-        "specification_review" => {
-            specification_jobs::review(
-                app,
-                &string("id"),
-                specification_jobs::ReviewInput {
-                    artifact_hash: string("artifact_hash"),
-                },
-            )
-            .await
-        }
-        "specification_export" => {
-            specification_jobs::export(
-                app,
-                &string("id"),
-                specification_jobs::ExportInput {
-                    format: string("format"),
-                    locale: string("locale"),
-                },
-            )
-            .await
-        }
-        "decision_list" => Ok(json!({"decisions":decisions::list(app).await?})),
-        "decision_export" => decisions::export(app, &args).await,
-        "project_list" => Ok(json!({"projects":projects::list(app).await?})),
-        "project_create" => serde_json::to_value(
-            projects::create(app, serde_json::from_value(args).map_err(io)?).await?,
-        )
-        .map_err(io),
-        "interview_list" => Ok(json!({"interviews":interviews::list(app).await?})),
-        "interview_start" => serde_json::to_value(
-            interviews::start(
-                app,
-                serde_json::from_value(args).map_err(|e| fail("invalid_arguments", e))?,
-            )
-            .await?,
-        )
-        .map_err(io),
-        "interview_get" => {
-            serde_json::to_value(interviews::get(app, &string("id")).await?).map_err(io)
-        }
-        "interview_answer" => {
-            let id = string("id");
-            serde_json::to_value(
-                interviews::answer(
-                    app,
-                    &id,
-                    serde_json::from_value(args).map_err(|e| fail("invalid_arguments", e))?,
-                )
-                .await?,
-            )
-            .map_err(io)
-        }
-        "interview_retry" => {
-            let id = string("id");
-            serde_json::to_value(
-                interviews::retry(
-                    app,
-                    &id,
-                    serde_json::from_value(args).map_err(|e| fail("invalid_arguments", e))?,
-                )
-                .await?,
-            )
-            .map_err(io)
-        }
-        "interview_apply" => {
-            serde_json::to_value(interviews::apply(app, &string("id")).await?).map_err(io)
-        }
-        "workspace_get" | "model_export" => serde_json::to_value(snapshot(app).await?).map_err(io),
-        "model_preview" => Ok(preview(
-            State(app.clone()),
-            Json(serde_json::from_value(args).map_err(io)?),
-        )
-        .await?
-        .0),
-        "model_save" => {
-            serde_json::to_value(persist(app, serde_json::from_value(args).map_err(io)?).await?)
-                .map_err(io)
-        }
-        "relationship_create_preview" => Ok(relationship_actions::create_preview(
-            State(app.clone()),
-            Json(serde_json::from_value(args).map_err(io)?),
-        )
-        .await?
-        .0),
-        "relationship_create_save" => serde_json::to_value(
-            relationship_actions::create_save(
-                State(app.clone()),
-                Json(serde_json::from_value(args).map_err(io)?),
-            )
-            .await?
-            .0,
-        )
-        .map_err(io),
-        "relationship_remove_preview" => Ok(relationship_actions::remove_preview(
-            State(app.clone()),
-            Json(serde_json::from_value(args).map_err(io)?),
-        )
-        .await?
-        .0),
-        "relationship_remove_save" => serde_json::to_value(
-            relationship_actions::remove_save(
-                State(app.clone()),
-                Json(serde_json::from_value(args).map_err(io)?),
-            )
-            .await?
-            .0,
-        )
-        .map_err(io),
-        "scenario_step_create_preview" => Ok(scenario_actions::step_create_preview(
-            State(app.clone()),
-            Json(serde_json::from_value(args).map_err(io)?),
-        )
-        .await?
-        .0),
-        "scenario_step_create_save" => serde_json::to_value(
-            scenario_actions::step_create_save(
-                State(app.clone()),
-                Json(serde_json::from_value(args).map_err(io)?),
-            )
-            .await?
-            .0,
-        )
-        .map_err(io),
-        "scenario_step_remove_preview" => Ok(scenario_actions::step_remove_preview(
-            State(app.clone()),
-            Json(serde_json::from_value(args).map_err(io)?),
-        )
-        .await?
-        .0),
-        "scenario_step_remove_save" => serde_json::to_value(
-            scenario_actions::step_remove_save(
-                State(app.clone()),
-                Json(serde_json::from_value(args).map_err(io)?),
-            )
-            .await?
-            .0,
-        )
-        .map_err(io),
-        "scenario_transition_create_preview" => Ok(scenario_actions::transition_create_preview(
-            State(app.clone()),
-            Json(serde_json::from_value(args).map_err(io)?),
-        )
-        .await?
-        .0),
-        "scenario_transition_create_save" => serde_json::to_value(
-            scenario_actions::transition_create_save(
-                State(app.clone()),
-                Json(serde_json::from_value(args).map_err(io)?),
-            )
-            .await?
-            .0,
-        )
-        .map_err(io),
-        "scenario_transition_remove_preview" => Ok(scenario_actions::transition_remove_preview(
-            State(app.clone()),
-            Json(serde_json::from_value(args).map_err(io)?),
-        )
-        .await?
-        .0),
-        "scenario_transition_remove_save" => serde_json::to_value(
-            scenario_actions::transition_remove_save(
-                State(app.clone()),
-                Json(serde_json::from_value(args).map_err(io)?),
-            )
-            .await?
-            .0,
-        )
-        .map_err(io),
-        "model_edits_preview" => Ok(direct_edits::preview(
-            State(app.clone()),
-            Json(serde_json::from_value(args).map_err(io)?),
-        )
-        .await?
-        .0),
-        "model_edits_save" => serde_json::to_value(
-            direct_edits::persist(app, serde_json::from_value(args).map_err(io)?).await?,
-        )
-        .map_err(io),
-        "model_changes_preview" => Ok(preview_changes(
-            State(app.clone()),
-            Json(serde_json::from_value(args).map_err(io)?),
-        )
-        .await?
-        .0),
-        "model_changes_save" => serde_json::to_value(
-            persist_changes(app, serde_json::from_value(args).map_err(io)?).await?,
-        )
-        .map_err(io),
-        "scope_preview" => Ok(scope_preview(
-            State(app.clone()),
-            Json(serde_json::from_value(args).map_err(io)?),
-        )
-        .await?
-        .0),
-        "proposal_create_scoped" => Ok(proposals::create(
-            State(app.clone()),
-            Json(serde_json::from_value(args).map_err(io)?),
-        )
-        .await?
-        .0),
-        "proposal_create" => Ok(chat(
-            State(app.clone()),
-            Json(serde_json::from_value(args).map_err(io)?),
-        )
-        .await?
-        .0),
-        "proposal_get" => {
-            serde_json::to_value(job(State(app.clone()), Path(string("id"))).await?.0).map_err(io)
-        }
-        "proposal_apply" => {
-            serde_json::to_value(accept(State(app.clone()), Path(string("id"))).await?.0)
-                .map_err(io)
-        }
-        "proposal_discard" => {
-            let _ = refinements::discard(State(app.clone()), Path(string("id"))).await?;
-            Ok(json!({"status":"discarded"}))
-        }
-        "refinement_create" => {
-            serde_json::to_value(refinements::create(State(app.clone())).await?.0).map_err(io)
-        }
-        "refinement_list" => Ok(refinements::list(State(app.clone())).await?.0),
-        "refinement_get" => serde_json::to_value(
-            refinements::get(State(app.clone()), Path(string("id")))
-                .await?
-                .0,
-        )
-        .map_err(io),
-        "history_list" => Ok(history(State(app.clone())).await?.0),
-        "history_get" => serde_json::to_value(
-            historical(State(app.clone()), Path(string("revision")))
-                .await?
-                .0,
-        )
-        .map_err(io),
-        "browser_list" => {
-            let mut bridge = app.bridge.lock().await;
-            bridge.prune();
-            Ok(
-                json!({"browsers":bridge.clients.iter().filter(|(_,c)|c.in_project(app)).map(|(id,c)|json!({"id":id,"project":c.project,"state":c.state})).collect::<Vec<_>>()}),
-            )
-        }
-        _ => {
-            if name != "browser_control" {
-                args["action"] = json!(name.strip_prefix("browser_").unwrap());
+        let scoped = if let Some(project) = args.as_object_mut().unwrap().remove("project") {
+            Some(projects::resolve(app, project.as_str().unwrap()).await?)
+        } else if (name.starts_with("specification_") || name.starts_with("generation_"))
+            && projects::current_id(app).is_none()
+        {
+            Some(projects::resolve(app, "demo").await?)
+        } else {
+            None
+        };
+        let app = scoped.as_ref().unwrap_or(app);
+        let string = |key: &str| args[key].as_str().unwrap_or("").to_string();
+        match name {
+            "operation_start" => {
+                operations::start(app, string("tool"), args["arguments"].clone()).await
             }
-            browser_call(app, args).await
+            "operation_get" => operations::get(app, &string("id")).await,
+            "operation_cancel" => operations::cancel(app, &string("id")).await,
+            "operation_list" => Ok(operations::list(app).await),
+            "generation_start" => {
+                generation_jobs::start(
+                    app,
+                    generation_jobs::Input {
+                        specification: string("specification"),
+                        artifact_hash: string("artifact_hash"),
+                        generator: string("generator"),
+                    },
+                )
+                .await
+            }
+            "generation_list" => generation_jobs::list(app).await,
+            "generation_get" => generation_jobs::get(app, &string("id")).await,
+            "generation_bundle" => generation_jobs::bundle(app, &string("id")).await,
+            "generation_review" => {
+                generation_jobs::review(
+                    app,
+                    &string("id"),
+                    generation_jobs::ReviewInput {
+                        artifact_hash: string("artifact_hash"),
+                    },
+                )
+                .await
+            }
+            "generation_export" => {
+                generation_jobs::export(
+                    app,
+                    &string("id"),
+                    generation_jobs::ExportInput {
+                        artifact_hash: string("artifact_hash"),
+                        format: string("format"),
+                    },
+                )
+                .await
+            }
+            "specification_start" => {
+                specification_jobs::start(
+                    app,
+                    specification_jobs::Input {
+                        revision: string("revision"),
+                    },
+                )
+                .await
+            }
+            "specification_list" => specification_jobs::list(app).await,
+            "specification_get" => specification_jobs::get(app, &string("id")).await,
+            "specification_bundle" => specification_jobs::bundle(app, &string("id")).await,
+            "specification_review" => {
+                specification_jobs::review(
+                    app,
+                    &string("id"),
+                    specification_jobs::ReviewInput {
+                        artifact_hash: string("artifact_hash"),
+                    },
+                )
+                .await
+            }
+            "specification_export" => {
+                specification_jobs::export(
+                    app,
+                    &string("id"),
+                    specification_jobs::ExportInput {
+                        format: string("format"),
+                        locale: string("locale"),
+                    },
+                )
+                .await
+            }
+            "decision_list" => Ok(json!({"decisions":decisions::list(app).await?})),
+            "decision_export" => decisions::export(app, &args).await,
+            "project_list" => Ok(json!({"projects":projects::list(app).await?})),
+            "project_create" => serde_json::to_value(
+                projects::create(app, serde_json::from_value(args).map_err(io)?).await?,
+            )
+            .map_err(io),
+            "interview_list" => Ok(json!({"interviews":interviews::list(app).await?})),
+            "interview_start" => serde_json::to_value(
+                interviews::start(
+                    app,
+                    serde_json::from_value(args).map_err(|e| fail("invalid_arguments", e))?,
+                )
+                .await?,
+            )
+            .map_err(io),
+            "interview_get" => {
+                serde_json::to_value(interviews::get(app, &string("id")).await?).map_err(io)
+            }
+            "interview_answer" => {
+                let id = string("id");
+                serde_json::to_value(
+                    interviews::answer(
+                        app,
+                        &id,
+                        serde_json::from_value(args).map_err(|e| fail("invalid_arguments", e))?,
+                    )
+                    .await?,
+                )
+                .map_err(io)
+            }
+            "interview_retry" => {
+                let id = string("id");
+                serde_json::to_value(
+                    interviews::retry(
+                        app,
+                        &id,
+                        serde_json::from_value(args).map_err(|e| fail("invalid_arguments", e))?,
+                    )
+                    .await?,
+                )
+                .map_err(io)
+            }
+            "interview_apply" => {
+                serde_json::to_value(interviews::apply(app, &string("id")).await?).map_err(io)
+            }
+            "workspace_get" | "model_export" => {
+                serde_json::to_value(snapshot(app).await?).map_err(io)
+            }
+            "model_preview" => Ok(preview(
+                State(app.clone()),
+                Json(serde_json::from_value(args).map_err(io)?),
+            )
+            .await?
+            .0),
+            "model_save" => {
+                serde_json::to_value(persist(app, serde_json::from_value(args).map_err(io)?).await?)
+                    .map_err(io)
+            }
+            "relationship_create_preview" => Ok(relationship_actions::create_preview(
+                State(app.clone()),
+                Json(serde_json::from_value(args).map_err(io)?),
+            )
+            .await?
+            .0),
+            "relationship_create_save" => serde_json::to_value(
+                relationship_actions::create_save(
+                    State(app.clone()),
+                    Json(serde_json::from_value(args).map_err(io)?),
+                )
+                .await?
+                .0,
+            )
+            .map_err(io),
+            "relationship_remove_preview" => Ok(relationship_actions::remove_preview(
+                State(app.clone()),
+                Json(serde_json::from_value(args).map_err(io)?),
+            )
+            .await?
+            .0),
+            "relationship_remove_save" => serde_json::to_value(
+                relationship_actions::remove_save(
+                    State(app.clone()),
+                    Json(serde_json::from_value(args).map_err(io)?),
+                )
+                .await?
+                .0,
+            )
+            .map_err(io),
+            "scenario_step_create_preview" => Ok(scenario_actions::step_create_preview(
+                State(app.clone()),
+                Json(serde_json::from_value(args).map_err(io)?),
+            )
+            .await?
+            .0),
+            "scenario_step_create_save" => serde_json::to_value(
+                scenario_actions::step_create_save(
+                    State(app.clone()),
+                    Json(serde_json::from_value(args).map_err(io)?),
+                )
+                .await?
+                .0,
+            )
+            .map_err(io),
+            "scenario_step_remove_preview" => Ok(scenario_actions::step_remove_preview(
+                State(app.clone()),
+                Json(serde_json::from_value(args).map_err(io)?),
+            )
+            .await?
+            .0),
+            "scenario_step_remove_save" => serde_json::to_value(
+                scenario_actions::step_remove_save(
+                    State(app.clone()),
+                    Json(serde_json::from_value(args).map_err(io)?),
+                )
+                .await?
+                .0,
+            )
+            .map_err(io),
+            "scenario_transition_create_preview" => {
+                Ok(scenario_actions::transition_create_preview(
+                    State(app.clone()),
+                    Json(serde_json::from_value(args).map_err(io)?),
+                )
+                .await?
+                .0)
+            }
+            "scenario_transition_create_save" => serde_json::to_value(
+                scenario_actions::transition_create_save(
+                    State(app.clone()),
+                    Json(serde_json::from_value(args).map_err(io)?),
+                )
+                .await?
+                .0,
+            )
+            .map_err(io),
+            "scenario_transition_remove_preview" => {
+                Ok(scenario_actions::transition_remove_preview(
+                    State(app.clone()),
+                    Json(serde_json::from_value(args).map_err(io)?),
+                )
+                .await?
+                .0)
+            }
+            "scenario_transition_remove_save" => serde_json::to_value(
+                scenario_actions::transition_remove_save(
+                    State(app.clone()),
+                    Json(serde_json::from_value(args).map_err(io)?),
+                )
+                .await?
+                .0,
+            )
+            .map_err(io),
+            "model_edits_preview" => Ok(direct_edits::preview(
+                State(app.clone()),
+                Json(serde_json::from_value(args).map_err(io)?),
+            )
+            .await?
+            .0),
+            "model_edits_save" => serde_json::to_value(
+                direct_edits::persist(app, serde_json::from_value(args).map_err(io)?).await?,
+            )
+            .map_err(io),
+            "model_changes_preview" => Ok(preview_changes(
+                State(app.clone()),
+                Json(serde_json::from_value(args).map_err(io)?),
+            )
+            .await?
+            .0),
+            "model_changes_save" => serde_json::to_value(
+                persist_changes(app, serde_json::from_value(args).map_err(io)?).await?,
+            )
+            .map_err(io),
+            "scope_preview" => Ok(scope_preview(
+                State(app.clone()),
+                Json(serde_json::from_value(args).map_err(io)?),
+            )
+            .await?
+            .0),
+            "proposal_create_scoped" => Ok(proposals::create(
+                State(app.clone()),
+                Json(serde_json::from_value(args).map_err(io)?),
+            )
+            .await?
+            .0),
+            "proposal_create" => Ok(chat(
+                State(app.clone()),
+                Json(serde_json::from_value(args).map_err(io)?),
+            )
+            .await?
+            .0),
+            "proposal_get" => {
+                serde_json::to_value(job(State(app.clone()), Path(string("id"))).await?.0)
+                    .map_err(io)
+            }
+            "proposal_apply" => {
+                serde_json::to_value(accept(State(app.clone()), Path(string("id"))).await?.0)
+                    .map_err(io)
+            }
+            "proposal_discard" => {
+                let _ = refinements::discard(State(app.clone()), Path(string("id"))).await?;
+                Ok(json!({"status":"discarded"}))
+            }
+            "refinement_create" => {
+                serde_json::to_value(refinements::create(State(app.clone())).await?.0).map_err(io)
+            }
+            "refinement_list" => Ok(refinements::list(State(app.clone())).await?.0),
+            "refinement_get" => serde_json::to_value(
+                refinements::get(State(app.clone()), Path(string("id")))
+                    .await?
+                    .0,
+            )
+            .map_err(io),
+            "history_list" => Ok(history(State(app.clone())).await?.0),
+            "history_get" => serde_json::to_value(
+                historical(State(app.clone()), Path(string("revision")))
+                    .await?
+                    .0,
+            )
+            .map_err(io),
+            "browser_list" => {
+                let mut bridge = app.bridge.lock().await;
+                bridge.prune();
+                Ok(
+                    json!({"browsers":bridge.clients.iter().filter(|(_,c)|c.in_project(app)).map(|(id,c)|json!({"id":id,"project":c.project,"state":c.state})).collect::<Vec<_>>()}),
+                )
+            }
+            _ => {
+                if name != "browser_control" {
+                    args["action"] = json!(name.strip_prefix("browser_").unwrap());
+                }
+                browser_call(app, args).await
+            }
         }
-    }
+    })
 }
 
 #[derive(Default)]
@@ -1478,6 +1528,44 @@ impl Client {
             object.entry("project").or_insert(json!(project));
         }
         validate(name, &args)?;
+        if operations::TOOLS.contains(&name) {
+            let project = args.as_object_mut().unwrap().remove("project");
+            let mut input = json!({"tool":name,"arguments":args});
+            if let Some(project) = &project {
+                input["project"] = project.clone();
+            }
+            let mut record = self.request("operation_start", input).await?;
+            loop {
+                match record["status"].as_str() {
+                    Some("succeeded") => {
+                        return record
+                            .get("result")
+                            .cloned()
+                            .ok_or_else(|| "Operation returned no result".into());
+                    }
+                    Some("failed") => return Err(record["error"].to_string()),
+                    Some("cancelled") => {
+                        return Err(json!({"error":"operation_cancelled","detail":""}).to_string());
+                    }
+                    Some("queued" | "running") => {}
+                    _ => return Err("Invalid background operation response".into()),
+                }
+                let id = record["id"]
+                    .as_str()
+                    .ok_or("Operation returned no ID")?
+                    .to_string();
+                tokio::time::sleep(Duration::from_millis(250)).await;
+                let mut input = json!({"id":id});
+                if let Some(project) = &project {
+                    input["project"] = project.clone();
+                }
+                record = self.request("operation_get", input).await
+                    .map_err(|e| format!("{e}. Operation {id} may still be running; inspect operation_get before retrying."))?;
+            }
+        }
+        self.request(name, args).await
+    }
+    async fn request(&self, name: &str, args: Value) -> std::result::Result<Value, String> {
         let response = self
             .http
             .post(format!("{}/api/tools/call", self.base))
@@ -1571,6 +1659,8 @@ mod tests {
             generation_slot: Default::default(),
             refinement_actions: Default::default(),
             model_cache: Default::default(),
+            operations: Default::default(),
+            model_timeout: Duration::from_secs(30),
             assistant: Default::default(),
         }
     }

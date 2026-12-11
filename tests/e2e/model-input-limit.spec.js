@@ -6,7 +6,11 @@ test('evaluation size errors are localized and preserve the editable draft and s
   const before=await (await request.get(url)).json();
   await page.goto(`/projects/${project.id}`);
   await page.waitForFunction(()=>Boolean(window.sysgraf));
-  await page.route('**/preview',route=>route.fulfill({status:422,contentType:'application/json',body:JSON.stringify({error:'model_input_limit',detail:''})}));
+  await page.route('**/tools/call',route=>{
+    const input=route.request().postDataJSON();
+    if(input.name==='operation_start'&&input.arguments.tool.endsWith('_preview'))return route.fulfill({json:{id:'size-fixture',tool:input.arguments.tool,status:'failed',can_cancel:false,error:{error:'model_input_limit',detail:'',status:422}}});
+    return route.continue();
+  });
   const draft='model: Project {}\n# Keep this draft';
   for (const [locale,message] of [['en','evaluation input exceeds 16 MiB'],['ja','評価入力が 16 MiB を超えています']]) {
     await page.locator('#locale').selectOption(locale);

@@ -184,3 +184,16 @@ Screen sketches use the same edit operations. For example, `["nodes", "board", "
 Pass optional `engine` to `proposal_create_scoped`, `interview_start`, `interview_answer`, or `interview_retry`. Omission keeps an existing discussion/interview's recorded engine, otherwise it uses the preference. A new choice applies to future calls; historical turns retain their original attribution. Specification and code-generation jobs capture the default before queuing.
 
 `browser_preferences_open` and `browser_preferences_close` control the dialog. `browser_assistant_engine` takes `value` with an engine ID and changes only the current browser session. `browser_state` reports `assistantEngine`, `preferredEngine`, and `preferencesOpen`. Use `preferences_set` for revision-checked saves through CLI/MCP/WebMCP.
+
+## Background model operations
+
+The CLI/MCP client waits for model reads, previews and saves through the shared operation queue. The returned success value and revision/conflict semantics are unchanged. To start work without waiting, inspect it later, or cancel a validation explicitly:
+
+```sh
+./sgf --project PROJECT_ID operation_start --json '{"tool":"workspace_get","arguments":{}}'
+./sgf --project PROJECT_ID operation_list
+./sgf --project PROJECT_ID operation_get --json '{"id":"OPERATION_ID"}'
+./sgf --project PROJECT_ID operation_cancel --json '{"id":"OPERATION_ID"}'
+```
+
+Choose the project on the outer operation request. Nested project overrides are rejected. `operation_start` publishes the exact supported tool enum in the catalog; provider and browser actions are not recursively queued. Running saves cannot be cancelled. A disconnected client does not stop a save or automatically retry it. Check the operation and current model before retrying. Results are bounded, evictable and cleared by server restart; this is not durable job history.

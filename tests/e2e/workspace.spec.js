@@ -262,8 +262,9 @@ test("assistant and source dialogs pass automated accessibility checks in Japane
 test("source actions wait for workspace readiness after reload", async ({
   page,
 }) => {
-  await page.route("**/api/**/workspace", async (route) => {
-    await new Promise((resolve) => setTimeout(resolve, 900));
+  await page.route("**/api/**/tools/call", async (route) => {
+    const input=route.request().postDataJSON();
+    if(input.name==='operation_start' && input.arguments.tool==='workspace_get')await new Promise((resolve) => setTimeout(resolve, 900));
     await route.continue();
   });
   await page.reload({ waitUntil: "domcontentloaded" });
@@ -316,11 +317,14 @@ test("bilingual meeting views show both languages side by side in the chosen ord
 });
 
 test('bilingual cards identify missing translations instead of duplicating English', async ({page}) => {
-  await page.route('**/api/**/workspace', async route => {
+  await page.route('**/api/**/tools/call', async route => {
+    if(route.request().postDataJSON().name!=='operation_get')return route.continue();
     const response=await route.fetch();
     const data=await response.json();
-    data.model.nodes.patient.name={en:'Patient'};
-    data.model.nodes.patient.description={en:'English description only.'};
+    if(data.result?.model?.nodes?.patient){
+      data.result.model.nodes.patient.name={en:'Patient'};
+      data.result.model.nodes.patient.description={en:'English description only.'};
+    }
     await route.fulfill({response,json:data});
   });
   await page.reload();

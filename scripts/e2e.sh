@@ -25,8 +25,8 @@ cargo build --bins --locked
 server_pid=$!
 ready=0
 for i in $(seq 1 60); do
-  if curl -fsS "$BASE_URL/api/workspace" >/dev/null; then ready=1; break; fi
   if ! kill -0 "$server_pid" 2>/dev/null; then cat "$test_root/server.log"; exit 1; fi
+  if grep -Fq "SysGraf is ready at $BASE_URL" "$test_root/server.log" && curl -fsS "$BASE_URL/api/workspace" >/dev/null; then ready=1; break; fi
   sleep 1
 done
 if [ "$ready" -ne 1 ]; then cat "$test_root/server.log"; exit 1; fi

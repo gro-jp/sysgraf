@@ -57,6 +57,7 @@ let graph,
   generations,
   toastTimer,
   running = false;
+let operations;
 export function toast(message) {
   $("#toast").textContent = message;
   $("#toast").hidden = false;
@@ -64,6 +65,17 @@ export function toast(message) {
   toastTimer = setTimeout(() => ($("#toast").hidden = true), 6500);
 }
 export async function api(path, body) {
+  const {operationFor}=await import('./operation-routes.js');
+  const operation=operationFor(path,body);
+  if(operation){
+    operations ??= import('./operations.js').then(module=>module.create({
+      call:(name,args)=>rawApi('/api/tools/call',{name,arguments:args}),t,toast,
+    }));
+    return (await operations).run(operation);
+  }
+  return rawApi(path,body);
+}
+async function rawApi(path, body) {
   let response;
   try {
     response = await fetch(apiPath(path), {
@@ -772,6 +784,12 @@ async function start() {
       $("#search").focus();
     }
   });
+  const cached = storageGet("sysgraf.snapshot");
+  if(cached) {
+    setSnapshot(cached);
+    for(const id of ["open-source","new-module","export"]) $("#"+id).disabled=true;
+    $(".workspace").setAttribute("aria-busy","true");
+  }
   try {
     setSnapshot(await api("/api/workspace"));
   } catch (error) {

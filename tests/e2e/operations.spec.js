@@ -1,0 +1,77 @@
+import {test,expect} from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
+
+test('validation cancellation stays reachable inside the source dialog and retains keyboard focus',async({page})=>{
+  await page.goto('/workspace');await page.waitForFunction(()=>Boolean(window.sysgraf));
+  let phase='queued';
+  await page.route('**/api/projects/demo/tools/call',async route=>{
+    const input=route.request().postDataJSON();
+    if(input.name==='operation_start'&&input.arguments.tool.endsWith('_preview'))return route.fulfill({json:{id:'modal-validation',tool:input.arguments.tool,status:'queued',can_cancel:true}});
+    if(input.arguments.id==='modal-validation'){
+      if(input.name==='operation_cancel')phase='cancelled';
+      return route.fulfill({json:{id:'modal-validation',tool:'model_changes_preview',status:phase,can_cancel:phase!=='cancelled'}});
+    }
+    await route.continue();
+  });
+  await page.locator('#open-source').click();
+  await page.locator('#kcl-editor').fill((await page.locator('#kcl-editor').inputValue())+'\n# cancellation fixture');
+  await page.locator('#validate-source').click();
+  const row=page.locator('#source-dialog #model-operations [data-operation-id="modal-validation"]');
+  await expect(row).toBeVisible();
+  const cancel=row.getByRole('button',{name:'Cancel',exact:true});
+  await cancel.focus();phase='running';
+  await expect(row).toContainText('Working in the background');
+  await expect(cancel).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(row).toContainText('Cancelled');
+  await expect(page.locator('#validate-source')).toBeEnabled();
+});
+
+test('WebMCP model calls use one project-scoped background operation',async({page,request})=>{
+  const snapshot=await(await request.get('/api/workspace')).json();
+  await page.goto('/workspace');await page.waitForFunction(()=>Boolean(window.sysgraf));
+  const submitted=[];
+  await page.route('**/api/projects/demo/tools/call',async route=>{
+    submitted.push(route.request().postDataJSON());await route.continue();
+  });
+  const result=await page.evaluate(()=>window.sysgraf.call('workspace_get',{project:'demo'}));
+  expect(result.revision).toBe(snapshot.revision);
+  const starts=submitted.filter(input=>input.name==='operation_start');
+  expect(starts).toHaveLength(1);
+  expect(starts[0].arguments).toEqual({project:'demo',tool:'workspace_get',arguments:{}});
+  expect(submitted.some(input=>input.name==='workspace_get')).toBe(false);
+});
+
+test('background validation keeps the cached model visible and can be cancelled',async({page,request})=>{
+  const snapshot=await(await request.get('/api/workspace')).json();
+  await page.addInitScript(value=>localStorage.setItem('sysgraf.project.demo.snapshot',JSON.stringify(value)),snapshot);
+  let cancelled=false,starts=0;
+  await page.route('**/api/projects/demo/tools/call',async route=>{
+    const input=route.request().postDataJSON();
+    if(input.name==='operation_start'&&input.arguments.tool==='workspace_get'){
+      starts++;return route.fulfill({json:{id:'pending-model',tool:'workspace_get',status:'queued',can_cancel:true}});
+    }
+    if(input.name==='operation_get')return route.fulfill({json:{id:'pending-model',tool:'workspace_get',status:cancelled?'cancelled':'running',can_cancel:!cancelled}});
+    if(input.name==='operation_cancel'){cancelled=true;return route.fulfill({json:{id:'pending-model',tool:'workspace_get',status:'cancelled',can_cancel:false}});}
+    if(input.name==='operation_list')return route.fulfill({json:{operations:[]}});
+    await route.continue();
+  });
+  await page.goto('/workspace');
+  await expect(page.locator('#model-operations')).toBeVisible();
+  await expect(page.locator('#workspace-name')).toHaveText(snapshot.model.name.en);
+  await expect(page.locator('#model-operations')).toContainText('Validating model');
+  for(const locale of ['ja','en-ja','ja-en','en']) {
+    await page.locator('#locale').selectOption(locale);
+    const japanese=locale.startsWith('ja');
+    await expect(page.locator('#model-operations')).toContainText(japanese?'モデルを検証中':'Validating model');
+    await expect(page.locator('#model-operations').getByRole('button',{name:japanese?'キャンセル':'Cancel',exact:true})).toBeVisible();
+  }
+  await page.setViewportSize({width:390,height:844});
+  const cancel=page.locator('#model-operations button').filter({hasText:'Cancel'});
+  expect((await cancel.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  await cancel.click();
+  await expect(page.locator('#model-operations')).toContainText('Cancelled');
+  expect(starts).toBe(1);
+  expect(cancelled).toBe(true);
+  expect((await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21aa']).analyze()).violations).toEqual([]);
+});

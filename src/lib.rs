@@ -12,6 +12,7 @@ mod direct_edits;
 mod interviews;
 pub mod model;
 mod model_cache;
+mod operations;
 mod projects;
 mod proposal_records;
 mod proposals;
@@ -76,6 +77,8 @@ struct App {
     generation_slot: Arc<Mutex<()>>,
     refinement_actions: Arc<Mutex<()>>,
     model_cache: model_cache::Cache,
+    operations: operations::Registry,
+    model_timeout: Duration,
     assistant: providers::Configuration,
 }
 #[derive(Clone, Serialize)]
@@ -221,7 +224,7 @@ async fn run_model_worker(app: &App, input: Vec<u8>, mode: Option<&str>) -> Resu
             .map_err(io)?;
         child.wait_with_output().await.map_err(io)
     };
-    let output = tokio::time::timeout(Duration::from_secs(30), evaluation)
+    let output = tokio::time::timeout(app.model_timeout, evaluation)
         .await
         .map_err(|_| fail("validation_timeout", ""))??;
     if !output.status.success() {
@@ -831,6 +834,8 @@ pub async fn run() {
         generation_slot: Default::default(),
         refinement_actions: Default::default(),
         model_cache: Default::default(),
+        operations: Default::default(),
+        model_timeout: Duration::from_secs(30),
         assistant: Default::default(),
     };
     if let Err(e) = snapshot(&app).await {
@@ -867,6 +872,8 @@ mod tests {
             generation_slot: Default::default(),
             refinement_actions: Default::default(),
             model_cache: Default::default(),
+            operations: Default::default(),
+            model_timeout: Duration::from_secs(30),
             assistant: Default::default(),
         }
     }
@@ -1046,6 +1053,8 @@ mod contract_tests {
             generation_slot: Default::default(),
             refinement_actions: Default::default(),
             model_cache: Default::default(),
+            operations: Default::default(),
+            model_timeout: Duration::from_secs(30),
             assistant: Default::default(),
         };
         tokio::fs::create_dir(app.root.join("models"))
