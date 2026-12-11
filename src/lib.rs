@@ -7,6 +7,8 @@ pub mod generator_profiles;
 pub mod providers;
 
 mod behaviors;
+mod concept_actions;
+pub mod concept_edits;
 mod decisions;
 mod direct_edits;
 mod interviews;
@@ -684,6 +686,14 @@ fn router(app: App) -> Router {
         .route("/api/preview", post(preview))
         .route("/api/save", post(save))
         .route(
+            "/api/concepts/create/preview",
+            post(concept_actions::create_preview),
+        )
+        .route(
+            "/api/concepts/create/save",
+            post(concept_actions::create_save),
+        )
+        .route(
             "/api/relationships/create/preview",
             post(relationship_actions::create_preview),
         )
@@ -1029,6 +1039,7 @@ mod tests {
 
 #[cfg(test)]
 mod contract_tests {
+    include!("concept_actions_tests.rs");
     include!("project_context_tests.rs");
     include!("generation_jobs_tests.rs");
     use super::*;

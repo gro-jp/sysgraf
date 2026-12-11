@@ -199,3 +199,9 @@ The CLI/MCP client waits for model reads, previews and saves through the shared 
 Choose the project on the outer operation request. Nested project overrides are rejected. `operation_start` publishes the exact supported tool enum in the catalog; provider and browser actions are not recursively queued. Running saves cannot be cancelled. A disconnected client does not stop a save or automatically retry it. Check the operation and current model before retrying. Results are bounded, evictable and cleared by server restart; this is not durable job history.
 
 `browser_state.operations` lists the current tab’s visible operation notices without model results or diagnostic source. `browser_operation_dismiss` takes an `id` and hides a completed notice; it never removes the server result and rejects queued/running work. The acknowledged browser bridge makes this action available through `sgf`, MCP and WebMCP.
+
+## Create domain concepts
+
+`concept_create_preview` and `concept_create_save` take the current `revision`, a new stable `id`, target `file`, complete `node`, and optional `links`. The node uses the app's DomainNode fields; incident links use `from`, `to` and localized `label`. Event handlers need an incoming event link in the same request. Existing IDs cannot be replaced. Both operations support `operation_start` and project scoping.
+
+For browser interaction, call `browser_concept_create_open`, inspect `browser_card_edit_state`, set fields using `browser_card_edit_set`, then validate and save with `browser_card_edit_validate` and `browser_card_edit_save`. Closing the form discards its pending values. The form offers existing bounded contexts and intents; creating a context or deleting a concept still uses source or assistant proposals.

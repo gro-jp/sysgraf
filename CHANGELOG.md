@@ -2,6 +2,11 @@
 
 Versions are sequential release numbers, not semantic-version compatibility promises. Each entry describes what users can do differently and what still needs work.
 
+## v0.0.42 — 2026-12-12
+
+- Add DDD concepts through a bilingual, keyboard-accessible form with source review. Choose a bounded context, inherit or change the focused intent, and create event handlers together with an event subscription.
+- Use the same atomic creation command through HTTP, `sgf`, MCP and WebMCP, including background operations. Preserve unrelated source and reject duplicate IDs, invalid references and stale revisions. Creating contexts and deleting concepts remain source/assistant workflows.
+
 ## v0.0.41 — 2026-12-12
 
 - Start project-wide discussions that exceed the full-source prompt budget from a catalog, then let the selected CLI request complete source modules. Keep drafts, discussion history, revision checks and explicit proposal acceptance; reject edits to unread modules and overrides of their declarations.

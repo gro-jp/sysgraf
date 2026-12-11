@@ -1,10 +1,28 @@
 import {t,translate,locale,label} from './i18n.js';
+import {conceptPosition} from './concept-position.js';
 const $=selector=>document.querySelector(selector);
 let ctx,base,nodeId,scenarioId='',kind='node',fields=[],candidate=null,busy=false,initialized=false;
 const scenarioKind=value=>value.startsWith('step')?'step':value.startsWith('transition')?'transition':null;
-const creates=value=>['link_create','step_create','transition_create'].includes(value);
+const creates=value=>['node_create','link_create','step_create','transition_create'].includes(value);
 const removes=value=>['link_remove','step_remove','transition_remove'].includes(value);
+function conceptInput() {
+  const input={id:nodeId,file:'concepts.k',node:{kind:'command',context:'',intent:'',x:80,y:80,name:{en:'',ja:''},description:{en:'',ja:''},properties:{}},links:{}};
+  let subscription='';
+  for(const {path,input:field} of fields){
+    const value=field.type==='number'?Number(field.value):field.value;
+    if(['id','file'].includes(path[0]))input[path[0]]=value;
+    else if(path[0]==='subscription')subscription=value;
+    else if(path.length===1)input.node[path[0]]=value;
+    else input.node[path[0]][path[1]]=value;
+  }
+  const position=conceptPosition(base.model.nodes,input.node.context);
+  if(!position)throw new Error(t('concept_position_full'));
+  Object.assign(input.node,position);
+  if(input.node.kind==='event_handler'&&subscription)input.links[`${input.id}_subscription`]={from:subscription,to:input.id,label:{en:'Handles',ja:'処理'}};
+  return input;
+}
 function structuralInput() {
+  if(kind==='node_create')return conceptInput();
   if(kind.startsWith('link'))return relationshipInput();
   const input={scenario:scenarioId,id:nodeId};
   for(const {path,input:field} of fields){
@@ -90,7 +108,7 @@ async function validate(event) {
   if(!structural&&!changes.length){status(t('model_edits_empty'));return;}
   setBusy(true);status(t('working'));
   try {
-    const endpoint=scenarioKind(kind)?`/api/scenarios/${scenarioKind(kind)==='step'?'steps':'transitions'}/${creates(kind)?'create':'remove'}/preview`:`/api/relationships/${creates(kind)?'create':'remove'}/preview`;
+    const endpoint=kind==='node_create'?'/api/concepts/create/preview':scenarioKind(kind)?`/api/scenarios/${scenarioKind(kind)==='step'?'steps':'transitions'}/${creates(kind)?'create':'remove'}/preview`:`/api/relationships/${creates(kind)?'create':'remove'}/preview`;
     candidate=await ctx.api(structural?endpoint:'/api/edits/preview',structural?{revision:base.revision,...structuralInput()}:{revision:base.revision,edits:changes});
     const sources=$('#model-edit-sources');sources.replaceChildren();
     for(const [file,source] of Object.entries(candidate.changes)) {
@@ -131,18 +149,25 @@ export function open(context,id,targetKind='node',scope='') {
   const model=ctx.state.snapshot.model;
   const creating=creates(targetKind),scenarioType=scenarioKind(targetKind),scenario=model.scenarios?.[scope];
   let node;
-  if(targetKind==='link_create')node={from:id,to:Object.keys(model.nodes).find(other=>other!==id)??id,label:{en:'',ja:''}};
+  if(targetKind==='node_create'){
+    const focusedIntent=model.nodes[ctx.state.intent]?.kind==='intent'?model.nodes[ctx.state.intent]:null;
+    const context=focusedIntent?.context??(Object.hasOwn(model.contexts,ctx.state.context)?ctx.state.context:Object.keys(model.contexts)[0]);
+    if(!context){ctx.toast(t('concept_context_needed'));return;}
+    node={kind:'command',context,intent:model.nodes[ctx.state.intent]?.kind==='intent'?ctx.state.intent:'',name:{en:'',ja:''},description:{en:'',ja:''},properties:{}};
+  }
+  else if(targetKind==='link_create')node={from:id,to:Object.keys(model.nodes).find(other=>other!==id)??id,label:{en:'',ja:''}};
   else if(targetKind==='step_create'&&scenario)node={node:id,order:Math.min(100000,Object.values(scenario.steps).reduce((max,step)=>Math.max(max,step.order),0)+1),description:{en:'',ja:''}};
   else if(targetKind==='transition_create'&&scenario)node={from:id,to:Object.keys(scenario.steps).find(other=>other!==id)??id,label:{en:'',ja:''}};
   else if(scenarioType)node=scenario?.[scenarioType==='step'?'steps':'transitions'][id];
   else node=model[['link','link_remove'].includes(targetKind)?'links':'nodes'][id];
   if(!node)return;
   kind=targetKind;scenarioId=scope;
-  base=ctx.state.snapshot;nodeId=creating?`${scenarioType??'link'}_${crypto.randomUUID().replaceAll('-','')}`:id;fields=[];
+  base=ctx.state.snapshot;nodeId=creating?`${targetKind==='node_create'?'concept':scenarioType??'link'}_${crypto.randomUUID().replaceAll('-','')}`:id;fields=[];
   if(!initialized){
     initialized=true;
     $('#model-edit-dialog').addEventListener('close',()=>{
       if($('#model-edit-dialog').open)return;
+      if(kind==='node_create'){$('#add-concept')?.focus();return;}
       if(['link_create','link_remove'].includes(kind)){
         const remove=[...document.querySelectorAll('[data-remove-link]')].find(button=>button.dataset.removeLink===nodeId);
         (kind==='link_remove'&&remove?remove:$('#add-relationship'))?.focus();return;
@@ -164,10 +189,19 @@ export function open(context,id,targetKind='node',scope='') {
   const values=$('#model-edit-values'),properties=$('#model-edit-properties');
   values.replaceChildren();properties.replaceChildren();
   const languages=locale.startsWith('ja')?['ja','en']:['en','ja'];
-  $('#model-edit-title').dataset.i18n={link_create:'add_relationship',link_remove:'remove_relationship',step:'edit_step',step_create:'add_step',step_remove:'remove_step',transition:'edit_transition',transition_create:'add_transition',transition_remove:'remove_transition',link:'edit_relationship'}[kind]??'edit_card';
-  $('#model-edit-save').dataset.i18n={link_create:'create_relationship',link_remove:'remove_relationship',step_create:'add_step',step_remove:'remove_step',transition_create:'add_transition',transition_remove:'remove_transition'}[kind]??'save_model_edits';
+  $('#model-edit-title').dataset.i18n={node_create:'add_concept',link_create:'add_relationship',link_remove:'remove_relationship',step:'edit_step',step_create:'add_step',step_remove:'remove_step',transition:'edit_transition',transition_create:'add_transition',transition_remove:'remove_transition',link:'edit_relationship'}[kind]??'edit_card';
+  $('#model-edit-save').dataset.i18n={node_create:'create_concept',link_create:'create_relationship',link_remove:'remove_relationship',step_create:'add_step',step_remove:'remove_step',transition_create:'add_transition',transition_remove:'remove_transition'}[kind]??'save_model_edits';
   $('#model-edit-validate').dataset.i18n=removes(kind)?'review_removal':'validate_model_edits';
   $('#model-edit-fields .property-add').hidden=kind!=='node';
+  if(kind==='node_create'){
+    const types=['principal','intent','command','event','service','aggregate','entity','api','view','policy','read_model','value_object','external_system','event_handler'];
+    const selections=[['kind','concept_type',types.map(id=>[id,t(id)]),node.kind],['context','concept_context',Object.entries(model.contexts).map(([id,name])=>[id,`${label(name)} · ${id}`]),node.context],['intent','concept_intent',[['',t('concept_shared')],...Object.entries(model.nodes).filter(([,n])=>n.kind==='intent').map(([id,n])=>[id,`${label(n.name)} · ${id}`])],node.intent],['subscription','concept_subscription',[['',t('concept_no_subscription')],...Object.entries(model.nodes).filter(([,n])=>n.kind==='event').map(([id,n])=>[id,`${label(n.name)} · ${id}`])],'']];
+    for(const [key,labelKey,options,value] of selections){field(values,[key],t(labelKey),value,false,null,options);fields.at(-1).labelKey=labelKey;fields.at(-1).conceptOption=key;}
+    const help=document.createElement('p');help.dataset.i18n='concept_subscription_help';help.textContent=t('concept_subscription_help');values.append(help);
+    const details=document.createElement('details');const summary=document.createElement('summary');summary.dataset.i18n='relationship_source';summary.textContent=t('relationship_source');details.append(summary);
+    for(const [key,value,labelKey] of [['id',nodeId,'concept_id_label'],['file','concepts.k','relationship_file']]){field(details,[key],t(labelKey),value);fields.at(-1).labelKey=labelKey;fields.at(-1).input.required=true;if(key==='id')fields.at(-1).input.maxLength=100;}
+    values.append(details);
+  }
   if(['step','step_create'].includes(kind)){
     const options=Object.entries(base.model.nodes).map(([id,node])=>[id,`${label(node.name)} · ${id}`]);
     field(values,kind==='step_create'?['node']:['scenarios',scope,'steps',id,'node'],t('step_node'),node.node,false,null,options);
@@ -222,7 +256,7 @@ export function formState() {
 export async function control(context,action,args) {
   if(action==='card_edit_state')return formState();
   if(busy)throw new Error(t('working'));
-  const openKinds={card_edit_open:'node',relationship_edit_open:'link',relationship_create_open:'link_create',relationship_remove_open:'link_remove',step_edit_open:'step',transition_edit_open:'transition',step_create_open:'step_create',step_remove_open:'step_remove',transition_create_open:'transition_create',transition_remove_open:'transition_remove'};
+  const openKinds={concept_create_open:'node_create',card_edit_open:'node',relationship_edit_open:'link',relationship_create_open:'link_create',relationship_remove_open:'link_remove',step_edit_open:'step',transition_edit_open:'transition',step_create_open:'step_create',step_remove_open:'step_remove',transition_create_open:'transition_create',transition_remove_open:'transition_remove'};
   if(Object.hasOwn(openKinds,action)){
     ctx=context;const reason=blocked();if(reason)throw new Error(t(reason));
     const kind=openKinds[action];open(context,args.value,kind,scenarioKind(kind)?args.id:'');return formState();
@@ -288,6 +322,14 @@ export function localize() {
     }
   }
   for(const field of fields.filter(field=>field.options)){
+    if(field.conceptOption){
+      field.label.textContent=t(field.labelKey);
+      for(const option of field.input.options){
+        const key=field.conceptOption;
+        option.textContent=key==='kind'?t(option.value):key==='context'?`${label(base.model.contexts[option.value])} · ${option.value}`:option.value?`${label(base.model.nodes[option.value].name)} · ${option.value}`:t(key==='intent'?'concept_shared':'concept_no_subscription');
+      }
+      continue;
+    }
     field.label.textContent=t(field.path.at(-1)==='node'?'step_node':`${field.path.at(-1)}_${scenarioKind(kind)==='transition'?'occurrence':'element'}`);
     for(const option of field.input.options){
       const step=scenarioKind(kind)==='transition'?base.model.scenarios[scenarioId].steps[option.value]:null;

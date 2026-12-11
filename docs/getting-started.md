@@ -182,3 +182,9 @@ The initial profile has fixed dependencies and explicit size limits. A green res
 A scenario can reuse a screen, command or other concept from another use case. When you focus its use case, Map, Outline, Tree and Cards include those referenced concepts once; Swimlanes retains each occurrence. Ownership stays unchanged, and explicit context/search filters still apply. Tree groups reused concepts under their original owners.
 
 ![Shared concepts remain visible in Cards without changing ownership](screenshots/shared-usecase.png)
+
+## Add a concept directly
+
+In a populated project, choose **Add concept**. Select its DDD type and bounded context, then enter its English and Japanese name and description. The current intent is selected initially; choose **Shared concept** when it belongs to no single intent. Event handlers require a subscription event. **Validate changes** shows the source to review; **Create concept** saves it with a revision check and backup. Resolve source drafts and proposal previews first.
+
+An empty project needs a bounded context from its assistant or KCL source before direct concept creation. The advanced fields control the stable ID and source module. Properties remain editable through **Edit card** after creation.
