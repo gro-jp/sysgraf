@@ -198,12 +198,12 @@ export function render() {
   $("#workspace-name").textContent = label(state.model.name);
   $("#project-name-label").textContent = label(state.model.name);
   $("#empty-project").hidden = Object.keys(state.model.nodes).length > 0;
-  $("#context-title").textContent =
-    state.context === "all"
-      ? t("all_contexts")
-      : label(state.model.contexts[state.context]);
-  $("#context-description").textContent = state.intent
-    ? label(state.model.nodes[state.intent]?.description)
+  const heading = projectionModule.workspaceHeading(state.model, state);
+  $("#context-title").textContent = heading.title
+    ? label(heading.title)
+    : t("all_contexts");
+  $("#context-description").textContent = heading.description
+    ? label(heading.description)
     : t("map_description");
   if(refinement)refinement.scopeCues();
   else $("#chat-context").textContent = t("context_included", { file: state.file });
