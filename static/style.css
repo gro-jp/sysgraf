@@ -1690,3 +1690,8 @@ dialog::backdrop {
 .behavior-column ol {padding-inline-start:20px;}
 
 .behavior-decisions button { display:block; max-width:100%; overflow-wrap:anywhere; text-align:start; min-height:44px; }
+
+.relationship-source {margin-top:18px;border-top:1px solid var(--line);padding-top:12px;}
+.relationship-source summary {cursor:pointer;min-height:44px;display:flex;align-items:center;}
+.relationship-source p {color:var(--muted);line-height:1.6;}
+.relationship-item .text-button {margin-inline-end:6px;}

@@ -421,9 +421,11 @@ function renderDetails() {
   body.append(props,behaviorModule.renderCases(state.model,state.selected,{offline:state.offline,openDecision:id=>control({action:'decision_open',value:id}).catch(error=>toast(error.message))}));
   const links = element("div", "detail-section");
   links.append(element("h4", "", t("relationships")));
-  for (const [linkId,l] of Object.entries(state.model.links).filter(
-    ([,l]) => l.from === state.selected || l.to === state.selected,
-  )) {
+  const add=element('button','text-button',t('add_relationship'));add.id='add-relationship';add.type='button';add.disabled=state.offline;
+  add.addEventListener('click',async()=>{modelEditor=await import('./model-editor.js');modelEditor.open({state,api,setSnapshot,toast},state.selected,'link_create');});
+  links.append(add);
+  const relatedLinks=Object.entries(state.model.links).filter(([,l])=>l.from===state.selected||l.to===state.selected);
+  for (const [linkId,l] of relatedLinks) {
     const outgoing = l.from === state.selected,
       other = outgoing ? l.to : l.from,
       b = element("button", "relationship-button");
@@ -441,9 +443,12 @@ function renderDetails() {
     edit.type='button';edit.dataset.editLink=linkId;edit.disabled=state.offline;
     edit.setAttribute('aria-label',`${t('edit_relationship')}: ${label(l.label)}`);
     edit.addEventListener('click',async()=>{modelEditor=await import('./model-editor.js');modelEditor.open({state,api,setSnapshot,toast},linkId,'link');});
-    row.append(b,edit);links.append(row);
+    const remove=element('button','text-button',t('remove_relationship'));remove.type='button';remove.dataset.removeLink=linkId;remove.disabled=state.offline;
+    remove.setAttribute('aria-label',`${t('remove_relationship')}: ${label(l.label)} · ${label(state.model.nodes[l.from]?.name)} → ${label(state.model.nodes[l.to]?.name)}`);
+    remove.addEventListener('click',async()=>{modelEditor=await import('./model-editor.js');modelEditor.open({state,api,setSnapshot,toast},linkId,'link_remove');});
+    row.append(b,edit,remove);links.append(row);
   }
-  if (links.children.length === 1)
+  if (!relatedLinks.length)
     links.append(element("p", "", t("no_links")));
   body.append(links);
   const scenario=state.model.scenarios?.[state.scenario];
@@ -798,11 +803,12 @@ export async function control(args) {
   const {action,value,file=state.file}=args;
   const requireValue=(condition)=>{if(!condition)throw new Error(t('invalid_arguments'));};
   const saveDrafts=()=>storageSet('sysgraf.drafts',state.drafts);
-  if(action.startsWith('card_edit_')||['relationship_edit_open','step_edit_open','transition_edit_open'].includes(action)) {
+  if(action.startsWith('card_edit_')||['relationship_edit_open','relationship_create_open','relationship_remove_open','step_edit_open','transition_edit_open'].includes(action)) {
     if(action==='card_edit_open'){
       requireValue(Object.hasOwn(state.snapshot.model.nodes,value));select(value);
     }
-    if(action==='relationship_edit_open'){
+    if(action==='relationship_create_open'){requireValue(Object.hasOwn(state.snapshot.model.nodes,value));select(value);}
+    if(['relationship_edit_open','relationship_remove_open'].includes(action)){
       requireValue(Object.hasOwn(state.snapshot.model.links,value));select(state.snapshot.model.links[value].from);
     }
     if(['step_edit_open','transition_edit_open'].includes(action)){

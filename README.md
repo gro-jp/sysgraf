@@ -30,7 +30,7 @@ The archive includes the server, KCL validator, interface, and example models. N
 - Distinguish value objects, external systems and event handlers, with validated event subscriptions.
 - Follow UI, commands, events and read models in a type-by-time Swimlanes view.
 - Switch to Tree for context/intent ownership or Cards for a responsive bilingual overview.
-- Edit card text/properties, relationship endpoints and scenario sequences through validated forms with source review.
+- Edit card text/properties, create/remove relationships, change endpoints and adjust scenario sequences through validated forms with source review.
 - Illustrate screens with bilingual fields, text and actions, including different sketches for repeated workflow occurrences. Edit their titles, labels and examples through the inspector.
 - Describe Given/When/Then behavior cases in KCL, inspect them bilingually beside their concepts, and trace them to recorded interview decisions. Specification exports retain the linked evidence. These are expectations, not executed tests.
 - Edit modular KCL, validate a proposal, and save it with a revision backup.

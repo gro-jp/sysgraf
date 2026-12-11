@@ -17,6 +17,8 @@ pub const ACTIONS: &[&str] = &[
     "behavior_close",
     "card_edit_open",
     "relationship_edit_open",
+    "relationship_create_open",
+    "relationship_remove_open",
     "step_edit_open",
     "transition_edit_open",
     "card_edit_state",
@@ -150,6 +152,30 @@ pub fn catalog() -> Vec<Value> {
             "Edit authored KCL fields by model path. Preview returns validated source changes; save rechecks revision and publishes atomically with backup. Ambiguous or computed ownership is rejected.",
             json!({"revision":string,"edits":{"type":"array","minItems":1,"maxItems":256,"items":{"type":"object","properties":{"path":{"type":"array","minItems":1,"items":{"type":"string"}},"value":{}},"required":["path","value"],"additionalProperties":false}}}),
             vec!["revision", "edits"],
+            read,
+        );
+    }
+    for (name, read) in [
+        ("relationship_create_preview", true),
+        ("relationship_create_save", false),
+    ] {
+        add(
+            name,
+            "Create a domain relationship in a literal KCL relationship map or a new module. Preview validates without publication; save checks revision and backs up source. Existing IDs and unrelated semantic changes are rejected.",
+            json!({"revision":string,"id":string,"file":string,"from":string,"to":string,"label":{"type":"object","required":["en"],"additionalProperties":{"type":"string"}}}),
+            vec!["revision", "id", "file", "from", "to", "label"],
+            read,
+        );
+    }
+    for (name, read) in [
+        ("relationship_remove_preview", true),
+        ("relationship_remove_save", false),
+    ] {
+        add(
+            name,
+            "Remove exactly one domain relationship while retaining its concepts. Preview validates source and references without publication; save checks revision and backs up source. Ambiguous or computed ownership is rejected.",
+            json!({"revision":string,"id":string}),
+            vec!["revision", "id"],
             read,
         );
     }
@@ -391,6 +417,14 @@ pub fn catalog() -> Vec<Value> {
             "transition_edit_open" => (
                 "Open a scenario transition editor. Scenario ID in id, transition ID in value. Endpoint options are occurrence IDs; use shared card_edit tools for the form.",
                 vec!["id", "value"],
+            ),
+            "relationship_create_open" => (
+                "Open the new relationship form with source node ID in value. Shared card_edit tools inspect/set endpoints, bilingual labels and advanced source fields, then validate and save.",
+                vec!["value"],
+            ),
+            "relationship_remove_open" => (
+                "Open removal review for relationship ID in value. Shared card_edit_validate/card_edit_save review and apply removal, retaining connected concepts.",
+                vec!["value"],
             ),
             "relationship_edit_open" => (
                 "Open the relationship editor for link ID in value. Use card_edit_state/set/validate/save/close for the shared form; endpoint fields list valid options.",
@@ -820,6 +854,36 @@ async fn dispatch(app: &App, name: &str, mut args: Value) -> Result<Value> {
             serde_json::to_value(persist(app, serde_json::from_value(args).map_err(io)?).await?)
                 .map_err(io)
         }
+        "relationship_create_preview" => Ok(relationship_actions::create_preview(
+            State(app.clone()),
+            Json(serde_json::from_value(args).map_err(io)?),
+        )
+        .await?
+        .0),
+        "relationship_create_save" => serde_json::to_value(
+            relationship_actions::create_save(
+                State(app.clone()),
+                Json(serde_json::from_value(args).map_err(io)?),
+            )
+            .await?
+            .0,
+        )
+        .map_err(io),
+        "relationship_remove_preview" => Ok(relationship_actions::remove_preview(
+            State(app.clone()),
+            Json(serde_json::from_value(args).map_err(io)?),
+        )
+        .await?
+        .0),
+        "relationship_remove_save" => serde_json::to_value(
+            relationship_actions::remove_save(
+                State(app.clone()),
+                Json(serde_json::from_value(args).map_err(io)?),
+            )
+            .await?
+            .0,
+        )
+        .map_err(io),
         "model_edits_preview" => Ok(direct_edits::preview(
             State(app.clone()),
             Json(serde_json::from_value(args).map_err(io)?),
