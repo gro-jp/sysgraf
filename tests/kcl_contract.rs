@@ -265,3 +265,31 @@ fn kcl_contract_has_explicit_value_objects_external_systems_and_handlers() {
         assert_eq!(model["nodes"][kind]["kind"], kind);
     }
 }
+
+#[test]
+fn explicit_records_compile_and_allow_source_preserving_sketch_edits() {
+    let source = include_str!("../docs/examples/explicit-records.k");
+    let files = BTreeMap::from([("workspace.k".into(), source.into())]);
+    let before = sysgraf::model::evaluate(&files).unwrap();
+    let indexed = sysgraf::scope::index(&files).unwrap();
+    assert!(!indexed.modules["workspace.k"].opaque);
+    let result = sysgraf::source_edits::apply(sysgraf::source_edits::Request {
+        files,
+        edits: vec![sysgraf::source_edits::Edit {
+            path: ["nodes", "screen", "sketch", "elements", "0", "value", "ja"]
+                .into_iter()
+                .map(str::to_string)
+                .collect(),
+            value: serde_json::json!("次の作業を確認する"),
+        }],
+    })
+    .unwrap();
+    let mut expected = before;
+    expected["nodes"]["screen"]["sketch"]["elements"][0]["value"]["ja"] =
+        serde_json::json!("次の作業を確認する");
+    assert_eq!(result["model"], expected);
+    assert_eq!(
+        result["files"]["workspace.k"],
+        source.replacen("計画を確認する", "次の作業を確認する", 1)
+    );
+}

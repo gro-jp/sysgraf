@@ -3,6 +3,8 @@
 import json,sys
 
 def respond(prompt):
+    for rule in ("complete new records", "DomainNode", "partial augmentations"):
+        assert rule in prompt, f"Missing KCL authoring guidance: {rule}"
     session=json.loads(prompt.split('INTERVIEW_JSON:\n',1)[1])
     if session['answers'] and 'decision traceability' in session['story']:
         records=session['decisions']

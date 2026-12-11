@@ -343,3 +343,85 @@ fn scoped_scenario_creation_preserves_workflow_ownership() {
     after["scenarios"]["checkout"]["intent"] = json!("other");
     assert!(sysgraf::scope::check_proposal(&files, &before, &after, &scope, &changes).is_err());
 }
+
+#[test]
+fn explicit_app_records_keep_focused_context_bounded() {
+    let mut files = files();
+    files.insert("sales.k".into(), r#"model: Project {nodes: {buy: DomainNode {kind: "intent"}, order: DomainNode {kind: "command", sketch: UISketch {title: Text {en: "Order"}, elements: [SketchElement {id: "submit", kind: "action", label: Text {en: "Submit"}}]}}}, links: {reserve: DomainLink {from: "order", to: "inventory"}}, scenarios: {checkout: Scenario {steps: {submit: ScenarioStep {node: "order", order: 1}}, transitions: {}}}, behaviors: {accepted: BehaviorCase {nodes: ["order"], given: [Text {en: "Ready"}]}}}"#.into());
+    let indexed = index(&files).unwrap();
+    assert!(!indexed.modules["sales.k"].opaque);
+    assert!(indexed.modules["sales.k"].scenarios.contains("checkout"));
+    assert!(indexed.modules["sales.k"].behaviors.contains("accepted"));
+    let scope = plan(
+        &files,
+        &model(),
+        &indexed,
+        Request {
+            kind: "intent".into(),
+            id: "buy".into(),
+        },
+    )
+    .unwrap();
+    assert!(!scope.fallback);
+    assert_eq!(scope.editable, vec!["sales.k"]);
+    assert_eq!(scope.omitted, vec!["other.k"]);
+    assert_eq!(scope.read_only, vec!["schema.k", "stock.k", "workspace.k"]);
+}
+
+#[test]
+fn computed_or_custom_constructor_contents_keep_conservative_fallback() {
+    for expression in [
+        "CustomNode {kind: \"command\"}",
+        "DomainNode(1) {kind: \"command\"}",
+        "DomainNode(value=1) {kind: \"command\"}",
+        "DomainNode {name: shared_name}",
+        "DomainNode {name: make_name()}",
+        "DomainNode {properties: {[computed]: \"value\"}}",
+        "other.DomainNode {kind: \"command\"}",
+    ] {
+        let mut files = files();
+        files.insert(
+            "other.k".into(),
+            format!("model: Project {{nodes: {{other: {expression}}}}}"),
+        );
+        let indexed = index(&files).unwrap();
+        assert!(indexed.modules["other.k"].opaque, "{expression}");
+        let scope = plan(
+            &files,
+            &model(),
+            &indexed,
+            Request {
+                kind: "intent".into(),
+                id: "buy".into(),
+            },
+        )
+        .unwrap();
+        assert!(scope.fallback, "{expression}");
+        assert!(scope.omitted.is_empty());
+        assert_eq!(scope.editable, vec!["sales.k"]);
+    }
+}
+
+#[test]
+fn companion_schema_definitions_keep_full_context_fallback() {
+    let mut files = files();
+    files.insert(
+        "definitions.k".into(),
+        "schema DomainNode:\n    kind: str\n".into(),
+    );
+    let indexed = index(&files).unwrap();
+    assert!(indexed.modules["definitions.k"].opaque);
+    let scope = plan(
+        &files,
+        &model(),
+        &indexed,
+        Request {
+            kind: "intent".into(),
+            id: "buy".into(),
+        },
+    )
+    .unwrap();
+    assert!(scope.fallback);
+    assert!(scope.omitted.is_empty());
+    assert_eq!(scope.editable, vec!["sales.k"]);
+}
