@@ -459,7 +459,13 @@ function renderDetails() {
       const button=element('button','relationship-button',`${t('edit_step')} · ${step.order} · ${stepId}`);
       button.type='button';button.dataset.editStep=stepId;button.disabled=state.offline;
       button.addEventListener('click',async()=>{modelEditor=await import('./model-editor.js');modelEditor.open({state,api,setSnapshot,toast},stepId,'step',state.scenario);});
-      section.append(button);
+      const row=element('div','relationship-item');row.append(button);
+      for(const [action,key,title] of [['step_remove','removeStep','remove_step'],['transition_create','addTransition','add_transition']]){
+        const control=element('button','text-button',t(title));control.type='button';control.dataset[key]=stepId;control.disabled=state.offline;
+        control.setAttribute('aria-label',`${t(title)}: ${step.order} · ${stepId}`);
+        control.addEventListener('click',async()=>{modelEditor=await import('./model-editor.js');modelEditor.open({state,api,setSnapshot,toast},stepId,action,state.scenario);});row.append(control);
+      }
+      section.append(row);
       if(step.sketch){
         const preview=element('div','occurrence-sketch');preview.dataset.sketchOccurrence=stepId;
         preview.append(element('h5','',`${t('ui_sketch')} · ${step.order}`),graphModule.createSketch(step.sketch));section.append(preview);
@@ -470,7 +476,11 @@ function renderDetails() {
       const button=element('button','relationship-button',`${t('edit_transition')} · ${label(transition.label)} · ${transition.from} → ${transition.to}`);
       button.type='button';button.dataset.editTransition=transitionId;button.disabled=state.offline;
       button.addEventListener('click',async()=>{modelEditor=await import('./model-editor.js');modelEditor.open({state,api,setSnapshot,toast},transitionId,'transition',state.scenario);});
-      section.append(button);
+      const row=element('div','relationship-item');row.append(button);
+      const remove=element('button','text-button',t('remove_transition'));remove.type='button';remove.dataset.removeTransition=transitionId;remove.disabled=state.offline;
+      remove.setAttribute('aria-label',`${t('remove_transition')}: ${label(transition.label)} · ${transition.from} → ${transition.to}`);
+      remove.addEventListener('click',async()=>{modelEditor=await import('./model-editor.js');modelEditor.open({state,api,setSnapshot,toast},transitionId,'transition_remove',state.scenario);});
+      row.append(remove);section.append(row);
     }
     if(section.children.length>1)body.append(section);
   }
@@ -637,6 +647,11 @@ async function start() {
   const swimlaneModule=await import("./swimlanes.js");
   swimlanes=swimlaneModule.createSwimlanes({onSelect:select});
   scenarioControls=(await import("./scenarios.js")).create({state,t,label,storageSet,render,fitView});
+  $('#scenario-add-step').addEventListener('click',async()=>{
+    const scenario=state.model.scenarios?.[state.scenario];if(!scenario)return;
+    const node=state.selected??Object.values(scenario.steps)[0]?.node??scenario.intent;
+    modelEditor=await import('./model-editor.js');modelEditor.open({state,api,setSnapshot,toast},node,'step_create',state.scenario);
+  });
   const collectionModule=await import("./collections.js");
   const closedGroups=storageGet("sysgraf.tree.closed",[]);
   collections=collectionModule.createCollections({onSelect:select,closed:Array.isArray(closedGroups)?closedGroups:[],onClosedChange:value=>storageSet("sysgraf.tree.closed",value)});
@@ -803,7 +818,7 @@ export async function control(args) {
   const {action,value,file=state.file}=args;
   const requireValue=(condition)=>{if(!condition)throw new Error(t('invalid_arguments'));};
   const saveDrafts=()=>storageSet('sysgraf.drafts',state.drafts);
-  if(action.startsWith('card_edit_')||['relationship_edit_open','relationship_create_open','relationship_remove_open','step_edit_open','transition_edit_open'].includes(action)) {
+  if(action.startsWith('card_edit_')||['relationship_edit_open','relationship_create_open','relationship_remove_open','step_edit_open','transition_edit_open','step_create_open','step_remove_open','transition_create_open','transition_remove_open'].includes(action)) {
     if(action==='card_edit_open'){
       requireValue(Object.hasOwn(state.snapshot.model.nodes,value));select(value);
     }
@@ -811,12 +826,16 @@ export async function control(args) {
     if(['relationship_edit_open','relationship_remove_open'].includes(action)){
       requireValue(Object.hasOwn(state.snapshot.model.links,value));select(state.snapshot.model.links[value].from);
     }
-    if(['step_edit_open','transition_edit_open'].includes(action)){
-      const scenario=state.snapshot.model.scenarios?.[args.id];
-      const collection=action==='step_edit_open'?'steps':'transitions';
-      requireValue(Boolean(scenario)&&Object.hasOwn(scenario[collection],value));
-      scenarioControls.select(args.id);
-      select(scenario.steps[action==='step_edit_open'?value:scenario.transitions[value].from].node);
+    if(['step_edit_open','transition_edit_open','step_create_open','step_remove_open','transition_create_open','transition_remove_open'].includes(action)){
+      const scenario=state.snapshot.model.scenarios?.[args.id];requireValue(Boolean(scenario));
+      let node;
+      if(action==='step_create_open'){requireValue(Object.hasOwn(state.snapshot.model.nodes,value));node=value;}
+      else{
+        const stepAction=action.startsWith('step')||action==='transition_create_open';
+        const collection=stepAction?'steps':'transitions';requireValue(Object.hasOwn(scenario[collection],value));
+        node=scenario.steps[stepAction?value:scenario.transitions[value].from].node;
+      }
+      scenarioControls.select(args.id);select(node);
     }
     modelEditor=await import('./model-editor.js');
     return modelEditor.control({state,api,setSnapshot,toast},action,args);

@@ -97,3 +97,13 @@ Cases can list `decision_ids` from the project's recorded interview answers. Ope
 Links show provenance; review whether the expectation correctly follows the decision. They do not show that tests ran. Keep interview records with the project when backing it up: exporting KCL alone does not preserve this evidence. Specification exports include captured decisions. Offline views retain IDs; reconnect to open the records.
 
 ![A synthetic task example showing a selected choice that differs from the recommendation, in English and Japanese](screenshots/decision-evidence.png)
+
+## Add or remove steps in a timeline
+
+Choose a scenario, then **Add scenario step**. Select an existing concept, its logical time position and optional English/Japanese description. A screen can appear before and after an event without duplicating the screen concept. Equal positions represent parallel occurrences; they are not wall-clock timestamps.
+
+Select an occurrence to **Add scenario connection** or remove it. Connections target occurrences in the selected scenario. Review the KCL changes before saving. Removing a step also removes its incident scenario connections; the shared concept and other flows remain. Remaining steps keep their positions, and SysGraf does not invent shortcut connections. You can also remove a single connection.
+
+These controls support touch, keyboard and all four language modes. Empty scenarios can receive a first step. Source drafts, pending proposals and offline mode retain the existing edit guards. Computed or ambiguous declarations require the source editor or an assistant proposal.
+
+![Japanese-first bilingual scenario connection form on a phone-width screen](screenshots/scenario-create-touch.png)

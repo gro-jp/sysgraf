@@ -2,6 +2,12 @@
 
 Versions are sequential release numbers, not semantic-version compatibility promises. Each entry describes what users can do differently and what still needs work.
 
+## v0.0.25 — 2026-12-11
+
+- Add repeated occurrences and connections to a scenario from the UI, CLI, MCP or WebMCP, with bilingual descriptions, explicit sequence positions and KCL review before saving.
+- Remove an occurrence together with its incident scenario connections while retaining shared concepts, other scenarios and the remaining sequence. Remove individual connections without inventing replacement paths.
+- Preserve source ownership, backups and revision checks. Computed or ambiguous declarations require source editing; creating new domain concepts remains a separate workflow.
+
 ## v0.0.24 — 2026-12-11
 
 - Guide Codex to use explicit KCL constructors for complete new records, while preserving existing source and partial augmentations. This can reduce inference work in large models; full-project compilation and its limits remain.

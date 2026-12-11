@@ -7,12 +7,14 @@ export function validArguments(schema,value) {
       case 'array':return Array.isArray(value);
       case 'string':return typeof value==='string';
       case 'number':return typeof value==='number'&&Number.isFinite(value);
+      case 'integer':return Number.isInteger(value);
       case 'null':return value===null;
       case 'object':return value!==null&&typeof value==='object'&&!Array.isArray(value);
       default:return false;
     }
   };
   if(!types.some(matches)||(schema.enum&&!schema.enum.includes(value)))return false;
+  if(typeof value==='number'&&((schema.minimum!==undefined&&value<schema.minimum)||(schema.maximum!==undefined&&value>schema.maximum)))return false;
   if(Array.isArray(value)){
     if((schema.minItems!==undefined&&value.length<schema.minItems)||(schema.maxItems!==undefined&&value.length>schema.maxItems))return false;
     return value.every(item=>validArguments(schema.items,item));

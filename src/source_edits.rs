@@ -320,14 +320,18 @@ fn locate_removal(
             entry.node.value.end_line,
             entry.node.value.end_column,
         )?;
-        // A dotted declaration owns its empty parent too. Retain that parent so
-        // deleting its last relationship does not remove the required links map.
+        // Retain every dotted parent so removing the final entry preserves the
+        // required map (including scenario steps/transitions contributed here).
         if keys.len() > 1 {
             let parent = crate::model::literal(&Value::String(keys[0].clone()));
+            let mut value = serde_json::json!({});
+            for key in keys[1..keys.len() - 1].iter().rev() {
+                value = Value::Object(serde_json::Map::from_iter([(key.clone(), value)]));
+            }
             found.push(Removal {
                 start,
                 end,
-                replacement: format!("{parent}: {{}}"),
+                replacement: format!("{parent}: {}", crate::model::literal(&value)),
                 comma: None,
             });
             continue;
@@ -365,7 +369,10 @@ pub(crate) fn remove(
     files: &BTreeMap<String, String>,
     path: &[&str],
 ) -> Result<BTreeMap<String, String>, String> {
-    if !matches!(path, ["links", _]) {
+    if !matches!(
+        path,
+        ["links", _] | ["scenarios", _, "steps" | "transitions", _]
+    ) {
         return Err("edit_target".into());
     }
     let _guard = crate::model::EVALUATOR

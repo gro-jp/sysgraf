@@ -14,6 +14,8 @@ pub mod refinement_history;
 mod refinements;
 mod relationship_actions;
 pub mod relationship_edits;
+mod scenario_actions;
+pub mod scenario_edits;
 mod scenarios;
 pub mod scope;
 pub mod source_edits;
@@ -720,6 +722,38 @@ fn router(app: App) -> Router {
             "/api/relationships/remove/save",
             post(relationship_actions::remove_save),
         )
+        .route(
+            "/api/scenarios/steps/create/preview",
+            post(scenario_actions::step_create_preview),
+        )
+        .route(
+            "/api/scenarios/steps/create/save",
+            post(scenario_actions::step_create_save),
+        )
+        .route(
+            "/api/scenarios/steps/remove/preview",
+            post(scenario_actions::step_remove_preview),
+        )
+        .route(
+            "/api/scenarios/steps/remove/save",
+            post(scenario_actions::step_remove_save),
+        )
+        .route(
+            "/api/scenarios/transitions/create/preview",
+            post(scenario_actions::transition_create_preview),
+        )
+        .route(
+            "/api/scenarios/transitions/create/save",
+            post(scenario_actions::transition_create_save),
+        )
+        .route(
+            "/api/scenarios/transitions/remove/preview",
+            post(scenario_actions::transition_remove_preview),
+        )
+        .route(
+            "/api/scenarios/transitions/remove/save",
+            post(scenario_actions::transition_remove_save),
+        )
         .route("/api/edits/preview", post(direct_edits::preview))
         .route("/api/edits/save", post(direct_edits::save))
         .route("/api/changes/preview", post(preview_changes))
@@ -1336,6 +1370,91 @@ mod contract_tests {
                 assert_eq!(&saved.files[file], source);
             }
         }
+    }
+
+    #[tokio::test]
+    async fn scenario_actions_review_save_reject_stale_and_preserve_shared_concepts() {
+        let (_dir, app) = fixture().await;
+        let source = model::source(&json!({"scenarios":{"journey":{
+            "name":{"en":"Sign in","ja":"ログイン"},"description":{"en":"Repeated screen","ja":"画面の再表示"},"intent":"sign_in",
+            "steps":{"before":{"node":"portal","order":1},"after":{"node":"portal","order":2}},
+            "transitions":{"next":{"from":"before","to":"after","label":{"en":"Next","ja":"次へ"}}}
+        }}}));
+        tokio::fs::write(app.root.join("models/journey.k"), source)
+            .await
+            .unwrap();
+        let original = snapshot(&app).await.unwrap();
+        let actions = [
+            (
+                "steps/create",
+                "step_create",
+                json!({"scenario":"journey","id":"extra","node":"portal","order":3,"description":{"en":"Again","ja":"もう一度"}}),
+            ),
+            (
+                "transitions/create",
+                "transition_create",
+                json!({"scenario":"journey","id":"manual","from":"after","to":"extra","label":{"en":"Then","ja":"次に"}}),
+            ),
+            (
+                "transitions/remove",
+                "transition_remove",
+                json!({"scenario":"journey","id":"manual"}),
+            ),
+            (
+                "steps/remove",
+                "step_remove",
+                json!({"scenario":"journey","id":"extra"}),
+            ),
+        ];
+        for (route, action, mut input) in actions {
+            let before = snapshot(&app).await.unwrap();
+            input["revision"] = json!(before.revision);
+            let (status, preview) = request(
+                app.clone(),
+                "POST",
+                &format!("/api/scenarios/{route}/preview"),
+                input.clone(),
+            )
+            .await;
+            assert_eq!(status, StatusCode::OK, "{preview}");
+            assert_eq!(preview["model"]["nodes"], original.model["nodes"]);
+            assert_eq!(read_files(&app).await.unwrap(), before.files);
+            let (status, tool_preview) = request(
+                app.clone(),
+                "POST",
+                "/api/tools/call",
+                json!({"name":format!("scenario_{action}_preview"),"arguments":input}),
+            )
+            .await;
+            assert_eq!(status, StatusCode::OK, "{tool_preview}");
+            assert_eq!(tool_preview, preview);
+            let (status, saved) = request(
+                app.clone(),
+                "POST",
+                "/api/tools/call",
+                json!({"name":format!("scenario_{action}_save"),"arguments":input}),
+            )
+            .await;
+            assert_eq!(status, StatusCode::OK, "{saved}");
+            assert_eq!(saved["model"], preview["model"]);
+            let (status, _) = request(
+                app.clone(),
+                "POST",
+                &format!("/api/scenarios/{route}/save"),
+                input,
+            )
+            .await;
+            assert_eq!(status, StatusCode::CONFLICT);
+            let (_, history) = request(
+                app.clone(),
+                "GET",
+                &format!("/api/history/{}", before.revision),
+                Value::Null,
+            )
+            .await;
+            assert_eq!(history, json!(before.files));
+        }
+        assert_eq!(snapshot(&app).await.unwrap().model, original.model);
     }
 
     #[tokio::test]
