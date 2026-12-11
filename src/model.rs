@@ -276,6 +276,23 @@ mod prepared_tests {
         assert_eq!(output["answer"], 7);
     }
     #[test]
+    fn prepared_builtins_match_the_source_runner() {
+        for source in [
+            "import math as m\nresult = m.floor(3.2)\n",
+            "import regex as r\nresult = r.match(\"abc\", \"a.*\")\n",
+            "import base64 as b\nresult = b.decode(b.encode(\"日本語\"))\n",
+            "import units as u\nresult = u.to_K(1000)\n",
+        ] {
+            let files = BTreeMap::from([("builtins.k".into(), source.into())]);
+            let expected = {
+                let _guard = EVALUATOR.lock().unwrap_or_else(|e| e.into_inner());
+                execute(&files, vec![]).unwrap()
+            };
+            assert_eq!(prepared(&[("builtins.k", source)]).unwrap(), expected);
+        }
+    }
+
+    #[test]
     fn unresolved_allowed_import_retains_source_loader_diagnostics() {
         let files = BTreeMap::from([("unresolved.k".into(), "import strings\n".into())]);
         let mut original = files.clone();
