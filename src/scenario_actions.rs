@@ -84,6 +84,21 @@ impl Remove {
         )
     }
 }
+fn command_error(error: ApiError) -> ApiError {
+    if error.1 != "invalid_kcl" {
+        return error;
+    }
+    let code = match error.2.trim() {
+        "scenario_action_id" => "scenario_action_id",
+        "scenario_missing" => "scenario_missing",
+        "scenario_item_exists" => "scenario_item_exists",
+        "scenario_item_missing" => "scenario_item_missing",
+        "scenario_effect" => "scenario_effect",
+        "edit_target" | "edit_ambiguous" => "scenario_owner",
+        _ => return error,
+    };
+    fail(code, "")
+}
 async fn prepare(
     app: &App,
     revision: String,
@@ -91,33 +106,25 @@ async fn prepare(
 ) -> Result<(BatchEdit, Value)> {
     let files = read_files(app).await?;
     check_revision(&files, &revision)?;
-    let request = scenario_edits::Request {
+    let (expected, incident) = scenario_edits::expected(compile(app, &files).await?, &change)
+        .map_err(|detail| command_error(fail("invalid_kcl", &detail)))?;
+    let request = scenario_edits::CandidateRequest {
+        incident,
         files: files.clone(),
         change,
     };
     let result = run_model_worker(
         app,
         serde_json::to_vec(&request).map_err(io)?,
-        Some("--scenarios"),
+        Some("--scenario-candidate"),
     )
     .await
-    .map_err(|error| {
-        if error.1 != "invalid_kcl" {
-            return error;
-        }
-        let code = match error.2.trim() {
-            "scenario_action_id" => "scenario_action_id",
-            "scenario_missing" => "scenario_missing",
-            "scenario_item_exists" => "scenario_item_exists",
-            "scenario_item_missing" => "scenario_item_missing",
-            "scenario_effect" => "scenario_effect",
-            "edit_target" | "edit_ambiguous" => "scenario_owner",
-            _ => return error,
-        };
-        fail(code, "")
-    })?;
+    .map_err(command_error)?;
     let candidate: Files = serde_json::from_value(result["files"].clone()).map_err(io)?;
     validate_model(&result["model"])?;
+    if result["model"] != expected {
+        return Err(fail("scenario_effect", ""));
+    }
     let edit = BatchEdit {
         revision,
         changes: candidate

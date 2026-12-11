@@ -1233,6 +1233,160 @@ mod contract_tests {
         }
     }
 
+    async fn counted_structural_fixture() -> (tempfile::TempDir, App, PathBuf) {
+        use std::os::unix::fs::PermissionsExt;
+        let (dir, mut app) = fixture().await;
+        let executable = app.model_worker.canonicalize().unwrap();
+        let calls = app.root.join("worker-modes");
+        let wrapper = app.root.join("counted-worker");
+        let script = format!(
+            "#!/usr/bin/env python3\nimport os,sys\nwith open({},'a') as f:f.write((sys.argv[1] if len(sys.argv)>1 else 'evaluate')+'\\n')\nos.execv({},[{}]+sys.argv[1:])\n",
+            serde_json::to_string(&calls).unwrap(),
+            serde_json::to_string(&executable).unwrap(),
+            serde_json::to_string(&executable).unwrap(),
+        );
+        tokio::fs::write(&wrapper, script).await.unwrap();
+        std::fs::set_permissions(&wrapper, std::fs::Permissions::from_mode(0o755)).unwrap();
+        app.model_worker = wrapper;
+        (dir, app, calls)
+    }
+    #[tokio::test]
+    async fn structural_relationship_preview_reuses_the_validated_revision() {
+        let (_dir, app, calls) = counted_structural_fixture().await;
+        let before = snapshot(&app).await.unwrap();
+        let (status, candidate) = request(app.clone(), "POST", "/api/relationships/create/preview",
+            json!({"revision":before.revision,"id":"manual","file":"relationships.k","from":"patient","to":"authenticate","label":{"en":"Manual"}})).await;
+        assert_eq!(status, StatusCode::OK, "{candidate}");
+        let mut expected = before.model.clone();
+        expected["links"]["manual"] =
+            json!({"from":"patient","to":"authenticate","label":{"en":"Manual"}});
+        assert_eq!(candidate["model"], expected);
+        assert_eq!(read_files(&app).await.unwrap(), before.files);
+        assert_eq!(
+            tokio::fs::read_to_string(&calls)
+                .await
+                .unwrap()
+                .lines()
+                .collect::<Vec<_>>(),
+            vec!["evaluate", "--relationship-candidate"]
+        );
+    }
+
+    #[tokio::test]
+    async fn structural_scenario_preview_reuses_the_validated_revision() {
+        let (_dir, app, calls) = counted_structural_fixture().await;
+        for name in ["workspace.k", "identity.k", "scheduling.k"] {
+            tokio::fs::remove_file(app.root.join("models").join(name))
+                .await
+                .unwrap();
+        }
+        tokio::fs::write(
+            app.root.join("models/example.k"),
+            include_str!("../docs/examples/task-scenario.k"),
+        )
+        .await
+        .unwrap();
+        let before = snapshot(&app).await.unwrap();
+        let (status, candidate) = request(
+            app.clone(),
+            "POST",
+            "/api/scenarios/steps/remove/preview",
+            json!({"revision":before.revision,"scenario":"task_lifecycle","id":"after_add"}),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{candidate}");
+        let mut expected = before.model.clone();
+        let scenario = &mut expected["scenarios"]["task_lifecycle"];
+        scenario["steps"]
+            .as_object_mut()
+            .unwrap()
+            .remove("after_add");
+        scenario["transitions"]
+            .as_object_mut()
+            .unwrap()
+            .retain(|_, edge| edge["from"] != "after_add" && edge["to"] != "after_add");
+        assert_eq!(candidate["model"], expected);
+        assert_eq!(read_files(&app).await.unwrap(), before.files);
+        assert_eq!(
+            tokio::fs::read_to_string(&calls)
+                .await
+                .unwrap()
+                .lines()
+                .collect::<Vec<_>>(),
+            vec!["evaluate", "--scenario-candidate"]
+        );
+    }
+
+    #[tokio::test]
+    async fn structural_preview_rejects_computed_side_effects_with_a_cached_baseline() {
+        for (expression, route, change, code) in [
+            (
+                "len(links)",
+                "/api/relationships/create/preview",
+                json!({"id":"manual","file":"example.k","from":"board","to":"add","label":{"en":"Manual"}}),
+                "relationship_effect",
+            ),
+            (
+                "len(scenarios.task_lifecycle.steps)",
+                "/api/scenarios/steps/create/preview",
+                json!({"scenario":"task_lifecycle","id":"new","node":"board","order":10,"description":{"en":"New"}}),
+                "scenario_effect",
+            ),
+        ] {
+            let (_dir, app) = fixture().await;
+            for name in ["workspace.k", "identity.k", "scheduling.k"] {
+                tokio::fs::remove_file(app.root.join("models").join(name))
+                    .await
+                    .unwrap();
+            }
+            let source = include_str!("../docs/examples/task-scenario.k")
+                .replace("model: Project {", "model: ObservedProject {");
+            let start = source.find("    \"description\": {").unwrap();
+            let end = source[start..].find("    \"contexts\": {").unwrap() + start;
+            let source = format!(
+                "schema ObservedProject(Project):\n    description: Text = {{en: str({expression})}}\n\n{}{}",
+                &source[..start],
+                &source[end..]
+            );
+            tokio::fs::write(app.root.join("models/example.k"), source)
+                .await
+                .unwrap();
+            let before = snapshot(&app).await.unwrap();
+            let mut input = change;
+            input["revision"] = json!(before.revision);
+            let (status, result) = request(app.clone(), "POST", route, input).await;
+            assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{result}");
+            assert_eq!(result["error"], code, "{result}");
+            assert_eq!(read_files(&app).await.unwrap(), before.files);
+        }
+    }
+
+    #[tokio::test]
+    async fn structural_preview_revalidates_external_changes_before_editing() {
+        let (_dir, app, calls) = counted_structural_fixture().await;
+        let before = snapshot(&app).await.unwrap();
+        tokio::fs::write(app.root.join("models/broken.k"), "model: Project {links.invalid: {from: \"missing\", to: \"patient\", label: {en: \"Invalid\"}}}\n").await.unwrap();
+        let files = read_files(&app).await.unwrap();
+        for (rev, status) in [
+            (before.revision, StatusCode::CONFLICT),
+            (revision(&files), StatusCode::UNPROCESSABLE_ENTITY),
+        ] {
+            let (actual, result) = request(
+                app.clone(),
+                "POST",
+                "/api/relationships/remove/preview",
+                json!({"revision":rev,"id":"invalid"}),
+            )
+            .await;
+            assert_eq!(actual, status, "{result}");
+        }
+        assert_eq!(read_files(&app).await.unwrap(), files);
+        assert_eq!(
+            tokio::fs::read_to_string(calls).await.unwrap(),
+            "evaluate\nevaluate\n"
+        );
+    }
+
     #[tokio::test]
     async fn relationship_commands_preview_save_preserve_history_and_reject_stale_writes() {
         let (_dir, app) = fixture().await;

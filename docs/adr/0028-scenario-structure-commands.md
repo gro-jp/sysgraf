@@ -17,3 +17,5 @@ Deleting the shared concept could damage other flows. Automatically connecting p
 ## Consequences
 
 Repeated appearances remain references to one concept. A removal may leave gaps or disconnected occurrences for the author to resolve explicitly. Empty scenarios remain editable. Native tools and browser forms share validation, revision checks and backups; two evaluations still share the existing worker deadline.
+
+The shared two-evaluation deadline consequence is superseded by [ADR 0032](0032-structural-validation-reuse.md).

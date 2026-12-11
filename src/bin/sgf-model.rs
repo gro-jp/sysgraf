@@ -16,6 +16,12 @@ fn run() -> Result<(), String> {
     let model = if mode.as_deref() == Some("--edit") {
         let request = serde_json::from_slice(&input).map_err(|e| e.to_string())?;
         sysgraf::source_edits::apply(request)?
+    } else if mode.as_deref() == Some("--relationship-candidate") {
+        let request = serde_json::from_slice(&input).map_err(|e| e.to_string())?;
+        sysgraf::relationship_edits::candidate(request)?
+    } else if mode.as_deref() == Some("--scenario-candidate") {
+        let request = serde_json::from_slice(&input).map_err(|e| e.to_string())?;
+        sysgraf::scenario_edits::candidate(request)?
     } else if mode.as_deref() == Some("--relationships") {
         let request = serde_json::from_slice(&input).map_err(|e| e.to_string())?;
         sysgraf::relationship_edits::apply(request)?

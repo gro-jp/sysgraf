@@ -57,3 +57,5 @@ ADRs record choices, alternatives, and consequences. Current mechanics belong in
 - [0030 — Generator profiles](0030-generator-profiles.md)
 
 - [0031 — Assistant engines and conversation scope](0031-assistant-engines-and-scope.md)
+
+- [0032 — Reuse validated revisions for structural edits](0032-structural-validation-reuse.md)

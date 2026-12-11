@@ -22,21 +22,38 @@ pub enum Change {
     },
 }
 
-pub fn apply(request: Request) -> Result<Value, String> {
-    let mut files = request.files;
-    let mut expected = crate::model::evaluate(&files)?;
-    crate::validate_model(&expected).map_err(|error| error.1.to_string())?;
-    let links = expected["links"].as_object_mut().ok_or("invalid_model")?;
-    match request.change {
+/// Derive the exact permitted effect from a validated baseline.
+pub fn expected(mut model: Value, change: &Change) -> Result<Value, String> {
+    let links = model["links"].as_object_mut().ok_or("invalid_model")?;
+    match change {
         Change::Create { id, file, link } => {
             if id.is_empty() || id.len() > 120 {
                 return Err("relationship_id".into());
             }
-            if !crate::valid_file(&file) {
+            if !crate::valid_file(file) {
                 return Err("filename".into());
             }
-            if links.contains_key(&id) {
+            if links.contains_key(id) {
                 return Err("relationship_exists".into());
+            }
+            links.insert(id.clone(), link.clone());
+        }
+        Change::Remove { id } => {
+            if links.remove(id).is_none() {
+                return Err("relationship_missing".into());
+            }
+        }
+    }
+    Ok(model)
+}
+
+/// Compile a source candidate. The caller must enforce the expected-effect guard.
+pub fn candidate(request: Request) -> Result<Value, String> {
+    let mut files = request.files;
+    match request.change {
+        Change::Create { id, file, link } => {
+            if !crate::valid_file(&file) {
+                return Err("filename".into());
             }
             let source = files
                 .get(&file)
@@ -45,19 +62,23 @@ pub fn apply(request: Request) -> Result<Value, String> {
             let target = BTreeMap::from([(file.clone(), source)]);
             let changed = crate::source_edits::set(&target, &["links", &id], &link)?;
             files.insert(file.clone(), changed[&file].clone());
-            links.insert(id, link);
         }
         Change::Remove { id } => {
-            if links.remove(&id).is_none() {
-                return Err("relationship_missing".into());
-            }
             files = crate::source_edits::remove(&files, &["links", &id])?;
         }
     }
     let model = crate::model::evaluate(&files)?;
     crate::validate_model(&model).map_err(|error| error.1.to_string())?;
-    if model != expected {
+    Ok(serde_json::json!({"files":files,"model":model}))
+}
+
+pub fn apply(request: Request) -> Result<Value, String> {
+    let original = crate::model::evaluate(&request.files)?;
+    crate::validate_model(&original).map_err(|error| error.1.to_string())?;
+    let expected = expected(original, &request.change)?;
+    let result = candidate(request)?;
+    if result["model"] != expected {
         return Err("relationship_effect".into());
     }
-    Ok(serde_json::json!({"files":files,"model":model}))
+    Ok(result)
 }

@@ -2,6 +2,10 @@
 
 Versions are sequential release numbers, not semantic-version compatibility promises. Each entry describes what users can do differently and what still needs work.
 
+## v0.0.34 — 2026-12-11
+
+- Reuse the validated source revision when previewing relationship and scenario changes, avoiding a second baseline compilation inside the edit worker. Keep exact whole-model checks, literal source ownership, stale-revision rejection and backups. Large candidates still compile as a whole with the existing 30-second and 16 MiB worker limits.
+
 ## v0.0.33 — 2026-12-11
 
 - Reduce repeated copying while KCL merges project modules, preserving authored source, merge behavior and diagnostic locations. Large projects still compile as a whole under the existing 30-second deadline; this does not guarantee a particular project capacity.

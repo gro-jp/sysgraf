@@ -26,6 +26,7 @@ Write and run a failing test, implement the behavior, then refactor with checks 
 | Specification generation/review/download, historical source, draft protection and browser controls | Playwright with fixture Codex; English/Japanese touch and axe checks |
 | Authored-field edits, optional occurrence descriptions, source preservation and ambiguous/computed ownership | Rust source-edit tests; Playwright preview/save, bilingual touch/axe, automation, shared-concept isolation and empty-description fallback |
 | Literal app constructors, focused ownership, dynamic/custom fallback and typed sketch edits | Rust source-index/source-edit tests and a compiled public KCL example; Codex subprocess fixtures assert shared authoring guidance |
+| Structural edit baseline reuse and exact effects | Counted-worker API tests, computed-side-effect and external-source regressions, candidate/standalone subprocess distinction; existing relationship/scenario ownership, self-loop, save and history tests |
 | KCL contract, kinds, malformed input, semantic references | Rust unit/contract tests with the native KCL worker |
 | Revision protection, preview isolation, atomic replacement, backups, history | Rust API/persistence tests and Playwright save/reload/history |
 | Coordinated edits, deletion, symlink preservation, process-exit boundaries, publication/sync failures | Rust transaction/API tests; Playwright draft review, stale conflicts, restore/history; three-platform packaged CLI smoke |
