@@ -2,6 +2,11 @@ export function operationSummary({id,tool,status,can_cancel,error}) {
   return {id,tool,status,can_cancel,...(error?{error:{error:error.error}}:{})};
 }
 
+export function supersededLoadIds(records,incoming) {
+  if(incoming.tool!=='workspace_get'||incoming.status!=='succeeded')return [];
+  return records.filter(record=>record.id!==incoming.id&&record.tool==='workspace_get'&&record.status==='succeeded').map(record=>record.id);
+}
+
 export async function runOperation(call, input, update=()=>{}, delay=()=>new Promise(resolve=>setTimeout(resolve,350))) {
   let record;
   try {
