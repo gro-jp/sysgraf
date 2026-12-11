@@ -134,6 +134,22 @@ async fn runtime_uses_fixed_isolation_flags_safe_archives_and_cleanup_on_failure
             assert!(create.iter().any(|v| v == flag), "missing {flag}");
         }
         assert!(
+            create.windows(2).any(|args| {
+                args[0] == "--tmpfs"
+                    && args[1].starts_with("/work:")
+                    && args[1].split([':', ',']).any(|option| option == "exec")
+            }),
+            "generated binaries and compiler macros require executable work storage"
+        );
+        assert!(
+            create.windows(2).any(|args| {
+                args[0] == "--tmpfs"
+                    && args[1].starts_with("/tmp:")
+                    && args[1].split([':', ',']).any(|option| option == "noexec")
+            }),
+            "temporary scratch storage must remain non-executable"
+        );
+        assert!(
             !create.iter().any(|v| v.starts_with("--volume")
                 || v.starts_with("--mount")
                 || v == "--privileged")
