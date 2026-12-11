@@ -2,6 +2,10 @@
 
 Versions are sequential release numbers, not semantic-version compatibility promises. Each entry describes what users can do differently and what still needs work.
 
+## v0.0.26 — 2026-12-11
+
+- Keep scrolled and keyboard-focused timeline cards clear of sticky lane names and time headers. Responsive scroll insets follow the lane width, preserving readable bilingual cards on phone-width screens without changing the model or its sequence.
+
 ## v0.0.25 — 2026-12-11
 
 - Add repeated occurrences and connections to a scenario from the UI, CLI, MCP or WebMCP, with bilingual descriptions, explicit sequence positions and KCL review before saving.
