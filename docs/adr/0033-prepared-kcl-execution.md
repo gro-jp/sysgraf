@@ -8,7 +8,7 @@ Model evaluation first parses every module to check imports and serialization us
 
 ## Decision
 
-Transfer the checked syntax trees into KCL's prepared-program executor, preserving the ordered main-package file list. Keep semantic resolution and evaluation in the existing isolated worker. Retain independent JSON validation against the immutable app schema and all subsequent semantic and persistence checks.
+Transfer the checked syntax trees into KCL's prepared-program executor, preserving the ordered main-package file list. Preserve the legacy source-runner path after the same guards when a program mentions the historical allowlist entry `strings`, which the pinned library does not provide; this keeps unresolved-import diagnostics unchanged. Keep semantic resolution and evaluation in the existing isolated worker. Retain independent JSON validation against the immutable app schema and all subsequent semantic and persistence checks.
 
 ## Alternatives
 

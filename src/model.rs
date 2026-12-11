@@ -13,7 +13,7 @@ pub const INPUT_LIMIT: usize = 16 * 1024 * 1024;
 const CONTRACT: &str = include_str!("../models/schema.k");
 pub(crate) static EVALUATOR: Mutex<()> = Mutex::new(());
 
-// Source-based execution is retained for the independent, app-owned validator.
+// Source execution serves the independent validator and legacy import diagnostics.
 fn execute(
     files: &BTreeMap<String, String>,
     options: Vec<kcl_ast::ast::Argument>,
@@ -84,7 +84,11 @@ pub fn evaluate(files: &BTreeMap<String, String>) -> Result<Value, String> {
             "KCL serialization reference '{name}' is unavailable in model evaluation; use named encode/decode functions"
         ));
     }
-    let output = execute_prepared(modules)?;
+    let output = if imports.requires_source_loader {
+        execute(&source, vec![])?
+    } else {
+        execute_prepared(modules)?
+    };
     let candidate = output.get("model").ok_or("KCL source must define model")?;
     // Validate again in a separate program containing only the immutable app
     // contract and a JSON option, never interpolated executable source.
@@ -141,11 +145,15 @@ pub fn source(model: &Value) -> String {
 
 #[derive(Default)]
 struct ModelImports {
+    requires_source_loader: bool,
     denied: Option<String>,
     serialization_aliases: BTreeMap<String, String>,
 }
 impl MutSelfWalker for ModelImports {
     fn walk_import_stmt(&mut self, import: &kcl_ast::ast::ImportStmt) {
+        // Historical allowlist entry absent from the pinned KCL built-ins.
+        // Keep its source-loader diagnostics; do not broaden import permissions.
+        self.requires_source_loader |= import.path.node == "strings";
         if ["json", "yaml"].contains(&import.path.node.as_str()) {
             let alias = import
                 .asname
@@ -267,6 +275,18 @@ mod prepared_tests {
         .unwrap();
         assert_eq!(output["answer"], 7);
     }
+    #[test]
+    fn unresolved_allowed_import_retains_source_loader_diagnostics() {
+        let files = BTreeMap::from([("unresolved.k".into(), "import strings\n".into())]);
+        let mut original = files.clone();
+        original.insert("schema.k".into(), CONTRACT.into());
+        let expected = {
+            let _guard = EVALUATOR.lock().unwrap_or_else(|e| e.into_inner());
+            execute(&original, vec![]).unwrap_err()
+        };
+        assert_eq!(evaluate(&files).unwrap_err(), expected);
+    }
+
     #[test]
     fn retains_native_type_errors_with_source_locations() {
         let files = BTreeMap::from([("bad.k".into(), "value: int = \"invalid\"\n".into())]);
