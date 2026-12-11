@@ -596,6 +596,10 @@ export const messages = {
     "Use a filename such as billing.k; the schema is read only.",
     "billing.k のような名前を使用してください。スキーマは読み取り専用です。",
   ],
+  model_input_limit: [
+    "The model evaluation input exceeds 16 MiB. Reduce the total source or edit batch size and try again.",
+    "モデルの評価入力が 16 MiB を超えています。ソース全体または一括編集のサイズを減らして、もう一度お試しください。",
+  ],
   validation_timeout: [
     "KCL validation exceeded 30 seconds.",
     "KCL の検証が30秒を超えました。",

@@ -194,6 +194,12 @@ async fn model_worker_result(app: &App, files: &Files, index: bool) -> Result<Va
     run_model_worker(app, input, if index { Some("--index") } else { None }).await
 }
 async fn run_model_worker(app: &App, input: Vec<u8>, mode: Option<&str>) -> Result<Value> {
+    if input.len() > model::INPUT_LIMIT {
+        return Err(fail(
+            "model_input_limit",
+            "Model worker input exceeds 16 MiB",
+        ));
+    }
     let evaluation = async {
         let mut command = Command::new(&app.model_worker);
         if let Some(mode) = mode {
@@ -1087,6 +1093,49 @@ mod contract_tests {
             serde_json::from_slice(&bytes).unwrap_or(Value::Null),
         )
     }
+    #[tokio::test]
+    async fn model_worker_input_limit_rejects_oversize_before_starting_every_mode() {
+        let mut app = crate::tests::app();
+        app.model_worker = PathBuf::from("/nonexistent/sgf-model");
+        for mode in [
+            None,
+            Some("--index"),
+            Some("--edit"),
+            Some("--relationships"),
+            Some("--scenarios"),
+        ] {
+            let error = run_model_worker(&app, vec![b' '; 16 * 1024 * 1024 + 1], mode)
+                .await
+                .unwrap_err();
+            assert_eq!(error.0, StatusCode::UNPROCESSABLE_ENTITY);
+            assert_eq!(error.1, "model_input_limit", "{mode:?}: {error:?}");
+            let boundary = run_model_worker(&app, vec![b' '; 16 * 1024 * 1024], mode)
+                .await
+                .unwrap_err();
+            assert_eq!(
+                boundary.1, "kcl_unavailable",
+                "the exact boundary must reach the worker"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn model_worker_input_limit_counts_serialized_bytes_and_preserves_disk_source() {
+        let (_dir, mut app) = fixture().await;
+        app.model_worker = PathBuf::from("/nonexistent/sgf-model");
+        // Escaping makes the serialized request exceed the limit even though raw source is smaller.
+        let source = format!("#{}", "\"".repeat(8 * 1024 * 1024));
+        tokio::fs::write(app.root.join("models/large.k"), &source)
+            .await
+            .unwrap();
+        let before = read_files(&app).await.unwrap();
+        assert!(before.values().map(String::len).sum::<usize>() < 16 * 1024 * 1024);
+        let (status, error) = request(app.clone(), "GET", "/api/workspace", Value::Null).await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(error["error"], "model_input_limit");
+        assert_eq!(read_files(&app).await.unwrap(), before);
+    }
+
     #[tokio::test]
     async fn scope_manifest_selects_authored_context_without_mutation_and_checks_revision() {
         let (_dir, app) = fixture().await;
