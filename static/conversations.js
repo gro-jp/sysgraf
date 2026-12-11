@@ -22,6 +22,34 @@ export function create(ctx){
       if(turn.engine)response.append(el('p',turn.engine==='claude'?'Claude Code CLI':turn.engine==='agy'?'AGY CLI':'Codex CLI','refinement-turn-engine'));
       response.append(el('p',ctx.t('refinement_turn',{status:ctx.t('refinement_status_'+turn.status),revision:turn.revision.slice(0,12)}),'refinement-turn-meta'));
       response.append(el('p',turn.status==='running'?ctx.t('generating'):turn.status==='interrupted'?ctx.t('proposal_interrupted'):turn.status==='failed'?ctx.t(turn.summary):turn.summary));
+      if(turn.status!=='running'){
+        const inspect=el('button',ctx.t('assistant_context_inspect'),'text-button inspect-assistant-context');inspect.type='button';
+        const evidence=el('div','','assistant-context-evidence');evidence.hidden=true;evidence.id=`assistant-context-${turn.id}`;
+        inspect.setAttribute('aria-controls',evidence.id);inspect.setAttribute('aria-expanded','false');
+        let loading=false;
+        inspect.addEventListener('click',async()=>{
+          if(loading)return;
+          loading=true;inspect.setAttribute('aria-disabled','true');inspect.setAttribute('aria-expanded','true');evidence.hidden=false;evidence.replaceChildren(el('p',ctx.t('scope_loading')));
+          try{
+            const job=await ctx.api(`/api/jobs/${turn.id}`);
+            const reads=job.context_reads??(job.scope?[job.scope]:[]);
+            evidence.replaceChildren(el('p',ctx.t(job.context_reads?.length?'assistant_context_recorded':'assistant_context_legacy')));
+            evidence.append(el('p',ctx.t('proposal_base',{revision:job.revision.slice(0,12)})));
+            for(const [index,plan] of reads.entries()){
+              const details=el('details');details.append(el('summary',ctx.t('assistant_context_read',{number:index+1,bytes:plan.source_bytes})));
+              for(const [field,label] of [['editable','scope_editable'],['read_only','scope_readonly'],['omitted','scope_omitted']]){
+                details.append(el('strong',ctx.t(label)));
+                const list=el('ul');for(const file of plan[field]??[])list.append(el('li',file));
+                if(!list.children.length)list.append(el('li',ctx.t('scope_none')));
+                details.append(list);
+              }
+              evidence.append(details);
+            }
+          }catch(error){evidence.replaceChildren(el('p',error.message));}
+          finally{loading=false;inspect.removeAttribute('aria-disabled');}
+        });
+        response.append(inspect,evidence);
+      }
       if(turn.status==='ready'){
         const review=el('button',ctx.t('review_proposed_source'),'text-button');review.type='button';
         review.addEventListener('click',async()=>{try{await ctx.review(await ctx.api(`/api/jobs/${turn.id}`));}catch(error){ctx.toast(error.message);}});

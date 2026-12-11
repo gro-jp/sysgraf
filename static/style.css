@@ -1791,3 +1791,6 @@ dialog::backdrop {
   #model-operations{padding:0;margin-block:0;}
   .model-operation p{margin:0;}
 }
+.assistant-context-evidence { overflow-wrap: anywhere; }
+.inspect-assistant-context { min-height: 44px; }
+.assistant-context-evidence summary { min-height: 44px; padding-block: 12px; cursor: pointer; }

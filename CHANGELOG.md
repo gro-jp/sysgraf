@@ -2,6 +2,11 @@
 
 Versions are sequential release numbers, not semantic-version compatibility promises. Each entry describes what users can do differently and what still needs work.
 
+## v0.0.41 — 2026-12-12
+
+- Start project-wide discussions that exceed the full-source prompt budget from a catalog, then let the selected CLI request complete source modules. Keep drafts, discussion history, revision checks and explicit proposal acceptance; reject edits to unread modules and overrides of their declarations.
+- Inspect the source context prepared for each assistant prompt from the chat, including after reload and through the proposal API/CLI/MCP. Retrieval is bounded to eight responses and the existing 2 MB prompt limit; dynamic KCL, oversized modules/catalogs and long histories can still require narrower scope.
+
 ## v0.0.40 — 2026-12-12
 
 - Keep only the latest successful model-load notice so repeated reads do not stack completed messages above the diagram. Active work, errors, cancellations and save notices retain their existing handling; replaced notices do not delete server results.

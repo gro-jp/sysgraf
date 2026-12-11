@@ -53,6 +53,7 @@ export function create(ctx){
       details.append(list);
     }
     root.append(details);
+    if(plan.target.kind==='project'){const note=document.createElement('p');note.textContent=ctx.t('assistant_context_project');root.append(note);}
     const catalog=document.createElement('p');catalog.textContent=ctx.t('scope_catalog');root.append(catalog);
     if(plan.fallback){const note=document.createElement('p');note.textContent=ctx.t('scope_fallback');root.append(note);}
   }
