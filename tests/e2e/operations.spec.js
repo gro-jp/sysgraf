@@ -18,6 +18,10 @@ test('validation cancellation stays reachable inside the source dialog and retai
   await page.locator('#validate-source').click();
   const row=page.locator('#source-dialog #model-operations [data-operation-id="modal-validation"]');
   await expect(row).toBeVisible();
+  const dialog=await page.locator('#source-dialog').boundingBox();
+  const notice=await page.locator('#source-dialog #model-operations').boundingBox();
+  expect(notice.x).toBeGreaterThanOrEqual(dialog.x);
+  expect(notice.x+notice.width).toBeLessThanOrEqual(dialog.x+dialog.width);
   const cancel=row.getByRole('button',{name:'Cancel',exact:true});
   await cancel.focus();phase='running';
   await expect(row).toContainText('Working in the background');
@@ -61,6 +65,9 @@ test('background validation keeps the cached model visible and can be cancelled'
   await expect(page.locator('#model-operations')).toBeVisible();
   await expect(page.locator('#workspace-name')).toHaveText(snapshot.model.name.en);
   await expect(page.locator('#model-operations')).toContainText('Validating model');
+  const notice=await page.locator('#model-operations').boundingBox();
+  const canvas=await page.locator('#canvas').boundingBox();
+  expect(notice.y+notice.height).toBeLessThanOrEqual(canvas.y);
   for(const locale of ['ja','en-ja','ja-en','en']) {
     await page.locator('#locale').selectOption(locale);
     const japanese=locale.startsWith('ja');
@@ -69,6 +76,7 @@ test('background validation keeps the cached model visible and can be cancelled'
   }
   await page.setViewportSize({width:390,height:844});
   const cancel=page.locator('#model-operations button').filter({hasText:'Cancel'});
+  await expect(cancel).toBeInViewport();
   expect((await cancel.boundingBox()).height).toBeGreaterThanOrEqual(44);
   await cancel.click();
   await expect(page.locator('#model-operations')).toContainText('Cancelled');

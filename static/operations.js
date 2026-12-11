@@ -9,8 +9,12 @@ export function create({call,t,toast}) {
   // A panel outside a modal dialog is inert, including its Cancel control.
   function place(){
     const dialogs=[...document.querySelectorAll('dialog[open]')];
-    const parent=document.activeElement?.closest('dialog[open]')||dialogs.at(-1)||document.body;
-    if(panel.parentElement!==parent)parent.append(panel);
+    const workspace=document.querySelector('.model-area');
+    const parent=document.activeElement?.closest('dialog[open]')||dialogs.at(-1)||workspace||document.body;
+    if(panel.parentElement!==parent){
+      if(parent===workspace)parent.insertBefore(panel,document.querySelector('#scenario-controls'));
+      else parent.append(panel);
+    }
   }
   new MutationObserver(place).observe(document.body,{subtree:true,attributes:true,attributeFilter:['open']});
   function element(tag,key){const e=document.createElement(tag);e.textContent=t(key);e.dataset.i18n=key;return e;}
