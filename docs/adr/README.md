@@ -61,3 +61,5 @@ ADRs record choices, alternatives, and consequences. Current mechanics belong in
 - [0032 — Reuse validated revisions for structural edits](0032-structural-validation-reuse.md)
 
 - [0033 — Execute checked KCL syntax trees](0033-prepared-kcl-execution.md)
+
+- [0034 — Background model operations](0034-background-model-operations.md)

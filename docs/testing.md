@@ -20,6 +20,7 @@ Write and run a failing test, implement the behavior, then refactor with checks 
 
 | Concern | Automated evidence |
 |---|---|
+| Background model operations | Rust queue/project/conflict/cancellation tests; CLI/MCP polling transport tests; JS routing/polling tests; Playwright cached-model, cancellation and touch/accessibility checks |
 | Assistant preferences, stale updates, per-session routing, immutable turn attribution, CLI envelopes and bounded subprocesses | Rust unit/API/subprocess tests; optional installed-CLI check |
 | Context inference, pinned discussions, session overrides, preferences, reload, touch layout and language modes | JS unit tests and Playwright with all three CLI protocol fixtures |
 | Specification capture, bounded dependencies, source coverage, provider failures, project isolation, durable jobs, review fingerprints and safe documents | Rust unit/API tests, subprocess fixtures, bilingual Markdown evidence checks |
@@ -140,3 +141,9 @@ Release-package tests verify exact generator build-context files, licenses and e
 Concurrent local runs have exceeded existing interview polling and cancellation-worker startup budgets. The unchanged tests passed in isolation and subsequent suites; their deadlines and behavioral assertions were not relaxed. `RUST_TEST_THREADS=4 ./scripts/check.sh` limits independent harness concurrency on resource-constrained machines while retaining each test's explicit concurrency checks. Do not overlap Playwright runs using the default output/report directories: one such overlap deleted another run's trace artifacts and invalidated that run.
 
 Generator profile tests cover catalog metadata and duplicate IDs, alternate source policies/scaffolds, container command routing, runner-output parsing, shared inventory/phase enforcement and a complete alternate fixture job through review/export. The alternate driver is a protocol fixture, not evidence of a production language implementation. Browser coverage exercises explicit profile selection, submitted IDs, project-local reload persistence, literal bilingual descriptions, and removal without implicit fallback.
+
+### Isolated browser harness readiness
+
+The harness requires its own server's ready message before probing the selected port. A Python regression test starts an unrelated HTTP server and verifies that a failed disposable server cannot send browser tests to that existing listener. Large-model timings remain separate from CI correctness checks; the existing renderer budget is not relaxed by background validation.
+
+The background-operation registry tests also verify actual task cancellation and slot release, panic-to-failure conversion, oversized-result rejection and UTF-8-safe diagnostic limits. The graph viewport regression checks measurement before card insertion and fitting after resize. The existing 6,000-concept render budget remains unchanged; these correctness checks do not substitute for that performance gate.

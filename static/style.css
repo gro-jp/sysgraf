@@ -1762,3 +1762,10 @@ dialog::backdrop {
   #chat-panel > .assistant-body {overflow:visible;flex-shrink:0;}
   #chat-panel > #chat-form {flex-shrink:0;}
 }
+#model-operations {position:relative;flex:0 0 auto;max-height:25dvh;overflow:auto;background:var(--surface,#fff);color:var(--ink,#172a29);border:1px solid #acbdb8;border-radius:12px;padding:.25rem;margin:.25rem 1rem;}
+#model-operations[hidden]{display:none;}
+.model-operation{display:flex;align-items:center;justify-content:space-between;gap:.8rem;padding:.25rem;}
+.model-operation + .model-operation{border-top:1px solid #dbe3df;}
+.model-operation p{margin:.3rem 0;font-size:.85rem;}
+.model-operation small{display:block;}
+.model-operation button{min-height:44px;min-width:44px;flex-shrink:0;}

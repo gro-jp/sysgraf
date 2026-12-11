@@ -308,6 +308,7 @@ export function createGraph({ onSelect }) {
   const canvas = document.querySelector("#canvas"),
     world = document.querySelector("#graph-world");
   let metrics = cardMetrics(locale);
+  let viewport = null;
   let nodes = [],
     scale = 1,
     x = 0,
@@ -341,6 +342,8 @@ export function createGraph({ onSelect }) {
   }
   function fit() {
     if (!nodes.length) return;
+    const {width, height} = viewport ?? {width: canvas.clientWidth, height: canvas.clientHeight};
+    viewport = null;
     const minX = Math.min(...nodes.map(([, n]) => n.x)),
       minY = Math.min(...nodes.map(([, n]) => n.y));
     const maxX = Math.max(...nodes.map(([, n]) => n.x + metrics.width)),
@@ -350,13 +353,13 @@ export function createGraph({ onSelect }) {
       Math.max(
         0.15,
         Math.min(
-          (canvas.clientWidth - 70) / (maxX - minX),
-          (canvas.clientHeight - 100) / (maxY - minY),
+          (width - 70) / (maxX - minX),
+          (height - 100) / (maxY - minY),
         ),
       ),
     );
-    x = (canvas.clientWidth - (maxX - minX) * scale) / 2 - minX * scale;
-    y = (canvas.clientHeight - (maxY - minY) * scale) / 2 - minY * scale - 12;
+    x = (width - (maxX - minX) * scale) / 2 - minX * scale;
+    y = (height - (maxY - minY) * scale) / 2 - minY * scale - 12;
     transform();
   }
   function select(id) {
@@ -372,6 +375,8 @@ export function createGraph({ onSelect }) {
     const bilingual = languages().length === 2;
     nodes = layoutNodes(visibleNodes(model, filters), filters.context, locale);
     world.replaceChildren();
+    // Measure before inserting cards to avoid laying out the unscaled graph.
+    viewport = {width: canvas.clientWidth, height: canvas.clientHeight};
     minus.setAttribute("aria-label", t("zoom_out"));
     plus.setAttribute("aria-label", t("zoom_in"));
     const {layer,links}=createLinks(model,nodes,metrics,{showLabels:document.querySelector("#show-labels").checked});
@@ -434,6 +439,6 @@ export function createGraph({ onSelect }) {
     if (e.key === "-") zoom(0.8);
     if (e.key === "0") fit();
   });
-  new ResizeObserver(() => fit()).observe(canvas);
-  return { render, fit, select, clear() {nodes=[];world.replaceChildren();}, pan(dx,dy) { x+=dx; y+=dy; transform(); } };
+  new ResizeObserver(() => { viewport = null; fit(); }).observe(canvas);
+  return { render, fit, select, clear() {viewport=null;nodes=[];world.replaceChildren();}, pan(dx,dy) { x+=dx; y+=dy; transform(); } };
 }

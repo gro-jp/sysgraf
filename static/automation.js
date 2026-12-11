@@ -27,9 +27,21 @@ export async function connect({control,viewState,api,apiPath,setSnapshot,toast,t
       if(result.navigate&&!options.deferNavigation)setTimeout(()=>location.assign(result.navigate),100);
       return result;
     }
-    const response=await fetch(apiPath('/api/tools/call'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,arguments:args}),signal:options.signal});
-    const result=await response.json();
-    if(!response.ok)throw new Error(t(result.error)+'\n'+result.detail);
+    const request=async(tool,argumentsValue)=>{
+      const response=await fetch(apiPath('/api/tools/call'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:tool,arguments:argumentsValue}),signal:options.signal});
+      const result=await response.json();
+      if(!response.ok){const error=new Error(t(result.error)+'\n'+result.detail);error.code=result.error;throw error;}
+      return result;
+    };
+    const queued=tools.find(tool=>tool.name==='operation_start')?.inputSchema.properties.tool.enum.includes(name);
+    let result;
+    if(queued){
+      const {project,...argumentsValue}=args;
+      const input={tool:name,arguments:argumentsValue,...(project?{project}:{})};
+      const {runOperation}=await import('./operation-client.js');
+      try {result=await runOperation((tool,value)=>request(tool,{...value,...(project?{project}:{})}),input);}
+      catch(error){if(error.code)error.message=t(error.code)+(error.detail?'\n'+error.detail:'');throw error;}
+    }else result=await request(name,args);
     if((name==='model_save'||name==='model_changes_save'||name==='model_edits_save'||name==='relationship_create_save'||name==='relationship_remove_save'||['scenario_step_create_save','scenario_step_remove_save','scenario_transition_create_save','scenario_transition_remove_save'].includes(name)||name==='proposal_apply'||name==='interview_apply')&&(!args.project||args.project===viewState().project))setSnapshot(result);
     await onResult(name,result);
     return result;

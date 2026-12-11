@@ -2,6 +2,11 @@
 
 Versions are sequential release numbers, not semantic-version compatibility promises. Each entry describes what users can do differently and what still needs work.
 
+## v0.0.36 — 2026-12-12
+
+- Run model loading and direct-edit previews/saves as bounded background operations with visible progress. Keep the cached model visible while loading; allow cancellation of queued work and running previews, while protecting a save once publication begins. CLI, MCP and WebMCP use the same operation handlers.
+- Preserve original validation and conflict errors, with bounded diagnostic text. Operation records are held in memory and may be evicted; connection loss never automatically retries a save. Large models still require whole-project KCL evaluation, now with a 240-second worker budget for queued operations.
+
 ## v0.0.35 — 2026-12-11
 
 - Avoid parsing project source twice during KCL evaluation by executing the syntax trees already checked for restricted imports. Preserve native diagnostics, independent app-schema validation and existing worker limits. Whole-project evaluation can still exceed the deadline on large models.

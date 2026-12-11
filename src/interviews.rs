@@ -738,6 +738,8 @@ mod tests {
             generation_slot: Default::default(),
             refinement_actions: Default::default(),
             model_cache: Default::default(),
+            operations: Default::default(),
+            model_timeout: Duration::from_secs(30),
             assistant: Default::default(),
         };
         let project = projects::create(
@@ -849,6 +851,8 @@ mod tests {
             generation_slot: Default::default(),
             refinement_actions: Default::default(),
             model_cache: Default::default(),
+            operations: Default::default(),
+            model_timeout: Duration::from_secs(30),
             assistant: Default::default(),
         };
         let project = projects::create(
@@ -1019,6 +1023,8 @@ mod tests {
             generation_slot: Default::default(),
             refinement_actions: Default::default(),
             model_cache: Default::default(),
+            operations: Default::default(),
+            model_timeout: Duration::from_secs(30),
             assistant: Default::default(),
         };
         let project = projects::create(

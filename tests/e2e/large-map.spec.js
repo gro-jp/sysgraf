@@ -16,7 +16,13 @@ test('a large map reaches a painted, usable state without dropping concepts or r
       model.links[id]={from:id,to:`case_${i}_${kinds[(j+1)%kinds.length]}`,label:{en:'Next',ja:'次へ'}};
     }
   }
-  await page.route('**/api/projects/demo/workspace',route=>route.fulfill({json:{...snapshot,model}}));
+  // Intercept the one initial model load, not subsequent status polling.
+  await page.route('**/api/projects/demo/tools/call',route=>{
+    const input=route.request().postDataJSON();
+    expect(input.name).toBe('operation_start');
+    expect(input.arguments.tool).toBe('workspace_get');
+    return route.fulfill({json:{id:'render-fixture',tool:'workspace_get',status:'succeeded',can_cancel:false,result:{...snapshot,model}}});
+  },{times:1});
   const started=performance.now();
   await page.goto('/projects/demo');
   await page.waitForFunction(()=>Boolean(window.sysgraf));

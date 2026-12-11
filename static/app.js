@@ -57,6 +57,7 @@ let graph,
   generations,
   toastTimer,
   running = false;
+let operations, operationPanel;
 export function toast(message) {
   $("#toast").textContent = message;
   $("#toast").hidden = false;
@@ -64,6 +65,17 @@ export function toast(message) {
   toastTimer = setTimeout(() => ($("#toast").hidden = true), 6500);
 }
 export async function api(path, body) {
+  const {operationFor}=await import('./operation-routes.js');
+  const operation=operationFor(path,body);
+  if(operation){
+    operations ??= import('./operations.js').then(module=>operationPanel=module.create({
+      call:(name,args)=>rawApi('/api/tools/call',{name,arguments:args}),t,toast,
+    }));
+    return (await operations).run(operation);
+  }
+  return rawApi(path,body);
+}
+async function rawApi(path, body) {
   let response;
   try {
     response = await fetch(apiPath(path), {
@@ -772,6 +784,12 @@ async function start() {
       $("#search").focus();
     }
   });
+  const cached = storageGet("sysgraf.snapshot");
+  if(cached) {
+    setSnapshot(cached);
+    for(const id of ["open-source","new-module","export"]) $("#"+id).disabled=true;
+    $(".workspace").setAttribute("aria-busy","true");
+  }
   try {
     setSnapshot(await api("/api/workspace"));
   } catch (error) {
@@ -863,6 +881,7 @@ export async function control(args) {
     }
     case 'generations_open': requireValue(Boolean(generations));await generations.open();break;
     case 'generations_close': requireValue(Boolean(generations));generations.close();break;
+    case 'operation_dismiss': requireValue(Boolean(operationPanel));operationPanel.dismiss(args.id);break;
     case 'preferences_open': await(await ensureAssistantEngines()).open();break;
     case 'preferences_close': $('#preferences-dialog').close();break;
     case 'assistant_engine': await(await ensureAssistantEngines()).select(value);break;
@@ -948,5 +967,5 @@ export async function control(args) {
   return viewState();
 }
 export function viewState() {
-  return {assistantEngine:assistantEngines?.engine??null,preferredEngine:assistantEngines?.preferred??null,preferencesOpen:$('#preferences-dialog').open,decision:decisions?.selected()??null,behaviors:Object.keys(state.model?.behaviors||{}),openBehaviors:[...document.querySelectorAll('[data-behavior-id][open]')].map(item=>item.dataset.behaviorId),project:projectId,scenario:state.scenario,scenarios:Object.keys(state.model?.scenarios||{}),scope:refinement?.scope??null,conversation:refinement?.conversations.id??null,locale,context:state.context,intent:state.intent,search:state.search,selected:state.selected,file:state.file,revision:state.snapshot?.revision,proposal:state.proposal?.id??null,view:state.view,treeGroups:state.view==='tree'?collections.groups():[],offline:state.offline,sourceOpen:$('#source-dialog').open,chatOpen:!$('#chat-panel').hidden};
+  return {operations:operationPanel?.state()??[],assistantEngine:assistantEngines?.engine??null,preferredEngine:assistantEngines?.preferred??null,preferencesOpen:$('#preferences-dialog').open,decision:decisions?.selected()??null,behaviors:Object.keys(state.model?.behaviors||{}),openBehaviors:[...document.querySelectorAll('[data-behavior-id][open]')].map(item=>item.dataset.behaviorId),project:projectId,scenario:state.scenario,scenarios:Object.keys(state.model?.scenarios||{}),scope:refinement?.scope??null,conversation:refinement?.conversations.id??null,locale,context:state.context,intent:state.intent,search:state.search,selected:state.selected,file:state.file,revision:state.snapshot?.revision,proposal:state.proposal?.id??null,view:state.view,treeGroups:state.view==='tree'?collections.groups():[],offline:state.offline,sourceOpen:$('#source-dialog').open,chatOpen:!$('#chat-panel').hidden};
 }

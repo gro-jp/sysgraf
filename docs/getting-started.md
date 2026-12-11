@@ -69,6 +69,12 @@ When an edit spans several modules, edit each file first. The pending-change lis
 
 ![Review coordinated source changes](screenshots/source-changes.png)
 
+Large model loads, validation and saves run in the background. The **Model operations** panel shows whether work is queued, running or complete. Your previously loaded model remains visible while a fresh copy loads. **Cancel** stops queued work or a running validation; once saving starts, wait for its result. Closing the tab does not cancel a save.
+
+If the connection is lost, inspect the current model before retrying a save. Operation records are temporary and disappear when the server restarts. They are not a replacement for revision history.
+
+![Illustrative pending validation state using the public example model](screenshots/background-validation.png)
+
 Browser drafts are retained locally across reloads. They are not backups across devices or browsers. Export a module or back up the workspace folder for portability.
 
 ## 5. Propose an architecture change
