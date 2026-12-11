@@ -1,6 +1,6 @@
 [package]
 name = "sysgraf"
-version = "0.0.32"
+version = "0.0.33"
 edition = "2024"
 default-run = "sysgraf"
 rust-version = "1.100"
@@ -33,3 +33,9 @@ base64 = "0.22.1"
 
 [patch."https://github.com/kcl-lang/kcl"]
 rustc_span = { path = "vendor/rustc_span" }
+kcl-sema = { path = "vendor/kcl-sema" }
+
+[workspace]
+members = ["vendor/kcl-sema", "vendor/rustc_span"]
+default-members = ["."]
+resolver = "3"

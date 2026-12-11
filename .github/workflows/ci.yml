@@ -27,7 +27,9 @@ jobs:
       - run: cargo fmt --check
       - run: cargo fmt --manifest-path vendor/rustc_span/Cargo.toml -- --check
       - run: cargo test -p rustc_span --lib --locked
-      - run: cargo clippy --all-targets --locked -- -D warnings
+      - run: rustfmt --edition 2024 --check vendor/kcl-sema/src/pre_process/config.rs
+      - run: cargo test -p kcl-sema --lib --locked
+      - run: cargo clippy --all-targets --no-deps --locked -- -D warnings
       - run: cargo test --locked
       - run: npm test
       - run: python3 -m unittest discover -s tests -p 'test_*.py'
