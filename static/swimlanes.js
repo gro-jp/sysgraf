@@ -16,6 +16,7 @@ export function createSwimlanes({onSelect}) {
   }
   function render(model,filters,diff,selected,scenario='') {
     current=[model,filters,diff,selected,scenario];lastAxis=axisWidth();
+    root.style.setProperty('--timeline-axis',`${lastAxis}px`);
     const visible=visibleNodes(model,scenario?{...filters,intent:''}:filters);
     const layout=scenario?scenarioLayout(model,visible,scenario,locale,lastAxis):swimlaneLayout(model,visible,locale,lastAxis);
     const left=root.scrollLeft,top=root.scrollTop;

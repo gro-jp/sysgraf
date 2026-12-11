@@ -1500,7 +1500,7 @@ dialog::backdrop {
 .decision-card button {min-height:44px;}
 
 /* A native scrolling timeline keeps labels readable on touch screens. */
-#swimlanes { position:relative; flex:1; min-height:330px; min-width:0; overflow:auto; overscroll-behavior:contain; touch-action:pan-x pan-y; border-block:1px solid var(--line); background:#fcfcf7; }
+#swimlanes { scroll-padding:52px 8px 8px calc(var(--timeline-axis,140px) + 8px); position:relative; flex:1; min-height:330px; min-width:0; overflow:auto; overscroll-behavior:contain; touch-action:pan-x pan-y; border-block:1px solid var(--line); background:#fcfcf7; }
 .swimlane-content { position:relative; isolation:isolate; }
 .timeline-header { position:sticky; top:0; height:44px; z-index:4; background:#f4f5ee; border-bottom:1px solid var(--line); }
 .timeline-corner { position:sticky; left:0; display:flex; align-items:center; height:44px; padding:12px; z-index:2; background:#e9eddf; font-size:12px; font-weight:700; border-right:1px solid var(--line); }

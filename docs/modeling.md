@@ -107,3 +107,9 @@ Select an occurrence to **Add scenario connection** or remove it. Connections ta
 These controls support touch, keyboard and all four language modes. Empty scenarios can receive a first step. Source drafts, pending proposals and offline mode retain the existing edit guards. Computed or ambiguous declarations require the source editor or an assistant proposal.
 
 ![Japanese-first bilingual scenario connection form on a phone-width screen](screenshots/scenario-create-touch.png)
+
+### Moving through a timeline
+
+Use native scrolling or Tab between occurrence cards. When the browser brings a card into view, SysGraf reserves space for the sticky type labels and time header so they do not cover the focused card. Language order and the model's sequence remain unchanged.
+
+![A focused Japanese-first bilingual timeline card beside its sticky lane label on a phone-width screen](screenshots/timeline-focus-touch.png)

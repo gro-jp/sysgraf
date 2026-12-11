@@ -183,3 +183,41 @@ test('occurrence descriptions are bilingual, editable and independent of shared 
   await expect(page.locator('[data-occurrence="submit"]')).toContainText('State for submit');
 
 });
+
+test('timeline scrolling keeps focused cards clear of sticky row and time labels',async({page,request})=>{
+  const {id,base,snapshot}=await project(request);
+  await page.goto(`/projects/${id}`);await page.waitForFunction(()=>Boolean(window.sysgraf));
+  await page.evaluate(()=>window.sysgraf.call('browser_scenario',{value:'repeated_journey'}));
+  for(const width of [390,1440]){
+    await page.setViewportSize({width,height:1000});
+    for(const mode of ['en','ja','en-ja','ja-en']){
+      await page.evaluate(value=>window.sysgraf.call('browser_locale',{value}),mode);
+      const card=page.locator('[data-occurrence="after"]');
+      await card.evaluate(el=>el.scrollIntoView({block:'start',inline:'start'}));
+      await card.focus();
+      const bounds=await card.evaluate(el=>{
+        const b=el.getBoundingClientRect(),root=document.querySelector('#swimlanes').getBoundingClientRect(),label=el.closest('.swimlane-row').querySelector('.swimlane-title').getBoundingClientRect(),header=document.querySelector('.timeline-header').getBoundingClientRect();
+        return {left:b.left,right:b.right,top:b.top,labelRight:label.right,headerBottom:header.bottom,rootRight:root.right,rootBottom:root.bottom,hit:el.contains(document.elementFromPoint(b.left+3,b.top+3))};
+      });
+      expect(bounds.left).toBeGreaterThanOrEqual(bounds.labelRight+2);
+      expect(bounds.right).toBeLessThanOrEqual(bounds.rootRight);
+      expect(bounds.top).toBeGreaterThanOrEqual(bounds.headerBottom+2);
+      expect(bounds.hit).toBe(true);
+      await expect(card).toBeFocused();
+      await page.locator('[data-occurrence="before"]').focus();
+      await page.keyboard.press('Tab');await expect(card).toBeFocused();
+      const keyboard=await card.evaluate(el=>{
+        const b=el.getBoundingClientRect(),label=el.closest('.swimlane-row').querySelector('.swimlane-title').getBoundingClientRect(),header=document.querySelector('.timeline-header').getBoundingClientRect();
+        return {left:b.left,labelRight:label.right,top:b.top,headerBottom:header.bottom,hit:el.contains(document.elementFromPoint(b.left+3,b.top+3))};
+      });
+      expect(keyboard.left).toBeGreaterThanOrEqual(keyboard.labelRight+2);
+      expect(keyboard.top).toBeGreaterThanOrEqual(keyboard.headerBottom+2);
+      expect(keyboard.hit).toBe(true);
+      if(width===390&&mode==='ja-en'){
+        await expect(page.locator('#toast')).toBeHidden({timeout:8000});
+        await page.locator('#swimlanes').screenshot({path:'/tmp/sysgraf-timeline-focus-touch.png'});
+      }
+    }
+  }
+  expect((await (await request.get(base+'/workspace')).json()).revision).toBe(snapshot.revision);
+});
