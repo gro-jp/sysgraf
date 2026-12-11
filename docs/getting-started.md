@@ -115,6 +115,10 @@ The [task scenario example](examples/task-scenario.k) shows one board three time
 
 ![Authored task scenario with repeated UI and read-model occurrences](screenshots/scenarios.png)
 
+The page heading follows your focus: an authored scenario in Swimlanes, its use case in the other views, or the selected context when you clear focus. The heading and description follow your language order.
+
+![The active scenario named above the bilingual workspace](screenshots/focused-workspace.png)
+
 
 ## See screen sketches in a workflow
 

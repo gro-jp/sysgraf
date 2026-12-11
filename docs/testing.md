@@ -34,7 +34,7 @@ Write and run a failing test, implement the behavior, then refactor with checks 
 | Path traversal, Host, Origin, cross-site requests, response headers | Rust boundary tests |
 | Codex structured response, failures, timeout, invalid generated KCL, job acceptance | Rust subprocess tests with controlled executables |
 | Generated graph preview, apply/discard and persisted links | Playwright against fixture Codex through the actual server |
-| Context/intent/search, shared scenario membership, diffs, module ownership | JS unit tests; Playwright switches reused cross-context concepts through every view, preserves selection/ownership, and reloads bilingual Cards offline |
+| Context/intent/search, visible-scope heading, shared scenario membership, diffs, module ownership | JS unit tests; Playwright switches reused cross-context concepts through every view, preserves selection/ownership, and reloads bilingual Cards offline |
 | Translation parity, fallback, interpolation, accessible names | JS unit tests and Japanese browser checks |
 | Keyboard, dialogs, mobile layout, contrast | Playwright and axe WCAG A/AA checks |
 | Draft recovery, export, service-worker exclusions, offline reload, and slow-start readiness | Playwright |

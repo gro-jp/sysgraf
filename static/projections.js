@@ -1,5 +1,15 @@
 import {cardMetrics} from './graph.js';
 
+export function workspaceHeading(model,{context,intent,scenario,view}) {
+  const focused=model.nodes[intent];
+  if(focused?.kind==='intent') {
+    const timeline=model.scenarios?.[scenario];
+    const content=view==='swimlane'&&timeline?.intent===intent?timeline:focused;
+    return {title:content.name,description:content.description};
+  }
+  return {title:context==='all'?null:model.contexts[context]??null,description:null};
+}
+
 const TYPE_ORDER=['principal','external_system','intent','view','api','command','service','policy','event','event_handler','read_model','aggregate','entity','value_object'];
 export function typeLanes(nodes) {
   const groups=new Map();

@@ -2,6 +2,10 @@
 
 Versions are sequential release numbers, not semantic-version compatibility promises. Each entry describes what users can do differently and what still needs work.
 
+## v0.0.37 — 2026-12-12
+
+- Show the active scenario name and description in authored Swimlanes, and the focused use-case name in Map, Outline, Tree and Cards. Clearing focus restores the context heading; all four language modes follow the same scope.
+
 ## v0.0.36 — 2026-12-12
 
 - Run model loading and direct-edit previews/saves as bounded background operations with visible progress. Keep the cached model visible while loading; allow cancellation of queued work and running previews, while protecting a save once publication begins. CLI, MCP and WebMCP use the same operation handlers.

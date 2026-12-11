@@ -221,3 +221,34 @@ test('timeline scrolling keeps focused cards clear of sticky row and time labels
   }
   expect((await (await request.get(base+'/workspace')).json()).revision).toBe(snapshot.revision);
 });
+
+test('workspace heading follows the visible scenario, intent and context in every language',async({page,request})=>{
+  const {id,base,snapshot}=await project(request);
+  await page.goto(`/projects/${id}`);await page.waitForFunction(()=>window.sysgraf);
+  await page.evaluate(()=>window.sysgraf.call('browser_scenario',{value:'repeated_journey'}));
+  const names={en:['Sign-in journey','Sign in securely'],ja:['ログインの流れ','安全にログイン'],'en-ja':['Sign-in journey / ログインの流れ','Sign in securely / 安全にログイン'],'ja-en':['ログインの流れ / Sign-in journey','安全にログイン / Sign in securely']};
+  for(const [locale,[scenario,intent]] of Object.entries(names)){
+    await page.locator('#locale').selectOption(locale);
+    for(const view of ['swimlane','graph','list','tree','cards']){
+      await page.evaluate(value=>window.sysgraf.call('browser_view',{value}),view);
+      await expect(page.locator('#context-title')).toHaveText(view==='swimlane'?scenario:intent);
+      if(locale==='en-ja'&&view==='swimlane'){
+        for(const button of await page.locator('#model-operations button').all())if(await button.isVisible())await button.click();
+        await page.locator('#toast').waitFor({state:'hidden'});
+        await page.screenshot({path:test.info().outputPath('focused-workspace.png')});
+      }
+    }
+  }
+  await page.locator('#locale').selectOption('en');
+  await page.evaluate(()=>window.sysgraf.call('browser_view',{value:'swimlane'}));
+  await expect(page.locator('#context-description')).toHaveText('One screen before and after sign in');
+  await page.reload();await expect(page.locator('#context-title')).toHaveText('Sign-in journey');
+  await page.locator('#scenario').selectOption('');
+  await expect(page.locator('#context-title')).toHaveText('Sign in securely');
+  await expect(page.locator('#context-description')).toHaveText('Access the patient portal with confidence.');
+  await page.locator('#contexts').getByRole('button',{name:/Identity & access/}).click();
+  await expect(page.locator('#context-title')).toHaveText('Identity & access');
+  await page.locator('#contexts').getByRole('button',{name:/All contexts/}).click();
+  await expect(page.locator('#context-title')).toHaveText('All contexts');
+  expect((await (await request.get(base+'/workspace')).json()).revision).toBe(snapshot.revision);
+});
