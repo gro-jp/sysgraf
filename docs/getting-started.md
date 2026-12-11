@@ -155,6 +155,10 @@ Open the assistant and choose **Refine model**. Select the scope, describe the c
 
 The **Discussion** selector reopens saved requests and decisions after reload. **New discussion** starts a separate thread within the same project. An answer that needs no model changes is saved without an Apply action. If generation was interrupted by a server restart, the app reports it; submit a new request when ready. If the complete discussion and source exceed the context limit, narrow the scope or explicitly start a new discussion.
 
+Large project-wide discussions can start with a catalog and retrieve complete source modules as needed. Choose **Inspect prompt context** on a response to see the included and omitted files for each prompt, tied to that turn's revision. A catalog entry is not a full source review. Retrieval keeps your chosen CLI, never silently truncates source/history, and still requires you to review and accept any changes. Individual oversized modules, dynamic source and long histories can still require a narrower scope or a new discussion.
+
+![A project discussion with Claude as the session override, showing retrieved and omitted source modules](screenshots/prompt-context.png)
+
 
 ## Add or remove a connection
 

@@ -82,3 +82,18 @@ pub(crate) async fn complete(app: &App, id: &str, update: impl FnOnce(&mut Job) 
         }
     }
 }
+
+/// Persist read provenance before the provider sees a prompt; storage failure stops execution.
+pub(crate) async fn context_read(app: &App, id: &str, plan: scope::Plan) -> Result<()> {
+    let mut jobs = app.jobs.lock().await;
+    let job = jobs
+        .get_mut(id)
+        .ok_or_else(|| fail("not_found", "Proposal job"))?;
+    let mut next = job.clone();
+    next.context_reads.push(plan);
+    save(app, &next)
+        .await
+        .map_err(|error| fail("proposal_storage", error.2))?;
+    *job = next;
+    Ok(())
+}

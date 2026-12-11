@@ -67,6 +67,8 @@ To refine an existing model, open **Ask assistant**, choose **Refine model**, an
 
 New discussions follow the displayed use case, selected concept or bounded context. Project-wide and focused discussions have distinct labels. Existing discussions retain their scope when you navigate; **Discuss the current view** starts a new one.
 
+Large project discussions can begin with a catalog and retrieve complete source modules as needed. **Inspect prompt context** shows the included and omitted files for each call. Retrieval stays within explicit limits; it does not silently truncate your model or conversation.
+
 SysGraf sends the included KCL context and your request through the locally installed CLI to its authenticated model provider. It validates the generated KCL and previews the changes. Nothing is saved until you select **Apply proposal**. This integration is not an entirely offline AI model and is not available merely by visiting a hosted website.
 
 ## Generate specifications

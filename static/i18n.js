@@ -1,4 +1,10 @@
 export const messages = {
+  assistant_context_inspect: ["Inspect prompt context", "プロンプトの情報を確認"],
+  assistant_context_recorded: ["Source prepared for each assistant call. Catalog entries are not complete source; omitted modules were not included. This record does not prove the assistant understood the content.", "各アシスタント呼び出しに用意したソースです。カタログは完全なソースではなく、省略されたモジュールは含まれていません。この記録は内容の理解を保証するものではありません。"],
+  assistant_context_legacy: ["Selected scope for this turn. This record does not contain a per-call source history.", "この発言に選択された範囲です。呼び出しごとのソース履歴は記録されていません。"],
+  assistant_context_read: ["Prompt {number} · {bytes} source bytes", "プロンプト{number} · ソース{bytes}バイト"],
+  assistant_context_project: ["For large projects, the assistant can start from a catalog and request source. Inspect each response's prompt context to see what was included.", "大規模なプロジェクトでは、アシスタントはカタログから始めてソースを取得できます。各応答のプロンプト情報で含まれた内容を確認できます。"],
+  context_request: ["The assistant requested invalid or already included source. Nothing was changed; try a narrower discussion.", "アシスタントが無効なソース、または取得済みのソースを要求しました。変更はありません。相談の範囲を絞って再試行してください。"],
   operations_label: ["Model operations", "モデルの処理"],
   operation_validating: ["Validating model", "モデルを検証中"],
   operation_saving: ["Saving model", "モデルを保存中"],

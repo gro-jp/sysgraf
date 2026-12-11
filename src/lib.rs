@@ -13,6 +13,7 @@ mod interviews;
 pub mod model;
 mod model_cache;
 mod operations;
+mod project_context;
 mod projects;
 mod proposal_records;
 mod proposals;
@@ -107,6 +108,8 @@ struct Job {
     conversation: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     engine: Option<providers::Engine>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    context_reads: Vec<scope::Plan>,
 }
 #[derive(Deserialize)]
 struct Edit {
@@ -1026,6 +1029,7 @@ mod tests {
 
 #[cfg(test)]
 mod contract_tests {
+    include!("project_context_tests.rs");
     include!("generation_jobs_tests.rs");
     use super::*;
     use axum::{
