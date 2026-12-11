@@ -10,8 +10,9 @@ name=f'sysgraf-{version}-{platform}'
 stage=root/'dist'/name
 if stage.exists():shutil.rmtree(stage)
 stage.mkdir(parents=True)
-for directory in ['static','models','docs']:
-    shutil.copytree(root/directory,stage/directory)
+for directory in ['static','models','docs','generators']:
+    shutil.copytree(root/directory,stage/directory,
+                    ignore=shutil.ignore_patterns('target','.sysgraf','.tools','.git','node_modules','__pycache__'))
 for file in ['README.md','CHANGELOG.md','CONTRIBUTING.md','SECURITY.md','AGENTS.md','intent.md','LICENSE','LICENSE-MIT','LICENSE-APACHE','THIRD_PARTY_NOTICES.md','start.sh','Start SysGraf.command']:
     shutil.copy2(root/file,stage/file)
 for binary in ['sysgraf','sgf','sgf-model']:

@@ -54,6 +54,7 @@ let graph,
   interviews,
   decisions,
   specifications,
+  generations,
   toastTimer,
   running = false;
 export function toast(message) {
@@ -176,6 +177,7 @@ function changeContext(id) {
 }
 export function render() {
   specifications?.localize();
+  generations?.localize();
   if (!state.model) return;
   translate();
   scenarioControls.render();
@@ -675,6 +677,7 @@ async function start() {
     interviews?.localize();
     decisions?.localize();
     specifications?.localize();
+  generations?.localize();
     refinement?.localize();
     fitView();
   });
@@ -777,9 +780,10 @@ async function start() {
         const module = await import("./interviews.js");
         interviews = await module.create({projectId,state,api,label,t,toast,storageGet,storageSet,preview,openChat,closeChat,saveDraft,openSource,reviewSource:async proposal=>(await ensureRefinement()).review(proposal)});
       }
-      if (!specifications) specifications = (await import("./specifications.js")).create({api,state,toast});
+      if (!generations) generations = (await import("./generations.js")).create({api,state,toast});
+      if (!specifications) specifications = (await import("./specifications.js")).create({api,state,toast,openGeneration:id=>generations.open(id)});
       if (!decisions) decisions = (await import("./decisions.js")).create({api,toast});
-      for (const id of ["open-chat", "new-story", "start-story", "open-decisions", "open-specifications"]) $("#" + id).disabled = false;
+      for (const id of ["open-chat", "new-story", "start-story", "open-decisions", "open-specifications", "open-generations"]) $("#" + id).disabled = false;
       const automation = await import("./automation.js");
       await automation.connect({control, viewState, api, apiPath, setSnapshot, toast, t});
     })().catch(error => {
@@ -846,6 +850,15 @@ export async function control(args) {
       const data=await api('/api/projects');requireValue(data.projects.some(project=>project.id===value));
       return {navigate:`/projects/${encodeURIComponent(value)}`};
     }
+    case 'generations_open': requireValue(Boolean(generations));await generations.open();break;
+    case 'generations_close': requireValue(Boolean(generations));generations.close();break;
+    case 'generation_state': requireValue(Boolean(generations));return generations.viewState();
+    case 'generation_select': requireValue(Boolean(generations));await generations.select(args.id);break;
+    case 'generation_specification': requireValue(Boolean(generations));generations.specification(args.id);break;
+    case 'generation_generate': requireValue(Boolean(generations));await generations.generate();break;
+    case 'generation_review': requireValue(Boolean(generations));await generations.review();break;
+    case 'generation_download': requireValue(Boolean(generations)&&['json','tar'].includes(value));return generations.download(value);
+    case 'generation_file': requireValue(Boolean(generations));generations.file(value);break;
     case 'specifications_open': requireValue(Boolean(specifications));await specifications.open();break;
     case 'specifications_close': requireValue(Boolean(specifications));specifications.close();break;
     case 'specification_state': requireValue(Boolean(specifications));return specifications.viewState();

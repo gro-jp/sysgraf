@@ -141,3 +141,12 @@ Select a card in any view and choose **Add relationship** in its inspector. Choo
 Each relationship has a **Remove relationship** button. Review the source first, then confirm removal. The concepts remain in the project. Unsupported computed ownership requires source editing; removing the last event subscription of a handler is rejected. Save or discard source drafts and resolve an open proposal before using these forms.
 
 ![Japanese-first bilingual relationship creation on a touch screen](screenshots/relationship-create.png)
+
+
+## Generate and review Rust/HARM code
+
+After reviewing a specification, choose **Generate code from this specification** or open **Code**. Prepare the local container runtime once using the [code-generation guide](code-generation.md); the release archive includes its build files.
+
+SysGraf asks Codex for tests and stubs, observes a valid failing-test phase, then requests implementation and reruns the original tests. Inspect the bilingual cases, source and **Execution evidence**, including any repair attempts. Review the exact artifact before downloading its TAR or JSON bundle. Generation and review do not change your KCL model, and closing the panel does not cancel the project-owned job.
+
+The initial profile has fixed dependencies and explicit size limits. A green result verifies the recorded tests; it is not a production-readiness or clinical-validation certificate.

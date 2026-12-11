@@ -1,6 +1,6 @@
 [package]
 name = "sysgraf"
-version = "0.0.26"
+version = "0.0.27"
 edition = "2024"
 default-run = "sysgraf"
 rust-version = "1.100"
@@ -28,6 +28,8 @@ tower = { version = "0.5", features = ["util"] }
 kcl-runner = { git = "https://github.com/kcl-lang/kcl", rev = "ebd6893bc8bdb00fe367f010320db01c01238746" }
 kcl-parser = { git = "https://github.com/kcl-lang/kcl", rev = "ebd6893bc8bdb00fe367f010320db01c01238746" }
 kcl-ast = { git = "https://github.com/kcl-lang/kcl", rev = "ebd6893bc8bdb00fe367f010320db01c01238746" }
+tar = "0.4.46"
+base64 = "0.22.1"
 
 [patch."https://github.com/kcl-lang/kcl"]
 rustc_span = { path = "vendor/rustc_span" }

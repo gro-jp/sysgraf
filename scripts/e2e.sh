@@ -9,6 +9,11 @@ trap cleanup EXIT INT TERM
 cp -R models static "$test_root/"
 export SYSGRAF_TEST_CODEX=1
 export SYSGRAF_CODEX="$project_root/tests/fixtures/codex.py"
+cp "$project_root/tests/fixtures/generation/runtime.py" "$test_root/generator-runtime.py"
+chmod 700 "$test_root/generator-runtime.py"
+export SYSGRAF_GENERATOR_RUNTIME="$test_root/generator-runtime.py"
+export SYSGRAF_GENERATOR_IMAGE="test-image"
+export SYSGRAF_GENERATOR_TRACE="$test_root/generator-runtime-trace"
 export SYSGRAF_MODEL_WORKER="$project_root/target/debug/sgf-model"
 export SYSGRAF_ROOT="$test_root"
 export PORT="${SYSGRAF_TEST_PORT:-3197}"

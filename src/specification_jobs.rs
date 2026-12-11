@@ -179,6 +179,46 @@ pub(crate) async fn bundle(app: &App, id: &str) -> Result<Value> {
     }
     Ok(record.bundle())
 }
+
+/// Immutable, project-checked input for code generation. Provider output cannot
+/// supply its own review marker or substitute another specification revision.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub(crate) struct ReviewedSpecification {
+    pub id: String,
+    pub artifact_hash: String,
+    pub reviewed_at: u64,
+    pub source: CapturedSource,
+    pub drafts: Vec<Draft>,
+}
+pub(crate) async fn capture_reviewed(
+    app: &App,
+    id: &str,
+    artifact_hash: &str,
+) -> Result<ReviewedSpecification> {
+    let _guard = app.writes.lock().await;
+    let record = record_unlocked(app, id).await?;
+    if record.status != "ready" {
+        return Err(fail("not_ready", ""));
+    }
+    let reviewed_at = record
+        .reviewed_at
+        .ok_or_else(|| fail("spec_review_required", ""))?;
+    let captured_hash = record.artifact_hash();
+    if artifact_hash != captured_hash {
+        return Err(ApiError(
+            StatusCode::CONFLICT,
+            "spec_artifact_conflict",
+            String::new(),
+        ));
+    }
+    Ok(ReviewedSpecification {
+        id: record.id,
+        artifact_hash: captured_hash,
+        reviewed_at,
+        source: record.source,
+        drafts: record.drafts,
+    })
+}
 pub(crate) async fn index(State(app): State<App>) -> Result<Json<Value>> {
     Ok(Json(list(&app).await?))
 }

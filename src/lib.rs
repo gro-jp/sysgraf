@@ -1,5 +1,8 @@
 pub mod automation;
 mod ddd;
+pub mod generation;
+mod generation_jobs;
+pub mod generation_runtime;
 
 mod behaviors;
 mod decisions;
@@ -66,6 +69,9 @@ struct App {
     project_home: Option<PathBuf>,
     interview_jobs: interviews::Running,
     specification_jobs: specification_jobs::Running,
+    generation_jobs: generation_jobs::Running,
+    generator: generation_runtime::RuntimeConfig,
+    generation_slot: Arc<Mutex<()>>,
     refinement_actions: Arc<Mutex<()>>,
     model_cache: model_cache::Cache,
 }
@@ -775,6 +781,23 @@ fn router(app: App) -> Router {
         .route("/api/interviews/{id}/retry", post(interviews::retry_http))
         .route("/api/interviews/{id}/apply", post(interviews::apply_http))
         .route(
+            "/api/generations",
+            get(generation_jobs::index).post(generation_jobs::new),
+        )
+        .route("/api/generations/{id}", get(generation_jobs::read_http))
+        .route(
+            "/api/generations/{id}/bundle",
+            get(generation_jobs::bundle_http),
+        )
+        .route(
+            "/api/generations/{id}/review",
+            post(generation_jobs::review_http),
+        )
+        .route(
+            "/api/generations/{id}/export",
+            post(generation_jobs::export_http),
+        )
+        .route(
             "/api/specifications",
             get(specification_jobs::index).post(specification_jobs::new),
         )
@@ -831,6 +854,16 @@ pub async fn run() {
         project_home: None,
         interview_jobs: Default::default(),
         specification_jobs: Default::default(),
+        generation_jobs: Default::default(),
+        generator: generation_runtime::RuntimeConfig {
+            program: std::env::var("SYSGRAF_GENERATOR_RUNTIME")
+                .unwrap_or_else(|_| "docker".into())
+                .into(),
+            image: std::env::var("SYSGRAF_GENERATOR_IMAGE")
+                .unwrap_or_else(|_| generation_runtime::DEFAULT_IMAGE.into()),
+            timeout: Duration::from_secs(300),
+        },
+        generation_slot: Default::default(),
         refinement_actions: Default::default(),
         model_cache: Default::default(),
     };
@@ -863,6 +896,9 @@ mod tests {
             project_home: None,
             interview_jobs: Default::default(),
             specification_jobs: Default::default(),
+            generation_jobs: Default::default(),
+            generator: Default::default(),
+            generation_slot: Default::default(),
             refinement_actions: Default::default(),
             model_cache: Default::default(),
         }
@@ -1016,6 +1052,7 @@ mod tests {
 
 #[cfg(test)]
 mod contract_tests {
+    include!("generation_jobs_tests.rs");
     use super::*;
     use axum::{
         body::{Body, to_bytes},
@@ -1037,6 +1074,9 @@ mod contract_tests {
             project_home: None,
             interview_jobs: Default::default(),
             specification_jobs: Default::default(),
+            generation_jobs: Default::default(),
+            generator: Default::default(),
+            generation_slot: Default::default(),
             refinement_actions: Default::default(),
             model_cache: Default::default(),
         };
@@ -2591,6 +2631,12 @@ PYCODE"#).await;
         assert_eq!(status, StatusCode::OK);
         assert_eq!(bundle["source"]["revision"], before.revision);
         assert_eq!(bundle["source"]["files"], json!(before.files));
+        let scoped = projects::resolve(&app, "demo").await.unwrap();
+        let artifact_hash = bundle["artifact_hash"].as_str().unwrap();
+        let unreviewed = specification_jobs::capture_reviewed(&scoped, id, artifact_hash)
+            .await
+            .unwrap_err();
+        assert_eq!(unreviewed.1, "spec_review_required");
         let (status, exported) = request(
             app.clone(),
             "POST",
@@ -2627,6 +2673,23 @@ PYCODE"#).await;
             request(app.clone(), "GET", &format!("{path}/bundle"), Value::Null).await;
         assert_eq!(reviewed_bundle["status"], "reviewed");
         assert_eq!(reviewed_bundle["source"], bundle["source"]);
+        let captured = specification_jobs::capture_reviewed(&scoped, id, artifact_hash)
+            .await
+            .unwrap();
+        assert_eq!(captured.id, id);
+        assert_eq!(captured.artifact_hash, artifact_hash);
+        assert_eq!(captured.source.revision, before.revision);
+        assert_eq!(
+            serde_json::to_value(&captured.drafts).unwrap(),
+            bundle["drafts"]
+        );
+        assert_eq!(
+            specification_jobs::capture_reviewed(&scoped, id, "stale")
+                .await
+                .unwrap_err()
+                .1,
+            "spec_artifact_conflict"
+        );
         let (_, exported) = request(
             app.clone(),
             "POST",

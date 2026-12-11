@@ -63,6 +63,12 @@ Client configuration formats differ; the process command is always `sgf mcp`. It
 | Inspect/select displayed specification | `browser_specification_state`, `browser_specification_select` | None / job `id` |
 | Generate/review/download in browser | `browser_specification_generate`, `browser_specification_review`, `browser_specification_download` | None / none / `value`: `markdown` or `json` |
 | Inspect evidence/show more sections | `browser_specification_evidence`, `browser_specification_more` | `value`: JSON array `[kind,id]` from state sources / none |
+| Start/list code generation | `generation_start`, `generation_list` | Reviewed specification `specification`, exact `artifact_hash`, `generator: rust-harm-v1` / none |
+| Read generated code/evidence | `generation_get`, `generation_bundle` | Generation `id` |
+| Review/export code | `generation_review`, `generation_export` | `id`, exact `artifact_hash` / same plus `format: tar` or `json` |
+| Code panel | `browser_generations_open`, `browser_generations_close`, `browser_generation_state` | None |
+| Select code job/specification/file | `browser_generation_select`, `browser_generation_specification`, `browser_generation_file` | Job `id` / specification `id` / filename in `value` |
+| Generate/review/download code in browser | `browser_generation_generate`, `browser_generation_review`, `browser_generation_download` | None / none / `value: tar` or `json` |
 | List/create projects | `project_list`, `project_create` | None / `name`, optional `description` |
 | List/start interviews | `interview_list`, `interview_start` | None / `story`, `locale` (all four modes) |
 | Read/answer interview | `interview_get`, `interview_answer` | `id` / `id`, `version`, `answer` or `option` |

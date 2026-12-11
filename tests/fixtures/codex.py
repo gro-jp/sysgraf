@@ -2,6 +2,23 @@
 """Deterministic CLI-boundary fixture, never used by production by default."""
 import json, sys
 prompt = sys.stdin.read()
+if prompt.startswith('SYSGRAF_CODE_GENERATION'):
+    from pathlib import Path
+    root = Path(__file__).resolve().parent / 'generation'
+    schema = json.load(open('response.schema.json'))
+    text = {'en': 'Task app <script>unsafe()</script>', 'ja': 'タスクアプリ <script>unsafe()</script>'}
+    if 'cases' in schema['properties']:
+        specification = json.loads(prompt.split('REVIEWED_SPECIFICATION:\n', 1)[1])
+        sections = [section['id'] for draft in specification['drafts'] for section in draft['sections']]
+        names = ['renders_task_form', 'rejects_blank_title', 'stores_trimmed_title_and_escapes_html']
+        result = {'summary': text, 'files': [
+            {'path': 'src/lib.rs', 'content': 'pub fn router() -> axum::Router { axum::Router::new() }'},
+            {'path': 'tests/acceptance.rs', 'content': (root / 'acceptance.rs').read_text()}],
+            'cases': [{'name': name, 'sections': sections, 'expectation': text} for name in names]}
+    else:
+        result = {'summary': text, 'files': [{'path': 'src/lib.rs', 'content': (root / 'implementation.rs').read_text()}]}
+    json.dump(result, open('response.json', 'w'))
+    sys.exit(0)
 if 'sections' in json.load(open('response.schema.json')).get('properties', {}):
     batch = json.loads(prompt.splitlines()[-1])
     text = {'en': 'Specification details', 'ja': '仕様の詳細'}

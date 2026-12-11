@@ -36,6 +36,7 @@ The archive includes the server, KCL validator, interface, and example models. N
 - Edit modular KCL, validate a proposal, and save it with a revision backup.
 - Ask your **local Codex CLI** to change an architecture, preview the proposed graph, and explicitly apply it.
 - Reopen project-owned refinement discussions with their earlier requests and decisions; follow up using fresh model context.
+- Generate Rust/HARM code from reviewed specifications, inspect observed failing/passing tests, and review the exact files before download.
 - Use English, Japanese, or both languages side by side in either order.
 - Automate every available capability with `sgf`, the SysGraf MCP server, or WebMCP.
 - Recover browser drafts and view the last loaded model when the server is offline.
@@ -71,6 +72,14 @@ Open **Specifications → Generate with Codex** after saving your model. Review 
 Generation uses your authenticated local Codex CLI. Source coverage is checked, but generated prose still needs your judgment and generated test descriptions are not executed tests. See [getting started](docs/getting-started.md#generate-and-review-specifications).
 
 ![Bilingual specification review generated from the public task-lifecycle example](docs/screenshots/specifications.png)
+
+## Generate tested code
+
+Open **Code** from a reviewed specification. Local Codex writes acceptance tests and stubs; SysGraf observes the tests failing in an isolated container, requests implementation, and reruns the same tests. Inspect source and execution evidence before reviewing and downloading the project.
+
+This requires a prepared Docker or Podman runtime in addition to Codex. The first profile targets Rust/Axum/Maud/HTMX with fixed dependencies. A public task example has been verified through real Codex, container execution, browser interactions and CLI export; this does not certify arbitrary generated applications. See [code generation](docs/code-generation.md) for setup and limits.
+
+![Bilingual code review showing the same acceptance cases failing before implementation and passing afterward](docs/screenshots/code-generation.png)
 
 ## Build from source
 

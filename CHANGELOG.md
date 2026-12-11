@@ -2,6 +2,13 @@
 
 Versions are sequential release numbers, not semantic-version compatibility promises. Each entry describes what users can do differently and what still needs work.
 
+## v0.0.27 — 2026-12-11
+
+- Generate Rust/Axum/Maud/HTMX code from an explicitly reviewed specification. Observe compiled acceptance tests failing before implementation, rerun the same tests afterward, and inspect bilingual expectations, source and actual execution evidence in the Code panel.
+- Retain generation history, bounded compiler/implementation repair attempts and rejected output inside each project. Review and export the exact tested files through the UI, `sgf`, MCP or WebMCP without changing the KCL model.
+- Run generated code in fresh, offline, resource-bounded containers with a pinned image, fixed dependencies and no host project mounts. Ship the runtime build context and preserve original tests, scaffold files and provenance in downloads.
+- The initial profile requires local Codex plus a prepared Docker/Podman runtime. A public task example passed real generation, browser checks and exact-file export; this is not clinical validation or a guarantee for arbitrary generated applications. Additional generator profiles/plugins, arbitrary dependency sets and large-project code batching remain unfinished.
+
 ## v0.0.26 — 2026-12-11
 
 - Keep scrolled and keyboard-focused timeline cards clear of sticky lane names and time headers. Responsive scroll insets follow the lane width, preserving readable bilingual cards on phone-width screens without changing the model or its sequence.
