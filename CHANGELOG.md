@@ -2,6 +2,10 @@
 
 Versions are sequential release numbers, not semantic-version compatibility promises. Each entry describes what users can do differently and what still needs work.
 
+## v0.0.33 — 2026-12-11
+
+- Reduce repeated copying while KCL merges project modules, preserving authored source, merge behavior and diagnostic locations. Large projects still compile as a whole under the existing 30-second deadline; this does not guarantee a particular project capacity.
+
 ## v0.0.32 — 2026-12-11
 
 - Explain oversized model evaluation input in English and Japanese instead of reporting a broken pipe. Check the unchanged 16 MiB limit before starting evaluation, indexing or edit workers; preserve source files and browser drafts when the limit is exceeded.

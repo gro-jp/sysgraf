@@ -251,6 +251,10 @@ Case buttons open the existing Decisions panel and focus the matching record wit
 
 The pinned KCL source-position dependency uses a local, licensed patch recorded in [the patch record](rustc-span-upstream.md). Each source file retains cumulative UTF-8 extra-byte counts; character lookup uses binary search independently of query order. Imported source maps construct the same index. Positions inside a multibyte character remain invalid. This changes source-position lookup only: original authored KCL, import restrictions, independent immutable-contract validation and revision guards remain in force. The UTF-8 index costs one u32 per multibyte character plus its initial zero. A second cumulative index stores display widths using one usize per non-narrow character plus its initial zero; binary-searched range differences replace repeated scans within long bilingual lines. Ordinary and imported sources retain the same tab, zero-width and wide-character column semantics. The existing 30-second worker limit remains; cold compilation of very large projects may exceed it.
 
+## KCL config normalization
+
+The pinned semantic compiler uses the [documented local ownership patch](kcl-sema-upstream.md). Recursive config normalization consumes entries already owned by the merge pass, preserving retained subtrees rather than deep-cloning them at every level. Filtering redundant statements retains the remaining statement allocations in order. Initial merge collection, bucket ordering, override/union/insertion rules, node IDs, source metadata and type resolution remain unchanged. This reduces avoidable copying; it does not add incremental compilation or change worker limits.
+
 ## Outline relationship lookup
 
 Each Outline render builds one endpoint index from the current model's complete relationship set, then looks up each visible concept. The index retains source order, parallel links and both incoming/outgoing relationships; self-links occur once. It is rebuilt after model changes, so proposals, saved edits and locale changes cannot reuse stale link data. Labels still use literal text rendering.

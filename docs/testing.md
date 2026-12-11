@@ -95,9 +95,13 @@ A cross-context regression test confirms related case ownership cannot grant per
 
 Decision traceability tests cover canonical IDs, duplicates, missing answers, project isolation, record removal after a model-cache hit, scoped evidence selection and bounded specification dependencies. A CLI-provider fixture checks that interview and full-source prompts contain actual recorded decisions. Playwright follows a case link to a non-recommended choice, verifies alternatives and specification evidence, exercises keyboard access, Japanese-first presentation, touch width, invalid-edit persistence and offline ID retention. These checks do not prove semantic agreement between an expectation and its cited answer.
 
+### KCL merge ownership regression
+
+Local checks and CI explicitly run all 66 `kcl-sema` library tests, including the original merge/override fixtures. New allocation-retention assertions failed before removing recursive subtree copies and retained-statement copies. A test-only copy of the upstream normalizer compares complete AST values for duplicates, override/union/insertion, unpacking, nested schemas and source metadata. These deterministic assertions avoid timing thresholds in CI. Worker, contract, scope and source-edit tests cover application integration; release packaging tests retain the vendored compiler license. The [patch record](kcl-sema-upstream.md) describes the boundary and maintenance requirements.
+
 ### Unicode source-position regression
 
-The patched `rustc_span` crate has five focused tests, run explicitly by local checks and CI. Forward lookup from a multibyte start and the imported-source equivalent were observed failing before the patch. Tests also cover mixed UTF-8 widths in forward/reverse order, line/column results, empty/ASCII/cloned sources and rejection of byte positions inside a character. Existing native KCL and source-edit suites validate integration. Synthetic timing observations are separate from correctness assertions and do not establish end-to-end large-project performance.
+The patched `rustc_span` crate has seven focused tests, run explicitly by local checks and CI. Forward lookup from a multibyte start and the imported-source equivalent were observed failing before the patch. Tests also cover mixed UTF-8 widths in forward/reverse order, line/column results, empty/ASCII/cloned sources and rejection of byte positions inside a character. Existing native KCL and source-edit suites validate integration. Synthetic timing observations are separate from correctness assertions and do not establish end-to-end large-project performance.
 
 Outline relationship unit tests cover inbound/outbound, parallel and self-links, empty/isolated concepts, prototype-like IDs and unchanged source data. A 6,000-edge fixture checks endpoint access counts rather than a machine-dependent wall-clock threshold. The browser suite remains responsible for rendered text, navigation and source/proposal updates.
 

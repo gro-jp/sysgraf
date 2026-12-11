@@ -8,6 +8,7 @@ import shutil
 import sys
 import tarfile
 import tempfile
+import tomllib
 import unittest
 from unittest.mock import patch
 
@@ -35,8 +36,12 @@ class GeneratorPackageTests(unittest.TestCase):
                 (profile / name / 'private-sentinel').write_text('must never enter release')
             (root / '.sysgraf').mkdir()
             (root / '.sysgraf/private-sentinel').write_text('local project history')
+            sema = repository / 'vendor/kcl-sema'
+            manifest = tomllib.loads((sema / 'Cargo.toml').read_text())['package']
+            self.assertEqual(manifest['license'], 'Apache-2.0')
+            dependency = {**manifest, 'manifest_path': str(sema / 'Cargo.toml')}
             with patch.object(sys, 'argv', ['package.py', 'v0.0.27', 'test-platform']), \
-                 patch('subprocess.check_output', return_value=json.dumps({'packages': []}).encode()), \
+                 patch('subprocess.check_output', return_value=json.dumps({'packages': [dependency]}).encode()), \
                  contextlib.redirect_stdout(io.StringIO()):
                 runpy.run_path(str(root / 'scripts/package.py'), run_name='__main__')
             prefix = 'sysgraf-v0.0.27-test-platform/'
@@ -47,6 +52,8 @@ class GeneratorPackageTests(unittest.TestCase):
                     path = prefix + 'generators/rust-harm/' + name
                     self.assertIn(path, names)
                     self.assertEqual(archive.extractfile(path).read(), (profile / name).read_bytes())
+                license_path = prefix + 'dependency-licenses/kcl-sema-0.13.4/LICENSE'
+                self.assertEqual(archive.extractfile(license_path).read(), (sema / 'LICENSE').read_bytes())
                 self.assertFalse(any('private-sentinel' in name for name in names))
                 self.assertFalse(any('/target/' in name or '/.sysgraf/' in name or '/.tools/' in name
                                      for name in names))

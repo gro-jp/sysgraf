@@ -12,3 +12,7 @@ The application uses system fonts and makes no third-party font requests.
 ## Patched KCL source-position dependency
 
 `vendor/rustc_span` retains the upstream Rust/KCL notices under MIT OR Apache-2.0. The source revision, local modifications and maintenance instructions are recorded in [the patch record](docs/rustc-span-upstream.md). Release dependency-license collection includes its original `src/LICENSE`.
+
+## Patched KCL semantic compiler
+
+`vendor/kcl-sema` retains KCL's Apache-2.0 license in its `LICENSE` file. The pinned source, ownership changes and maintenance checks are documented in [the semantic compiler patch record](docs/kcl-sema-upstream.md). Release dependency-license collection includes this license.
