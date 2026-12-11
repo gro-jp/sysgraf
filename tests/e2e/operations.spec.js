@@ -100,3 +100,20 @@ test('automation can inspect and dismiss completed notices without deleting oper
   expect(result.result.revision).toBeTruthy();
   expect(await page.evaluate(async id=>{try{await window.sysgraf.call('browser_operation_dismiss',{id});return false;}catch{return true;}},id)).toBe(true);
 });
+
+test('completed mobile operation notices leave space for the model and retain touch controls',async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  await page.goto('/workspace');await page.waitForFunction(()=>Boolean(window.sysgraf));
+  const panel=page.locator('#model-operations');
+  await expect(panel.locator('[role=status]')).toHaveText('Completed');
+  for(const locale of ['en','ja','en-ja','ja-en']){
+    await page.locator('#locale').selectOption(locale);
+    const box=await panel.boundingBox();
+    expect(box.height,'one completed notice fits beside its touch-sized dismissal control').toBeLessThanOrEqual(56);
+    const dismiss=panel.getByRole('button');
+    expect((await dismiss.boundingBox()).height).toBeGreaterThanOrEqual(44);
+    await expect(panel).toContainText(locale.startsWith('ja')?'完了':'Completed');
+    expect(await panel.locator('[role=status]').evaluate(el=>el.scrollHeight<=el.clientHeight)).toBe(true);
+  }
+  expect((await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21aa']).analyze()).violations).toEqual([]);
+});

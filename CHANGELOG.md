@@ -2,6 +2,10 @@
 
 Versions are sequential release numbers, not semantic-version compatibility promises. Each entry describes what users can do differently and what still needs work.
 
+## v0.0.39 — 2026-12-12
+
+- Keep model-operation notices compact on phones so bilingual descriptions leave more room for the diagram. Status text, cancellation and 44-pixel dismissal controls remain available.
+
 ## v0.0.38 — 2026-12-12
 
 - Give mobile workspace titles the full width, wrap actions beneath them with 44-pixel touch targets, and keep scenario selection beside its add-step action. Bilingual headings and descriptions stay visible with more room for the diagram.
