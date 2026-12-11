@@ -104,3 +104,60 @@ fn isolated_editor_returns_validated_source_and_rejects_invalid_batches() {
         assert!(output.stdout.is_empty());
     }
 }
+
+#[test]
+fn candidate_modes_compile_only_the_result_while_standalone_modes_validate_the_baseline() {
+    for (candidate, standalone, source, change) in [
+        (
+            "--relationship-candidate",
+            "--relationships",
+            "model: Project {links.invalid: {from: \"missing\", to: \"board\", label: {en: \"Invalid\"}}}\n",
+            serde_json::json!({"kind":"remove","id":"invalid"}),
+        ),
+        (
+            "--scenario-candidate",
+            "--scenarios",
+            "model: Project {scenarios.task_lifecycle.steps.invalid: {node: \"missing\", order: 99}}\n",
+            serde_json::json!({"kind":"step_remove","scenario":"task_lifecycle","id":"invalid"}),
+        ),
+    ] {
+        let files = serde_json::json!({"example.k":include_str!("../docs/examples/task-scenario.k"),"extra.k":source});
+        for mode in [standalone, candidate] {
+            let mut input = serde_json::json!({"files":files,"change":change});
+            if mode == "--scenario-candidate" {
+                input["incident"] = serde_json::json!([]);
+            }
+            let mut child = Command::new(env!("CARGO_BIN_EXE_sgf-model"))
+                .arg(mode)
+                .stdin(Stdio::piped())
+                .stdout(Stdio::piped())
+                .stderr(Stdio::piped())
+                .spawn()
+                .unwrap();
+            child
+                .stdin
+                .take()
+                .unwrap()
+                .write_all(input.to_string().as_bytes())
+                .unwrap();
+            let output = child.wait_with_output().unwrap();
+            assert_eq!(
+                output.status.success(),
+                mode == candidate,
+                "{mode}: {}",
+                String::from_utf8_lossy(&output.stderr)
+            );
+            if mode == candidate {
+                let result: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+                let expected = sysgraf::model::evaluate(&std::collections::BTreeMap::from([(
+                    "example.k".into(),
+                    include_str!("../docs/examples/task-scenario.k").into(),
+                )]))
+                .unwrap();
+                assert_eq!(result["model"], expected);
+            } else {
+                assert!(output.stdout.is_empty());
+            }
+        }
+    }
+}

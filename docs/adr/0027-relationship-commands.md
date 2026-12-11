@@ -17,3 +17,5 @@ Generic JSON patch would expose broader structural mutation without adequate own
 ## Consequences
 
 Users can review source before changing connections and use the same operations from UI, CLI, MCP and WebMCP. Computed changes elsewhere are refused even when otherwise valid. Two compilations share the existing worker deadline. Concept and scenario-occurrence creation/deletion require separate work; empty source modules are retained after removal.
+
+The shared two-evaluation deadline consequence is superseded by [ADR 0032](0032-structural-validation-reuse.md).

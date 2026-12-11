@@ -37,6 +37,21 @@ impl Remove {
         )
     }
 }
+fn command_error(error: ApiError) -> ApiError {
+    if error.1 != "invalid_kcl" {
+        return error;
+    }
+    let code = match error.2.trim() {
+        "relationship_id" => "relationship_id",
+        "relationship_exists" => "relationship_exists",
+        "relationship_missing" => "relationship_missing",
+        "relationship_effect" => "relationship_effect",
+        "edit_target" | "edit_ambiguous" => "relationship_owner",
+        "filename" => "filename",
+        _ => return error,
+    };
+    fail(code, "")
+}
 async fn prepare(
     app: &App,
     revision: String,
@@ -44,6 +59,8 @@ async fn prepare(
 ) -> Result<(BatchEdit, Value)> {
     let files = read_files(app).await?;
     check_revision(&files, &revision)?;
+    let expected = relationship_edits::expected(compile(app, &files).await?, &change)
+        .map_err(|detail| command_error(fail("invalid_kcl", &detail)))?;
     let request = relationship_edits::Request {
         files: files.clone(),
         change,
@@ -51,26 +68,15 @@ async fn prepare(
     let result = run_model_worker(
         app,
         serde_json::to_vec(&request).map_err(io)?,
-        Some("--relationships"),
+        Some("--relationship-candidate"),
     )
     .await
-    .map_err(|error| {
-        if error.1 != "invalid_kcl" {
-            return error;
-        }
-        let code = match error.2.trim() {
-            "relationship_id" => "relationship_id",
-            "relationship_exists" => "relationship_exists",
-            "relationship_missing" => "relationship_missing",
-            "relationship_effect" => "relationship_effect",
-            "edit_target" | "edit_ambiguous" => "relationship_owner",
-            "filename" => "filename",
-            _ => return error,
-        };
-        fail(code, "")
-    })?;
+    .map_err(command_error)?;
     let candidate: Files = serde_json::from_value(result["files"].clone()).map_err(io)?;
     validate_model(&result["model"])?;
+    if result["model"] != expected {
+        return Err(fail("relationship_effect", ""));
+    }
     let edit = BatchEdit {
         revision,
         changes: candidate
