@@ -18,7 +18,10 @@ test('creates and removes a relationship through reviewed source without changin
   await page.locator('.graph-node[data-id="task_form"]').click();
   await page.getByRole('button',{name:'Add relationship',exact:true}).click();
   const dialog=page.locator('#model-edit-dialog');
-  const form=await page.evaluate(()=>window.sysgraf.call('browser_card_edit_state'));const id=form.target.id;
+  await expect(dialog).toBeVisible();
+  const form=await page.evaluate(()=>window.sysgraf.call('browser_card_edit_state'));
+  expect(form.open).toBe(true);expect(form.target.kind).toBe('link_create');
+  const id=form.target.id;expect(id).toMatch(/^link_[0-9a-f]{32}$/);
   await dialog.getByLabel('To element',{exact:true}).selectOption('add_task');
   await dialog.getByLabel('Relationship label · English',{exact:true}).fill('<img src=x onerror=alert(1)>');
   await dialog.getByLabel('Relationship label · 日本語',{exact:true}).fill('新しい関係');
