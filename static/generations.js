@@ -2,9 +2,10 @@ import {locale,languages,t,translate} from './i18n.js';
 const $=selector=>document.querySelector(selector);
 const el=(tag,text='',className='')=>{const node=document.createElement(tag);node.textContent=text;node.className=className;return node;};
 const active=job=>['queued','planning','testing_red','implementing','testing_green'].includes(job?.status);
-export function create({api,state,toast}){
+export function create({api,state,toast,storageGet,storageSet}){
   const dialog=$('#generations-dialog');
   let jobs=[],specs=[],selected='',specification='',bundle=null,file='',busy=false,error=null,timer,serial=0,rendered='';
+  let profiles=[],profile=storageGet('sysgraf.generator',null);
   const current=()=>jobs.find(job=>job.id===selected);
   const blocked=()=>state.offline||Object.keys(state.drafts).length>0||Boolean(state.proposal);
   const files=()=>bundle?.output_files||bundle?.implementation?.files||bundle?.plan?.files||{};
@@ -25,7 +26,14 @@ export function create({api,state,toast}){
     if(!specs.length)specSelect.append(new Option(t('gen_no_specs'),''));
     for(const spec of specs)specSelect.append(new Option(`${new Date(spec.created_at*1000).toLocaleString(locale.startsWith('ja')?'ja-JP':'en-US')} · ${spec.id.slice(0,8)}`,spec.id));
     specSelect.value=specification;specSelect.disabled=busy||!specs.length;
-    $('#generation-generate').disabled=busy||blocked()||jobs.some(active)||!specs.some(spec=>spec.id===specification);
+    const profileSelect=$('#generation-profile');profileSelect.replaceChildren();
+    if(!profiles.length||!profile)profileSelect.append(new Option(t(profiles.length?'gen_choose_profile':'gen_no_profiles'),''));
+    for(const item of profiles)profileSelect.append(new Option(languages().map(lang=>item.name[lang]||t('missing_translation')).join(' / '),item.id));
+    profileSelect.value=profile||'';profileSelect.disabled=busy||!profiles.length;
+    const details=$('#generation-profile-details');details.replaceChildren();
+    const descriptor=profiles.find(item=>item.id===profile);
+    if(descriptor){details.append(columns(descriptor.description));details.append(el('p',[descriptor.language,descriptor.toolchain,...descriptor.frameworks].join(' · ')));}
+    $('#generation-generate').disabled=!descriptor||busy||blocked()||jobs.some(active)||!specs.some(spec=>spec.id===specification);
     $('#generation-review').disabled=busy||state.offline||!ready||Boolean(reviewed);
     for(const id of ['generation-download-tar','generation-download-json'])$('#'+id).disabled=busy||state.offline||!reviewed;
     const notices=[];
@@ -34,7 +42,7 @@ export function create({api,state,toast}){
     $('#generation-notice').textContent=notices.join(' ');
     const failure=error?.code||job?.error?.split(':',1)[0];
     $('#generation-status').textContent=error?(error.code?t(error.code):error.message):busy?t('gen_loading'):status(job)+(failure?`: ${t(failure)}`:'');
-    $('#generation-provenance').textContent=job?`${t('spec_revision')}: ${job.revision}\n${job.artifact_hash}`:'';
+    $('#generation-provenance').textContent=job?`${t('gen_profile')}: ${job.generator}\n${t('spec_revision')}: ${job.revision}\n${job.artifact_hash}`:'';
     const key=JSON.stringify([bundle?.id,bundle?.artifact_hash,locale]);
     if(key===rendered)return;
     const summary=$('#generation-summary');summary.replaceChildren();
@@ -58,12 +66,16 @@ export function create({api,state,toast}){
   function schedule(){clearTimeout(timer);if(dialog.open&&!state.offline&&jobs.some(active))timer=setTimeout(()=>refresh().catch(report),1200);}
   async function refresh(preferred=selected,preferredSpec=specification){
     clearTimeout(timer);const token=++serial;
-    const [history,source]=await Promise.all([api('/api/generations'),api('/api/specifications')]);
+    const [history,source,catalog]=await Promise.all([api('/api/generations'),api('/api/specifications'),api('/api/tools/call',{name:'generation_profiles',arguments:{}})]);
     const next=history.generations.sort((a,b)=>b.created_at-a.created_at||b.id.localeCompare(a.id));
     const chosen=next.find(job=>job.id===preferred)||next[0];
     const unchanged=chosen?.id===bundle?.id&&chosen?.artifact_hash===bundle?.artifact_hash&&chosen?.reviewed_at===bundle?.reviewed_at&&chosen?.status===bundle?.status;
     const nextBundle=chosen?(unchanged?bundle:await api(`/api/generations/${chosen.id}/bundle`)):null;
     if(token!==serial)return;
+    profiles=catalog.profiles;
+    if(profile===null)profile=profiles.find(item=>item.id===chosen?.generator)?.id||profiles[0]?.id||'';
+    else if(!profiles.some(item=>item.id===profile))profile='';
+    storageSet('sysgraf.generator',profile);
     jobs=next;selected=chosen?.id||'';bundle=nextBundle;
     specs=source.specifications.filter(spec=>spec.status==='ready'&&spec.reviewed_at).sort((a,b)=>b.created_at-a.created_at||b.id.localeCompare(a.id));
     specification=specs.find(spec=>spec.id===preferredSpec)?.id||specs.find(spec=>spec.id===chosen?.specification)?.id||specs[0]?.id||'';
@@ -75,8 +87,9 @@ export function create({api,state,toast}){
   async function generate(){
     const spec=specs.find(item=>item.id===specification);
     if(busy||blocked()||jobs.some(active)||!spec)throw new Error(t(blocked()?state.offline?'offline_write':'spec_drafts':!spec?'spec_review_required':'busy'));
+    if(!profiles.some(item=>item.id===profile))throw new Error(t('generation_profile'));
     busy=true;error=null;render();
-    try{const job=await api('/api/generations',{specification:spec.id,artifact_hash:spec.artifact_hash,generator:'rust-harm-v1'});await refresh(job.id);}finally{busy=false;render();}
+    try{const job=await api('/api/generations',{specification:spec.id,artifact_hash:spec.artifact_hash,generator:profile});await refresh(job.id);}finally{busy=false;render();}
   }
   async function review(){
     if(busy||state.offline||current()?.status!=='ready'||!bundle)throw new Error(t('not_ready'));
@@ -91,15 +104,17 @@ export function create({api,state,toast}){
     return {file:result.file,mime:result.mime};
   }
   async function select(id){if(busy||!jobs.some(job=>job.id===id))throw new Error(t('not_found'));file='';await refresh(id);}
+  function chooseProfile(id){if(busy||!profiles.some(item=>item.id===id))throw new Error(t('generation_profile'));profile=id;storageSet('sysgraf.generator',id);render();}
   function chooseSpecification(id){if(busy||!specs.some(spec=>spec.id===id))throw new Error(t('spec_review_required'));specification=id;render();}
   $('#open-generations').addEventListener('click',()=>open().catch(report));
   $('#close-generations').addEventListener('click',close);
   dialog.addEventListener('close',()=>{++serial;clearTimeout(timer);});
   $('#generation-selection').addEventListener('change',event=>select(event.target.value).catch(report));
+  $('#generation-profile').addEventListener('change',event=>chooseProfile(event.target.value));
   $('#generation-specification').addEventListener('change',event=>chooseSpecification(event.target.value));
   $('#generation-generate').addEventListener('click',()=>generate().catch(report));
   $('#generation-review').addEventListener('click',()=>review().catch(report));
   for(const format of ['tar','json'])$('#generation-download-'+format).addEventListener('click',()=>download(format).catch(report));
   $('#generation-file-select').addEventListener('change',event=>showFile(event.target.value));
-  return {open,close,generate,review,download,select,specification:chooseSpecification,file:showFile,localize(){if(dialog.open){render();schedule();}},viewState(){return {open:dialog.open,selected,specification,jobs,files:Object.keys(files()),file,cases:bundle?.plan?.cases||[],artifact_hash:bundle?.artifact_hash};}};
+  return {open,close,profile:chooseProfile,generate,review,download,select,specification:chooseSpecification,file:showFile,localize(){if(dialog.open){render();schedule();}},viewState(){return {open:dialog.open,selected,specification,profile,profiles,jobs,files:Object.keys(files()),file,cases:bundle?.plan?.cases||[],artifact_hash:bundle?.artifact_hash};}};
 }

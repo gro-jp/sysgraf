@@ -1,9 +1,10 @@
 //! Isolated, resource-bounded execution of generated Rust/HARM sources.
 use crate::generation::{self, Files, Phase, ProcessOutcome, TestObservation, TestPlan};
+use crate::generator_profiles::{GeneratorProfile, RustHarm};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
-use std::{path::PathBuf, process::Stdio, time::Duration};
+use std::{path::PathBuf, process::Stdio, sync::Arc, time::Duration};
 use tokio::{
     io::{AsyncRead, AsyncReadExt, AsyncWriteExt},
     process::Command,
@@ -26,15 +27,17 @@ impl Default for RuntimeConfig {
         }
     }
 }
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct Runtime {
     config: RuntimeConfig,
+    profile: Arc<dyn GeneratorProfile>,
 }
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RuntimeImage {
     pub id: String,
     pub generator: String,
-    pub rust: String,
+    #[serde(alias = "rust")]
+    pub toolchain: String,
 }
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Execution {
@@ -49,16 +52,42 @@ pub struct Execution {
     pub observation: Option<TestObservation>,
     pub error: Option<String>,
 }
+fn exec_args<'a>(name: &'a str, command: &'a [String]) -> Vec<&'a str> {
+    let mut args = vec!["exec", name];
+    args.extend(command.iter().map(String::as_str));
+    args
+}
 impl Runtime {
     pub fn new(config: RuntimeConfig) -> Self {
-        Self { config }
+        Self::with_profile(config, Arc::new(RustHarm)).expect("valid built-in runtime")
+    }
+    pub fn with_profile(
+        config: RuntimeConfig,
+        profile: Arc<dyn GeneratorProfile>,
+    ) -> Result<Self, String> {
+        let contract = profile.runtime_contract();
+        for command in contract.prepare.iter().chain(&contract.reset).chain([
+            &contract.build,
+            &contract.inventory,
+            &contract.acceptance,
+            &contract.all_tests,
+        ]) {
+            if command.is_empty()
+                || command[0].is_empty()
+                || command[0].starts_with('-')
+                || command.iter().any(|arg| arg.contains('\0'))
+            {
+                return Err("generation_profile".into());
+            }
+        }
+        Ok(Self { config, profile })
     }
     /// Resolve a mutable image name once for all phases of a generation job.
     pub async fn pin(&self) -> Result<Self, String> {
         let image = self.inspect().await?;
         let mut config = self.config.clone();
         config.image = image.id;
-        Ok(Self::new(config))
+        Self::with_profile(config, Arc::clone(&self.profile))
     }
     pub async fn inspect(&self) -> Result<RuntimeImage, String> {
         let name = &self.config.image;
@@ -86,15 +115,21 @@ impl Runtime {
             return Err("generation_runtime_image".into());
         }
         let labels = &image["Config"]["Labels"];
-        if labels["io.sysgraf.generator"] != "rust-harm-v1"
-            || labels["io.sysgraf.rust"] != "1.100.1"
+        let descriptor = self.profile.descriptor();
+        if labels["io.sysgraf.generator"] != descriptor.id
+            || self
+                .profile
+                .runtime_contract()
+                .image_labels
+                .iter()
+                .any(|(key, value)| labels[key] != *value)
         {
             return Err("generation_runtime_image".into());
         }
         Ok(RuntimeImage {
             id: id.into(),
-            generator: "rust-harm-v1".into(),
-            rust: "1.100.1".into(),
+            generator: descriptor.id,
+            toolchain: descriptor.toolchain,
         })
     }
     async fn command(
@@ -122,10 +157,12 @@ impl Runtime {
         plan: &TestPlan,
         phase: Phase,
     ) -> Result<Execution, String> {
-        if files.get(generation::ACCEPTANCE) != plan.files.get(generation::ACCEPTANCE) {
+        let acceptance = self.profile.source_policy().acceptance;
+        if files.get(&acceptance) != plan.files.get(&acceptance) {
             return Err("generation_tests_changed".into());
         }
-        let archive = project_archive(files)?;
+        let archive = project_archive_for(files, self.profile.as_ref())?;
+        let contract = self.profile.runtime_contract();
         let image = self.inspect().await?;
         let name = format!(
             "sysgraf-gen-{}-{}",
@@ -167,32 +204,9 @@ impl Runtime {
             )
             .await?;
             self.control(&["start", &name], None).await?;
-            self.control(
-                &[
-                    "exec",
-                    &name,
-                    "cp",
-                    "-R",
-                    "--preserve=timestamps",
-                    "/opt/cargo",
-                    "/work/cargo",
-                ],
-                None,
-            )
-            .await?;
-            self.control(
-                &[
-                    "exec",
-                    &name,
-                    "cp",
-                    "-R",
-                    "--preserve=timestamps",
-                    "/opt/target",
-                    "/work/target",
-                ],
-                None,
-            )
-            .await?;
+            for command in &contract.prepare {
+                self.control(&exec_args(&name, command), None).await?;
+            }
             self.control(
                 &[
                     "exec",
@@ -209,33 +223,13 @@ impl Runtime {
                 Some(archive),
             )
             .await?;
-            // Archive timestamps are deterministic. Never reuse the image's warm-up
-            // package binary as evidence for newly supplied generated source.
-            self.control(
-                &[
-                    "exec",
-                    &name,
-                    "cargo",
-                    "clean",
-                    "--package",
-                    "sysgraf_generated",
-                    "--offline",
-                ],
-                None,
-            )
-            .await?;
+            // Profiles clear generated-package caches after importing the exact source.
+            for command in &contract.reset {
+                self.control(&exec_args(&name, command), None).await?;
+            }
             let build = self
                 .command(
-                    &[
-                        "exec",
-                        &name,
-                        "cargo",
-                        "test",
-                        "--locked",
-                        "--offline",
-                        "--all-targets",
-                        "--no-run",
-                    ],
+                    &exec_args(&name, &contract.build),
                     None,
                     self.config.timeout,
                 )
@@ -243,10 +237,7 @@ impl Runtime {
             let mut execution = Execution {
                 phase,
                 image: image.id,
-                tests_hash: format!(
-                    "{:x}",
-                    Sha256::digest(files[generation::ACCEPTANCE].as_bytes())
-                ),
+                tests_hash: format!("{:x}", Sha256::digest(files[&acceptance].as_bytes())),
                 build,
                 listing: None,
                 tests: None,
@@ -261,20 +252,7 @@ impl Runtime {
             }
             let listing = self
                 .command(
-                    &[
-                        "exec",
-                        &name,
-                        "cargo",
-                        "test",
-                        "--locked",
-                        "--offline",
-                        "--test",
-                        "acceptance",
-                        "--",
-                        "--list",
-                        "--color",
-                        "never",
-                    ],
+                    &exec_args(&name, &contract.inventory),
                     None,
                     self.config.timeout,
                 )
@@ -286,25 +264,19 @@ impl Runtime {
             }
             let tests = self
                 .command(
-                    &[
-                        "exec",
-                        &name,
-                        "cargo",
-                        "test",
-                        "--locked",
-                        "--offline",
-                        "--test",
-                        "acceptance",
-                        "--",
-                        "--test-threads=1",
-                        "--color",
-                        "never",
-                    ],
+                    &exec_args(&name, &contract.acceptance),
                     None,
                     self.config.timeout,
                 )
                 .await;
-            match generation::verify_tests(phase, plan, &execution.build, &listing, &tests) {
+            match generation::verify_tests_for(
+                phase,
+                plan,
+                &execution.build,
+                &listing,
+                &tests,
+                self.profile.as_ref(),
+            ) {
                 Ok(observation) => execution.observation = Some(observation),
                 Err(error) => execution.error = Some(error),
             }
@@ -313,19 +285,7 @@ impl Runtime {
             if phase == Phase::Green && execution.error.is_none() {
                 let all = self
                     .command(
-                        &[
-                            "exec",
-                            &name,
-                            "cargo",
-                            "test",
-                            "--locked",
-                            "--offline",
-                            "--all-targets",
-                            "--",
-                            "--test-threads=1",
-                            "--color",
-                            "never",
-                        ],
+                        &exec_args(&name, &contract.all_tests),
                         None,
                         self.config.timeout,
                     )
@@ -463,43 +423,31 @@ async fn process(
 }
 /// Fixed manifest, lockfile, entry point and local HTMX asset cannot be changed by a provider.
 pub fn project_files(files: &Files) -> Result<Files, String> {
-    if files.get(generation::ACCEPTANCE).is_none() || files.get("src/lib.rs").is_none() {
+    project_files_for(files, &crate::generator_profiles::RustHarm)
+}
+pub fn project_files_for(
+    files: &Files,
+    profile: &dyn crate::generator_profiles::GeneratorProfile,
+) -> Result<Files, String> {
+    let policy = profile.source_policy();
+    if !files.contains_key(&policy.acceptance)
+        || policy.required.iter().any(|path| !files.contains_key(path))
+    {
         return Err("generation_files".into());
     }
-    generation::validate_runtime_files(files)?;
+    generation::validate_runtime_files_for(files, profile)?;
     let mut result = files.clone();
-    for (name, content) in [
-        (
-            "Cargo.toml",
-            include_str!("../generators/rust-harm/Cargo.toml"),
-        ),
-        (
-            "Cargo.lock",
-            include_str!("../generators/rust-harm/Cargo.lock"),
-        ),
-        (
-            "src/main.rs",
-            include_str!("../generators/rust-harm/src/main.rs"),
-        ),
-        (
-            "static/htmx.min.js",
-            include_str!("../static/vendor/htmx.min.js"),
-        ),
-        (
-            "HTMX-LICENSE.txt",
-            include_str!("../static/vendor/HTMX-LICENSE"),
-        ),
-        (
-            "rust-toolchain.toml",
-            "[toolchain]\nchannel = \"1.100.1\"\nprofile = \"minimal\"\n",
-        ),
-    ] {
-        result.insert(name.into(), content.into());
-    }
+    result.extend(profile.scaffold());
     Ok(result)
 }
 pub fn project_archive(files: &Files) -> Result<Vec<u8>, String> {
-    let files = project_files(files)?;
+    project_archive_for(files, &RustHarm)
+}
+pub fn project_archive_for(
+    files: &Files,
+    profile: &dyn GeneratorProfile,
+) -> Result<Vec<u8>, String> {
+    let files = project_files_for(files, profile)?;
     let mut archive = tar::Builder::new(Vec::new());
     for (path, source) in files {
         let mut header = tar::Header::new_gnu();

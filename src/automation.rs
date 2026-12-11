@@ -76,6 +76,7 @@ pub const ACTIONS: &[&str] = &[
     "generation_state",
     "generation_select",
     "generation_specification",
+    "generation_profile",
     "generation_generate",
     "generation_review",
     "generation_download",
@@ -326,9 +327,21 @@ pub fn catalog() -> Vec<Value> {
         true,
     );
     add(
+        "generation_profiles",
+        "List installed generator profiles and bilingual language, framework and toolchain capabilities without reading project content.",
+        json!({}),
+        vec![],
+        true,
+    );
+    let profile_ids: Vec<_> = crate::generator_profiles::Registry::builtin()
+        .catalog()
+        .into_iter()
+        .map(|profile| profile.id)
+        .collect();
+    add(
         "generation_start",
-        "Generate Rust/HARM code from a reviewed specification artifact using local Codex and an isolated container runtime. Poll generation_get; tests must fail before implementation and pass afterwards.",
-        json!({"specification":string,"artifact_hash":string,"generator":{"type":"string","enum":["rust-harm-v1"]}}),
+        "Generate code with an installed profile from a reviewed specification artifact using local Codex and an isolated container runtime. Poll generation_get; tests must fail before implementation and pass afterwards.",
+        json!({"specification":string,"artifact_hash":string,"generator":{"type":"string","enum":profile_ids}}),
         vec!["specification", "artifact_hash", "generator"],
         false,
     );
@@ -727,6 +740,7 @@ pub fn catalog() -> Vec<Value> {
                 vec![],
             ),
             "generation_select" => ("Select a generation job from generation_list.", vec!["id"]),
+            "generation_profile" => ("Select an installed generator profile by ID.", vec!["id"]),
             "generation_specification" => (
                 "Select a reviewed specification as input for generation.",
                 vec!["id"],
@@ -913,6 +927,10 @@ pub(crate) async fn call(
 }
 async fn dispatch(app: &App, name: &str, mut args: Value) -> Result<Value> {
     validate(name, &args).map_err(|e| fail("invalid_arguments", e))?;
+    // Installed capabilities belong to the application, not a project workspace.
+    if name == "generation_profiles" {
+        return Ok(json!({"profiles":crate::generator_profiles::Registry::builtin().catalog()}));
+    }
     let scoped = if let Some(project) = args.as_object_mut().unwrap().remove("project") {
         Some(projects::resolve(app, project.as_str().unwrap()).await?)
     } else if (name.starts_with("specification_") || name.starts_with("generation_"))
@@ -1599,6 +1617,53 @@ mod tests {
             proposal_records::get(&scoped, &id).await.unwrap().status,
             "discarded"
         );
+    }
+
+    #[tokio::test]
+    async fn generator_profiles_are_discoverable_without_loading_a_project() {
+        let tool = catalog()
+            .into_iter()
+            .find(|item| item["name"] == "generation_profiles")
+            .expect("profile discovery must be available to CLI, MCP and WebMCP");
+        assert_eq!(tool["annotations"]["readOnlyHint"], true);
+        assert_eq!(tool["annotations"]["openWorldHint"], false);
+        assert!(validate("generation_profiles", &json!({})).is_ok());
+        assert!(validate("generation_profiles", &json!({"install":"untrusted"})).is_err());
+        let temp = tempfile::tempdir().unwrap();
+        let mut app = app();
+        app.root = temp.path().into();
+        let discovered = dispatch(&app, "generation_profiles", json!({}))
+            .await
+            .unwrap();
+        let expected =
+            serde_json::to_value(crate::generator_profiles::Registry::builtin().catalog()).unwrap();
+        assert_eq!(discovered["profiles"], expected);
+        assert_eq!(
+            dispatch(
+                &app,
+                "generation_profiles",
+                json!({"project":"not-created"})
+            )
+            .await
+            .unwrap(),
+            discovered
+        );
+        let start = catalog()
+            .into_iter()
+            .find(|item| item["name"] == "generation_start")
+            .unwrap();
+        assert_eq!(
+            start["inputSchema"]["properties"]["generator"]["enum"],
+            json!(
+                discovered["profiles"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|p| p["id"].clone())
+                    .collect::<Vec<_>>()
+            )
+        );
+        assert_eq!(std::fs::read_dir(temp.path()).unwrap().count(), 0);
     }
 
     #[tokio::test]

@@ -162,3 +162,54 @@ test('compiler and implementation repair attempts remain inspectable as literal 
   await expect(page.locator('#generation-review')).toBeDisabled();
   await expect(page.locator('#generation-download-tar')).toBeDisabled();
 });
+
+test('generator profiles preserve explicit selection and submit the selected contract',async({page,request})=>{
+  test.setTimeout(90000);
+  const fixture=await reviewedProject(request);
+  const rust={id:'rust-harm-v1',name:{en:'Rust/HARM',ja:'Rust/HARM'},description:{en:'Rust application',ja:'Rust アプリ'},language:'Rust',toolchain:'1.100.1',frameworks:['Axum','Maud','HTMX']};
+  const alternate={id:'sample-v1',name:{en:'Sample generator',ja:'サンプル生成'},description:{en:'<img src=x onerror=alert(1)>',ja:'別の生成方式'},language:'Sample',toolchain:'1',frameworks:[]};
+  let profiles=[rust,alternate],submitted;
+  await page.route('**/api/projects/*/tools/call',async route=>{
+    if(route.request().postDataJSON()?.name==='generation_profiles')await route.fulfill({json:{profiles}});
+    else await route.fallback();
+  });
+  await page.route('**/api/projects/*/generations',async route=>{
+    if(route.request().method()==='POST'){submitted=route.request().postDataJSON();await route.fulfill({status:422,json:{error:'generation_runtime_unavailable',detail:'Test runtime unavailable'}});}
+    else await route.fallback();
+  });
+  await page.goto(`/projects/${fixture.project.id}`);
+  await page.locator('#open-generations').click();
+  await expect(page.locator('#generation-profile')).toHaveValue(rust.id);
+  await page.locator('#generation-profile').focus();
+  await page.keyboard.press('s');await page.keyboard.press('Tab');
+  await expect(page.locator('#generation-profile')).toHaveValue(alternate.id);
+  await page.evaluate(()=>window.sysgraf.call('browser_generation_profile',{id:'rust-harm-v1'}));
+  await page.evaluate(()=>window.sysgraf.call('browser_generation_profile',{id:'sample-v1'}));
+  const invalid=await page.evaluate(async()=>{try{await window.sysgraf.call('browser_generation_profile',{id:'missing'});return false;}catch{return true;}});
+  expect(invalid).toBe(true);
+  const state=await page.evaluate(()=>window.sysgraf.call('browser_generation_state',{}));
+  expect(state.profile).toBe(alternate.id);expect(state.profiles).toEqual(profiles);
+  await expect(page.locator('#generation-profile')).toHaveValue(alternate.id);
+  await expect(page.locator('#generation-profile-details')).toContainText(alternate.description.en);
+  await expect(page.locator('#generation-profile-details img')).toHaveCount(0);
+  await page.locator('#generation-generate').click();
+  await expect.poll(()=>submitted).toEqual({generator:alternate.id,specification:fixture.spec.id,artifact_hash:fixture.spec.artifact_hash});
+  await page.reload();await page.locator('#open-generations').click();
+  await expect(page.locator('#generation-profile')).toHaveValue(alternate.id);
+  for(const mode of ['en','ja','en-ja','ja-en']){
+    await page.keyboard.press('Escape');await page.locator('#locale').selectOption(mode);await page.locator('#open-generations').click();
+    expect(await page.locator('#generation-profile-details .spec-columns').first().locator('[lang]').evaluateAll(nodes=>nodes.map(node=>node.lang))).toEqual(mode.split('-'));
+  }
+  await page.setViewportSize({width:390,height:844});
+  expect((await page.locator('#generation-profile').boundingBox()).height).toBeGreaterThanOrEqual(44);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  expect((await new AxeBuilder({page}).include('#generations-dialog').withTags(['wcag2a','wcag2aa','wcag21aa']).analyze()).violations).toEqual([]);
+  profiles=[rust];
+  await page.keyboard.press('Escape');await page.locator('#open-generations').click();
+  await expect(page.locator('#generation-profile')).toHaveValue('');
+  await expect(page.locator('#generation-generate')).toBeDisabled();
+  profiles=[];
+  await page.keyboard.press('Escape');await page.locator('#open-generations').click();
+  await expect(page.locator('#generation-profile')).toBeDisabled();
+  await expect(page.locator('#generation-generate')).toBeDisabled();
+});

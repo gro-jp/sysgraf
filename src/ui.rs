@@ -105,8 +105,9 @@ pub async fn index() -> Markup {
      dialog #generations-dialog aria-labelledby="generations-title" {
       div .panel-title {h2 #generations-title {(t("gen_title","From specification to tested code"))} button #close-generations .icon-button type="button" aria-label="Close code generation" data-i18n-aria="gen_close" {"×"}}
       p .generation-intro {(t("gen_intro","Generate tests first, observe failure, then implement and verify. Review the source and evidence before downloading."))}
-      div .spec-toolbar {div {label for="generation-specification" {(t("gen_specification","Reviewed specification"))} select #generation-specification {}} button #generation-generate .primary type="button" {(t("gen_generate","Generate Rust/HARM"))}}
-      p .generation-requirements {(t("gen_requirements","Requires local Codex and the prepared Rust/HARM container image. Model files stay unchanged."))}
+      div .spec-toolbar {div {label for="generation-specification" {(t("gen_specification","Reviewed specification"))} select #generation-specification {}} div {label for="generation-profile" {(t("gen_profile","Generator"))} select #generation-profile {}} button #generation-generate .primary type="button" {(t("gen_generate","Generate code"))}}
+      div #generation-profile-details {}
+      p .generation-requirements {(t("gen_requirements","Requires local Codex and the selected generator’s prepared container image. Model files stay unchanged."))}
       label for="generation-selection" {(t("gen_history","Generation history"))} select #generation-selection {}
       p #generation-notice role="status" {}
       p #generation-status role="status" aria-live="polite" {}

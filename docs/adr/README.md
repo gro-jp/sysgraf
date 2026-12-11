@@ -53,3 +53,5 @@ ADRs record choices, alternatives, and consequences. Current mechanics belong in
 - [0028 — Scenario structure commands](0028-scenario-structure-commands.md)
 
 - [0029 — Test-first code generation](0029-test-first-code-generation.md)
+
+- [0030 — Generator profiles](0030-generator-profiles.md)
