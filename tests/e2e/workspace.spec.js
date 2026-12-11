@@ -239,6 +239,7 @@ test("assistant and source dialogs pass automated accessibility checks in Japane
 }) => {
   await page.locator("#locale").selectOption("ja");
   await page.locator("#open-chat").click();
+  await expect(page.locator("#chat-panel")).toBeVisible();
   expect(
     (
       await new AxeBuilder({ page })
@@ -248,6 +249,7 @@ test("assistant and source dialogs pass automated accessibility checks in Japane
   ).toEqual([]);
   await page.locator("#close-chat").click();
   await page.locator("#open-source").click();
+  await expect(page.locator("#source-dialog")).toBeVisible();
   expect(
     (
       await new AxeBuilder({ page })
