@@ -5,6 +5,7 @@ Versions are sequential release numbers, not semantic-version compatibility prom
 ## v0.0.32 — 2026-12-11
 
 - Explain oversized model evaluation input in English and Japanese instead of reporting a broken pipe. Check the unchanged 16 MiB limit before starting evaluation, indexing or edit workers; preserve source files and browser drafts when the limit is exceeded.
+- Keep assistant text fully opaque throughout its slide-in animation so intermediate frames preserve contrast; reduced-motion mode still disables the animation.
 
 ## v0.0.31 — 2026-12-11
 

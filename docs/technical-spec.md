@@ -71,6 +71,8 @@ Job states: `running → ready → applied`, or `running → failed`. Completed 
 
 ## Browser rendering and offline behavior
 
+The assistant opens with transform-only motion, preserving text opacity and contrast throughout the animation; reduced-motion preferences disable it.
+
 The graph uses positioned semantic buttons and SVG edges. Bounded-context filtering reduces visible elements; an all-context overview offsets groups to avoid overlap. This is not viewport virtualization. Pan/zoom are transient view state; saved node positions come from KCL. The outline uses a semantic table.
 
 Service-worker caching is network-first for a fixed shell allowlist, excluding API calls and writes. The last loaded model is browser storage, not an API cache. Draft editing can continue offline; validating, saving and generating proposals require the local server. No write queue replays mutations on reconnect.
