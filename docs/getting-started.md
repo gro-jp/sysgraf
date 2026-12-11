@@ -158,3 +158,9 @@ After reviewing a specification, choose **Generate code from this specification*
 SysGraf asks your preferred assistant for tests and stubs, observes a valid failing-test phase, then requests implementation and reruns the original tests. Inspect the bilingual cases, source and **Execution evidence**, including any repair attempts. Review the exact artifact before downloading its TAR or JSON bundle. Generation and review do not change your KCL model, and closing the panel does not cancel the project-owned job.
 
 The initial profile has fixed dependencies and explicit size limits. A green result verifies the recorded tests; it is not a production-readiness or clinical-validation certificate.
+
+## Shared concepts across views
+
+A scenario can reuse a screen, command or other concept from another use case. When you focus its use case, Map, Outline, Tree and Cards include those referenced concepts once; Swimlanes retains each occurrence. Ownership stays unchanged, and explicit context/search filters still apply. Tree groups reused concepts under their original owners.
+
+![Shared concepts remain visible in Cards without changing ownership](screenshots/shared-usecase.png)

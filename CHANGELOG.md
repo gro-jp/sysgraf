@@ -2,6 +2,10 @@
 
 Versions are sequential release numbers, not semantic-version compatibility promises. Each entry describes what users can do differently and what still needs work.
 
+## v0.0.30 — 2026-12-11
+
+- Keep shared scenario concepts visible when switching a focused use case from Swimlanes to Map, Outline, Tree or Cards. Repeated occurrences appear once in concept views, preserving selection, original ownership and explicit context/search filters.
+
 ## v0.0.29 — 2026-12-11
 
 - Choose Codex, AGY or Claude Code in Preferences, and override the CLI for an individual architecture discussion or user-story interview. Preserve engine attribution and keep in-flight generation jobs on their captured engine.
