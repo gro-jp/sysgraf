@@ -1,8 +1,8 @@
 import {setLocale,locale,t,translate} from './i18n.js';
 const $=selector=>document.querySelector(selector);
-let projects=[];
+let projects=[],preferences,preferencesReady;
 function render(){
-  translate();$('#locale').value=locale;
+  translate();preferences?.localize();$('#locale').value=locale;
   const root=$('#project-list');root.replaceChildren();
   for(const project of projects){
     const link=document.createElement('a');link.className='project-tile';link.href=`/projects/${encodeURIComponent(project.id)}`;
@@ -49,3 +49,11 @@ async function control(args){
   throw new Error(t('open_project_first'));
 }
 import('./automation.js').then(module=>module.connect({control,viewState,api,apiPath:path=>path,setSnapshot:()=>{},toast:message=>{$('#project-status').textContent=message;},t,onResult:async name=>{if(name==='project_create')await load();}})).catch(()=>{});
+
+$('#open-preferences').addEventListener('click',async()=>{
+  preferencesReady??=import('./assistant-engines.js').then(module=>preferences=module.create({t,toast:message=>{$('#project-error').textContent=message;},api:async(path,body)=>{
+    const response=await fetch(path,{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});
+    const result=await response.json();if(!response.ok)throw new Error(t(result.error));return result;
+  }}));
+  try{await(await preferencesReady).open();}catch(error){$('#project-error').textContent=error.message;}
+});

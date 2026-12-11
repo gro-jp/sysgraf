@@ -106,3 +106,10 @@ test('code generation errors retain complete English and Japanese summaries',()=
   }
   for(const key of keys)assert.ok(messages[key]?.every(text=>typeof text==='string'&&text.length),key);
 });
+
+test('shared assistant actions and explanations do not misidentify the selected provider',()=>{
+  for(const key of ['assistant_intro','interview_intro','codex_note','spec_generate','spec_output','generation_output','gen_requirements','busy','decision_rationale_note','codex_output']) {
+    assert.ok(messages[key]);
+    for(const text of messages[key])assert.doesNotMatch(text,/Codex/,key);
+  }
+});

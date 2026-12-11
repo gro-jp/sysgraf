@@ -11,6 +11,8 @@ pub(crate) struct Input {
     drafts: transactions::Changes,
     #[serde(default)]
     conversation: Option<String>,
+    #[serde(default)]
+    engine: Option<providers::Engine>,
 }
 async fn select(
     app: &App,
@@ -195,15 +197,25 @@ async fn create_owned(State(app): State<App>, Json(input): Json<Input>) -> Resul
     let _guard = app.refinement_actions.clone().lock_owned().await;
     check_revision(&read_files(&app).await?, &input.revision)?;
     let mut conversation = if let Some(conversation_id) = &input.conversation {
-        let mut conversation = refinements::read(&app, conversation_id).await?;
+        Some(refinements::read(&app, conversation_id).await?)
+    } else {
+        None
+    };
+    let previous_engine = conversation
+        .as_ref()
+        .and_then(|record| record.turns.last())
+        .and_then(|turn| turn.engine);
+    let app = providers::capture(&app, input.engine.or(previous_engine)).await?;
+    if let Some(conversation) = conversation.as_mut() {
         refinements::append(
-            &mut conversation,
+            conversation,
             &id,
             &input.revision,
             &input.prompt,
             &input.locale,
             input.scope.clone(),
         )?;
+        conversation.turns.last_mut().expect("appended turn").engine = app.assistant.captured;
         let context = conversation
             .context(refinements::owner(&app), 2_000_000)
             .map_err(|detail| fail("context_limit", detail))?;
@@ -214,11 +226,8 @@ async fn create_owned(State(app): State<App>, Json(input): Json<Input>) -> Resul
                 "Complete source and discussion exceed the prompt budget; start a new discussion or narrow the scope. Nothing was truncated.",
             ));
         }
-        refinements::save(&app, &conversation).await?;
-        Some(conversation)
-    } else {
-        None
-    };
+        refinements::save(&app, conversation).await?;
+    }
     let reservation = reserve_job(
         &app,
         Job {
@@ -228,6 +237,7 @@ async fn create_owned(State(app): State<App>, Json(input): Json<Input>) -> Resul
             scope: Some(plan.clone()),
             drafts: input.drafts.clone(),
             conversation: input.conversation.clone(),
+            engine: app.assistant.captured,
             ..Default::default()
         },
     )

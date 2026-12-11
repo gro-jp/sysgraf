@@ -5,6 +5,9 @@ use std::time::Instant;
 use tokio::sync::oneshot;
 
 pub const ACTIONS: &[&str] = &[
+    "preferences_open",
+    "preferences_close",
+    "assistant_engine",
     "state",
     "refresh",
     "locale",
@@ -101,7 +104,7 @@ pub fn catalog() -> Vec<Value> {
                    mut props: Value,
                    required: Vec<&str>,
                    read: bool| {
-        if !name.starts_with("project_") {
+        if !name.starts_with("project_") && !name.starts_with("preferences_") {
             props["project"] = json!({"type":"string","description":"Project ID from project_list. Defaults to current scoped project or the example project."});
         }
         tools.push(json!({"name":name,"description":description,"inputSchema":{"type":"object","properties":props,"required":required,"additionalProperties":false},"annotations":{"readOnlyHint":read,"destructiveHint":!read,"openWorldHint":matches!(name,"proposal_create"|"proposal_create_scoped"|"interview_start"|"interview_answer"|"interview_retry"|"specification_start"|"generation_start"|"browser_generation_generate"|"browser_specification_generate")}}));
@@ -274,14 +277,14 @@ pub fn catalog() -> Vec<Value> {
     );
     add(
         "proposal_create_scoped",
-        "Ask Codex for a multi-module proposal inside an explicit modeling scope; includes permitted drafts and requires explicit proposal_apply.",
-        json!({"scope":scope_input,"revision":string,"prompt":string,"locale":{"type":"string","enum":["en","ja","en-ja","ja-en"]},"drafts":drafts,"conversation":string}),
+        "Ask the selected local assistant for a multi-module proposal inside an explicit modeling scope; includes permitted drafts and requires explicit proposal_apply.",
+        json!({"scope":scope_input,"revision":string,"prompt":string,"locale":{"type":"string","enum":["en","ja","en-ja","ja-en"]},"drafts":drafts,"conversation":string,"engine":{"type":"string","enum":["codex","agy","claude"]}}),
         vec!["scope", "revision", "prompt", "locale"],
         false,
     );
     add(
         "proposal_create",
-        "Ask local Codex for a validated KCL proposal. Does not apply it. Poll proposal_get.",
+        "Ask the preferred local assistant for a validated KCL proposal. Does not apply it. Poll proposal_get.",
         json!({"file":string,"source":string,"revision":string,"prompt":string,"locale":{"type":"string","enum":["en","ja"]}}),
         vec!["file", "source", "revision", "prompt", "locale"],
         false,
@@ -327,6 +330,20 @@ pub fn catalog() -> Vec<Value> {
         true,
     );
     add(
+        "preferences_get",
+        "Read the global preferred assistant CLI and installed engine catalog.",
+        json!({}),
+        vec![],
+        true,
+    );
+    add(
+        "preferences_set",
+        "Set the global preferred assistant CLI using the current preference revision. Does not change existing discussions or CLI accounts.",
+        json!({"engine":{"type":"string","enum":["codex","agy","claude"]},"revision":string}),
+        vec!["engine", "revision"],
+        false,
+    );
+    add(
         "generation_profiles",
         "List installed generator profiles and bilingual language, framework and toolchain capabilities without reading project content.",
         json!({}),
@@ -340,7 +357,7 @@ pub fn catalog() -> Vec<Value> {
         .collect();
     add(
         "generation_start",
-        "Generate code with an installed profile from a reviewed specification artifact using local Codex and an isolated container runtime. Poll generation_get; tests must fail before implementation and pass afterwards.",
+        "Generate code with an installed profile from a reviewed specification artifact using the preferred local assistant and an isolated container runtime. Poll generation_get; tests must fail before implementation and pass afterwards.",
         json!({"specification":string,"artifact_hash":string,"generator":{"type":"string","enum":profile_ids}}),
         vec!["specification", "artifact_hash", "generator"],
         false,
@@ -382,7 +399,7 @@ pub fn catalog() -> Vec<Value> {
     );
     add(
         "specification_start",
-        "Generate an unreviewed specification from the saved project revision and interview decisions using local Codex. Poll specification_get.",
+        "Generate an unreviewed specification from the saved project revision and interview decisions using the preferred local assistant. Poll specification_get.",
         json!({"revision":string}),
         vec!["revision"],
         false,
@@ -431,8 +448,8 @@ pub fn catalog() -> Vec<Value> {
     );
     add(
         "interview_start",
-        "Start a guided user-story interview. Codex asks one question with options and one explained recommendation. Poll interview_get.",
-        json!({"story":string,"locale":{"type":"string","enum":["en","ja","en-ja","ja-en"]}}),
+        "Start a guided user-story interview. The selected assistant asks one question with options and one explained recommendation. Poll interview_get.",
+        json!({"story":string,"locale":{"type":"string","enum":["en","ja","en-ja","ja-en"]},"engine":{"type":"string","enum":["codex","agy","claude"]}}),
         vec!["story", "locale"],
         false,
     );
@@ -446,14 +463,14 @@ pub fn catalog() -> Vec<Value> {
     add(
         "interview_answer",
         "Answer the current question using option ID or free text (not both). version must match interview_get. Poll for the next question or proposal.",
-        json!({"id":string,"version":{"type":"number"},"answer":string,"option":string}),
+        json!({"id":string,"version":{"type":"number"},"answer":string,"option":string,"engine":{"type":"string","enum":["codex","agy","claude"]}}),
         vec!["id", "version"],
         false,
     );
     add(
         "interview_retry",
         "Retry a failed/interrupted interview without losing saved answers. version must match current state.",
-        json!({"id":string,"version":{"type":"number"}}),
+        json!({"id":string,"version":{"type":"number"},"engine":{"type":"string","enum":["codex","agy","claude"]}}),
         vec!["id", "version"],
         false,
     );
@@ -490,6 +507,15 @@ pub fn catalog() -> Vec<Value> {
         let mut props = properties.clone();
         props.as_object_mut().unwrap().remove("action");
         let (description, required): (&str, Vec<&str>) = match *action {
+            "preferences_open" => ("Open application preferences.", vec![]),
+            "preferences_close" => (
+                "Close preferences without saving pending form changes.",
+                vec![],
+            ),
+            "assistant_engine" => (
+                "Select codex, agy or claude for this assistant session without changing the preferred CLI.",
+                vec!["value"],
+            ),
             "decision_open" => (
                 "Open the recorded project decision whose ID is supplied in value, focusing its evidence card.",
                 vec!["value"],
@@ -791,6 +817,7 @@ pub fn catalog() -> Vec<Value> {
             _ => unreachable!(),
         };
         let values = match *action {
+            "assistant_engine" => Some(json!(["codex", "agy", "claude"])),
             "scope" => Some(json!(["project", "context", "intent", "node", "module"])),
             "locale" => Some(json!(["en", "ja", "en-ja", "ja-en"])),
             "view" => Some(json!(["graph", "list", "swimlane", "tree", "cards"])),
@@ -927,6 +954,12 @@ pub(crate) async fn call(
 }
 async fn dispatch(app: &App, name: &str, mut args: Value) -> Result<Value> {
     validate(name, &args).map_err(|e| fail("invalid_arguments", e))?;
+    if name == "preferences_get" {
+        return providers::preferences(app).await;
+    }
+    if name == "preferences_set" {
+        return providers::set_preferences(app, serde_json::from_value(args).map_err(io)?).await;
+    }
     // Installed capabilities belong to the application, not a project workspace.
     if name == "generation_profiles" {
         return Ok(json!({"profiles":crate::generator_profiles::Registry::builtin().catalog()}));
@@ -1438,6 +1471,7 @@ impl Client {
     }
     pub async fn call(&self, name: &str, mut args: Value) -> std::result::Result<Value, String> {
         if !name.starts_with("project_")
+            && !name.starts_with("preferences_")
             && let Some(project) = &self.project
         {
             let object = args.as_object_mut().ok_or("Arguments must be an object")?;
@@ -1537,6 +1571,7 @@ mod tests {
             generation_slot: Default::default(),
             refinement_actions: Default::default(),
             model_cache: Default::default(),
+            assistant: Default::default(),
         }
     }
     #[tokio::test]
@@ -2036,6 +2071,67 @@ mod tests {
             .unwrap_err()
             .1,
             "browser_unavailable"
+        );
+    }
+}
+
+#[cfg(test)]
+mod assistant_tests {
+    use crate::providers::*;
+    use serde_json::json;
+    #[tokio::test]
+    async fn automation_exposes_preferences_and_engine_selection_without_executable_inputs() {
+        let root = tempfile::tempdir().unwrap();
+        let mut app = crate::tests::app();
+        app.root = root.path().into();
+        let catalog = crate::automation::catalog();
+        for name in [
+            "preferences_get",
+            "preferences_set",
+            "browser_preferences_open",
+            "browser_preferences_close",
+            "browser_assistant_engine",
+        ] {
+            assert!(
+                catalog.iter().any(|tool| tool["name"] == name),
+                "Missing {name}"
+            );
+        }
+        let before = crate::automation::dispatch(&app, "preferences_get", json!({}))
+            .await
+            .unwrap();
+        let changed = crate::automation::dispatch(
+            &app,
+            "preferences_set",
+            json!({"engine":"agy","revision":before["revision"]}),
+        )
+        .await
+        .unwrap();
+        assert_eq!(changed["engine"], "agy");
+        assert!(
+            crate::automation::dispatch(
+                &app,
+                "preferences_set",
+                json!({"engine":"/bin/sh","revision":changed["revision"]})
+            )
+            .await
+            .is_err()
+        );
+        let captured = capture(&app, None).await.unwrap();
+        crate::automation::dispatch(
+            &app,
+            "preferences_set",
+            json!({"engine":"claude","revision":changed["revision"]}),
+        )
+        .await
+        .unwrap();
+        assert_eq!(
+            capture(&captured, None).await.unwrap().assistant.captured,
+            Some(Engine::Agy)
+        );
+        assert_eq!(
+            capture(&app, None).await.unwrap().assistant.captured,
+            Some(Engine::Claude)
         );
     }
 }

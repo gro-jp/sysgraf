@@ -4,6 +4,7 @@ pub mod generation;
 mod generation_jobs;
 pub mod generation_runtime;
 pub mod generator_profiles;
+pub mod providers;
 
 mod behaviors;
 mod decisions;
@@ -75,6 +76,7 @@ struct App {
     generation_slot: Arc<Mutex<()>>,
     refinement_actions: Arc<Mutex<()>>,
     model_cache: model_cache::Cache,
+    assistant: providers::Configuration,
 }
 #[derive(Clone, Serialize)]
 struct Snapshot {
@@ -100,6 +102,8 @@ struct Job {
     originals: Files,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     conversation: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    engine: Option<providers::Engine>,
 }
 #[derive(Deserialize)]
 struct Edit {
@@ -523,59 +527,9 @@ async fn run_codex(app: &App, input: &Chat, files: &Files) -> Result<(String, St
     Ok((source, summary, model))
 }
 async fn run_codex_json(app: &App, schema: &Value, prompt: &str) -> Result<Value> {
-    let dir = tempfile::tempdir().map_err(io)?;
-    tokio::fs::write(dir.path().join("response.schema.json"), schema.to_string())
-        .await
-        .map_err(io)?;
-    let mut cmd = Command::new(&app.codex);
-    cmd.args([
-        "exec",
-        "--ignore-user-config",
-        "--ephemeral",
-        "--skip-git-repo-check",
-        "--sandbox",
-        "read-only",
-        "--color",
-        "never",
-        "--output-schema",
-        "response.schema.json",
-        "--output-last-message",
-        "response.json",
-        "-",
-    ])
-    .current_dir(dir.path())
-    .stdin(std::process::Stdio::piped())
-    .stdout(std::process::Stdio::null())
-    .stderr(std::process::Stdio::piped())
-    .kill_on_drop(true);
-    if let Ok(model) = std::env::var("SYSGRAF_CODEX_MODEL") {
-        cmd.args(["--model", &model]);
-    }
-    let mut child = cmd.spawn().map_err(|e| fail("codex_unavailable", e))?;
-    let mut stdin = child.stdin.take().unwrap();
-    stdin.write_all(prompt.as_bytes()).await.map_err(io)?;
-    drop(stdin);
-    let output = tokio::time::timeout(app.process_timeout, child.wait_with_output())
-        .await
-        .map_err(|_| fail("codex_timeout", ""))?
-        .map_err(io)?;
-    if !output.status.success() {
-        return Err(fail(
-            "codex_failed",
-            String::from_utf8_lossy(&output.stderr)
-                .chars()
-                .take(4000)
-                .collect::<String>(),
-        ));
-    }
-    let response: Value = serde_json::from_slice(
-        &tokio::fs::read(dir.path().join("response.json"))
-            .await
-            .map_err(io)?,
-    )
-    .map_err(|e| fail("codex_output", e))?;
-    Ok(response)
+    providers::run_for_app(app, schema, prompt).await
 }
+
 async fn job(State(app): State<App>, Path(id): Path<String>) -> Result<Json<Job>> {
     Ok(Json(proposal_records::get(&app, &id).await?))
 }
@@ -709,6 +663,10 @@ fn router(app: App) -> Router {
         .route("/api/browser/{id}/unregister", post(automation::unregister))
         .route("/api/browser/{id}/poll", post(automation::poll))
         .route("/api/browser/{id}/ack", post(automation::ack))
+        .route(
+            "/api/preferences",
+            get(providers::get_http).post(providers::set_http),
+        )
         .route("/api/workspace", get(workspace))
         .route("/api/scope", post(scope_preview))
         .route("/api/preview", post(preview))
@@ -867,6 +825,7 @@ pub async fn run() {
         generation_slot: Default::default(),
         refinement_actions: Default::default(),
         model_cache: Default::default(),
+        assistant: Default::default(),
     };
     if let Err(e) = snapshot(&app).await {
         eprintln!("Workspace validation failed: {} {}", e.1, e.2);
@@ -902,6 +861,7 @@ mod tests {
             generation_slot: Default::default(),
             refinement_actions: Default::default(),
             model_cache: Default::default(),
+            assistant: Default::default(),
         }
     }
     #[tokio::test]
@@ -1080,6 +1040,7 @@ mod contract_tests {
             generation_slot: Default::default(),
             refinement_actions: Default::default(),
             model_cache: Default::default(),
+            assistant: Default::default(),
         };
         tokio::fs::create_dir(app.root.join("models"))
             .await
@@ -2613,6 +2574,7 @@ PYCODE"#).await;
         .await;
         assert_eq!(status, StatusCode::OK, "{created}");
         assert_eq!(created["status"], "generating");
+        assert_eq!(created["engine"], "codex");
         assert!(created.get("source").is_none());
         let id = created["id"].as_str().unwrap();
         let path = format!("/api/projects/demo/specifications/{id}");

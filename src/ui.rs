@@ -7,6 +7,21 @@ fn t(key: &str, text: &str) -> Markup {
 fn button(id: &str, key: &str, text: &str) -> Markup {
     html! {button id=(id) type="button" disabled[(id == "open-source" || id == "export" || id == "fit")] {(t(key,text))}}
 }
+fn preferences_dialog() -> Markup {
+    html! {
+        dialog #preferences-dialog aria-labelledby="preferences-title" {
+            div .panel-title { h2 #preferences-title {(t("preferences","Preferences"))} button #close-preferences .icon-button type="button" aria-label="Close preferences" data-i18n-aria="preferences_close" {"×"} }
+            p {(t("preferences_intro","Choose the local CLI used for new assistant sessions. Each discussion can use a different engine."))}
+            form #preferences-form {
+                label for="preferred-engine" {(t("preferred_engine","Preferred assistant CLI"))}
+                select #preferred-engine required {}
+                p {(t("preferences_local","Uses your locally installed, authenticated CLI. Changing this preference does not change its account or settings."))}
+                button #save-preferences .primary type="submit" {(t("preferences_save","Save preferences"))}
+            }
+            p #preferences-status role="status" aria-live="polite" {}
+        }
+    }
+}
 pub async fn status(Query(q): Query<HashMap<String, String>>) -> Markup {
     html! {span .status-dot {} span { (if q.get("lang").is_some_and(|x|x=="ja") {"ローカル接続済み"}else{"Local workspace connected"}) }}
 }
@@ -25,6 +40,7 @@ pub async fn index() -> Markup {
       div .breadcrumb {span {"◈"} span id="workspace-name" {"Care, connected"} span .crumb-separator {"/"} span {(t("architecture","Architecture"))}}
       div .top-actions {span #connection hx-get="/fragments/status" hx-trigger="load, every 30s" {"…"}
        label .sr-only for="locale" {(t("language","Language"))} select #locale disabled aria-label="Language" {option value="en" {"English"} option value="ja" {"日本語"} option value="en-ja" {"English → 日本語"} option value="ja-en" {"日本語 → English"}}
+       (button("open-preferences","preferences","Preferences"))
        (button("export","export","Export KCL"))
       }
      }
@@ -43,7 +59,7 @@ pub async fn index() -> Markup {
        }
       }
       section .model-area {
-       div .model-heading {div {div .eyebrow {(t("architecture_map","ARCHITECTURE MAP"))} h1 #context-title {"Identity & access"} p #context-description {(t("map_description","Follow the intent. Understand the system."))}} div .heading-actions {button #open-generations disabled type="button" {(t("generations","Code"))} button #open-specifications disabled type="button" {(t("specifications","Specifications"))} button #open-decisions disabled type="button" {(t("decisions","Decisions"))} (button("open-source","source","〈 〉 KCL source")) button #open-chat .primary disabled type="button" {"✧ " (t("ask_codex","Ask Codex"))}}}
+       div .model-heading {div {div .eyebrow {(t("architecture_map","ARCHITECTURE MAP"))} h1 #context-title {"Identity & access"} p #context-description {(t("map_description","Follow the intent. Understand the system."))}} div .heading-actions {button #open-generations disabled type="button" {(t("generations","Code"))} button #open-specifications disabled type="button" {(t("specifications","Specifications"))} button #open-decisions disabled type="button" {(t("decisions","Decisions"))} (button("open-source","source","〈 〉 KCL source")) button #open-chat .primary disabled type="button" {"✧ " (t("ask_codex","Ask assistant"))}}}
        div .model-toolbar {div .segmented role="group" aria-label="Model presentation" data-i18n-aria="presentation" {button #graph-tab .active disabled type="button" aria-pressed="true" {(t("map","Map"))} button #list-tab disabled type="button" aria-pressed="false" {(t("outline","Outline"))} button #swimlane-tab disabled type="button" aria-pressed="false" {(t("swimlane","Swimlanes"))} button #tree-tab disabled type="button" aria-pressed="false" {(t("tree","Tree"))} button #cards-tab disabled type="button" aria-pressed="false" {(t("cards","Cards"))}} span #model-count .small-mono {} div .toolbar-spacer {} label .compact-toggle {input #show-labels type="checkbox" checked; (t("relationships","Relationships"))} (button("fit","fit","Fit to view"))}
        div #scenario-controls hidden {label for="scenario" {(t("scenario","Scenario"))} select #scenario disabled {} button #scenario-add-step type="button" disabled {(t("add_step","Add scenario step"))} p #scenario-help {}}
        div #proposal-banner hidden {div {strong {(t("proposal_preview","Proposed architecture"))} span #proposal-count {}} div {(button("discard-proposal","discard","Discard")) button #apply-proposal .primary type="button" {(t("apply","Apply proposal"))}}}
@@ -61,10 +77,13 @@ pub async fn index() -> Markup {
       }
      }
      aside #chat-panel .drawer hidden aria-label="Architecture assistant" data-i18n-aria="assistant" {
-      div .panel-title {div {span .eyebrow {"CODEX"} h2 {(t("assistant","Architecture assistant"))}} button #close-chat .icon-button aria-label="Close assistant" data-i18n-aria="close_chat" {"×"}}
-      div .assistant-intro {div .assistant-symbol {"✧"} h3 {(t("think_together","Think it through, together."))} p {(t("assistant_intro","Describe a change. Codex will propose a validated KCL model and redraw your architecture."))}}
-      div .chat-mode role="group" aria-label="Conversation mode" data-i18n-aria="conversation_mode" {button #story-mode type="button" aria-pressed="false" {(t("story_mode","User story"))} button #refine-mode type="button" aria-pressed="true" {(t("refine_mode","Refine model"))}}
+      div .panel-title {div {span #assistant-engine-name .eyebrow {"Codex CLI"} h2 {(t("assistant","Architecture assistant"))}} button #close-chat .icon-button aria-label="Close assistant" data-i18n-aria="close_chat" {"×"}}
+      div .assistant-engine-control {label for="assistant-engine" {(t("assistant_engine","CLI for this discussion"))} select #assistant-engine aria-describedby="assistant-engine-note" {} small #assistant-engine-note role="status" aria-live="polite" {} }
       div .context-chip {span .status-dot {} span #chat-context {} }
+      div .assistant-body {
+      div .assistant-intro {div .assistant-symbol {"✧"} h3 #assistant-scope-title {(t("think_together","Think it through, together."))} p #assistant-scope-description {(t("assistant_intro","Describe a change. Your assistant will propose a validated KCL model and redraw your architecture."))}}
+      div .chat-mode role="group" aria-label="Conversation mode" data-i18n-aria="conversation_mode" {button #story-mode type="button" aria-pressed="false" {(t("story_mode","User story"))} button #refine-mode type="button" aria-pressed="true" {(t("refine_mode","Refine model"))}}
+      div #scope-mismatch .scope-mismatch hidden {p {(t("assistant_scope_mismatch","You are viewing a different part of the model. This discussion keeps its original focus."))} button #new-context-discussion type="button" {(t("assistant_new_context","Discuss the current view"))}}
       div #refine-scope-controls .scope-controls hidden {
        div .refinement-controls {label for="refinement-conversation" {(t("refinement_discussion","Discussion"))} select #refinement-conversation {} button #new-refinement type="button" {(t("new_refinement","New discussion"))}}
        details #refinement-scope-details open {
@@ -75,8 +94,9 @@ pub async fn index() -> Markup {
       }
       div #chat-messages role="log" aria-live="polite" tabindex="0" aria-label="Discussion transcript" data-i18n-aria="refinement_transcript" {}
       div #suggestions {button type="button" data-prompt="webauthn" {(t("suggest_webauthn","Add passkeys to the sign-in flow"))} button type="button" data-prompt="audit" {(t("suggest_audit","Add an audit trail for authentication"))}}
+      }
       form #chat-form {label for="chat-input" {(t("your_change","What would you like to change?"))} textarea #chat-input rows="4" required maxlength="16000" data-i18n-placeholder="chat_placeholder" placeholder="Change the login flow to add WebAuthn…" {} div .chat-form-footer {small {(t("preview_first","Preview first. You decide what to keep."))} button #send-chat .primary type="submit" {(t("generate","Generate proposal"))}}}
-      p .privacy-note {(t("codex_note","Uses your local Codex CLI and its authenticated model provider. Included model context is sent with your request."))}
+      p .privacy-note {(t("codex_note","Uses your selected local CLI and its authenticated model provider. Included model context is sent with your request."))}
      }
      dialog #model-edit-dialog aria-labelledby="model-edit-title" {
       div .panel-title {h2 #model-edit-title {(t("edit_card","Edit card"))} button #model-edit-close .icon-button type="button" aria-label="Close editor" data-i18n-aria="close_model_edit" {"×"}}
@@ -107,7 +127,7 @@ pub async fn index() -> Markup {
       p .generation-intro {(t("gen_intro","Generate tests first, observe failure, then implement and verify. Review the source and evidence before downloading."))}
       div .spec-toolbar {div {label for="generation-specification" {(t("gen_specification","Reviewed specification"))} select #generation-specification {}} div {label for="generation-profile" {(t("gen_profile","Generator"))} select #generation-profile {}} button #generation-generate .primary type="button" {(t("gen_generate","Generate code"))}}
       div #generation-profile-details {}
-      p .generation-requirements {(t("gen_requirements","Requires local Codex and the selected generator’s prepared container image. Model files stay unchanged."))}
+      p .generation-requirements {(t("gen_requirements","Requires an authenticated local assistant CLI and the selected generator’s prepared container image. Model files stay unchanged."))}
       label for="generation-selection" {(t("gen_history","Generation history"))} select #generation-selection {}
       p #generation-notice role="status" {}
       p #generation-status role="status" aria-live="polite" {}
@@ -123,7 +143,7 @@ pub async fn index() -> Markup {
      dialog #specifications-dialog aria-labelledby="specifications-title" {
       div .panel-title {h2 #specifications-title {(t("project_specifications","Project specifications"))} button #close-specifications .icon-button type="button" aria-label="Close specifications" data-i18n-aria="close_specifications" {"×"}}
       p .spec-intro {(t("spec_intro","Turn your saved model and interview decisions into traceable specifications. Review the result before relying on it."))}
-      div .spec-toolbar {div {label for="spec-selection" {(t("spec_history","Generated specifications"))} select #spec-selection {}} button #spec-generate .primary type="button" {(t("spec_generate","Generate with Codex"))}}
+      div .spec-toolbar {div {label for="spec-selection" {(t("spec_history","Generated specifications"))} select #spec-selection {}} button #spec-generate .primary type="button" {(t("spec_generate","Generate specifications"))}}
       p #spec-notice role="status" {}
       p #spec-status role="status" aria-live="polite" {}
       p #spec-provenance {}
@@ -139,6 +159,7 @@ pub async fn index() -> Markup {
       div .dialog-actions {button #export-decisions type="button" {(t("export_decisions","Export ADRs"))}}
      }
      dialog #small-dialog aria-labelledby="small-title" {form #small-form {h2 #small-title {} label #small-label for="small-input" {} input #small-input required; div #small-content {} div .dialog-actions {button #small-cancel type="button" {(t("cancel","Cancel"))} button #small-submit .primary type="submit" {(t("create","Create"))}}}}
+     (preferences_dialog())
      div #toast role="status" aria-live="polite" hidden {}
      noscript {p {"JavaScript modules are required for the interactive architecture canvas. / インタラクティブな図には JavaScript が必要です。"}}
     }
@@ -163,10 +184,12 @@ pub async fn projects() -> Markup {
                 header .topbar {
                     a .brand href="/" aria-label="SysGraf" {span .brand-mark aria-hidden="true" {"s"} "sysgraf"}
                     div .top-actions {
+                        (button("open-preferences","preferences","Preferences"))
                         label for="locale" .sr-only {(t("language","Language"))}
                         select #locale {option value="en" {"English"} option value="ja" {"日本語"} option value="en-ja" {"English → 日本語"} option value="ja-en" {"日本語 → English"}}
                     }
                 }
+                (preferences_dialog())
                 main .project-home {
                     section .project-intro {
                         span .eyebrow {(t("project_eyebrow","FROM A STORY TO A SYSTEM"))}

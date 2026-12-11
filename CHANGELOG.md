@@ -2,6 +2,12 @@
 
 Versions are sequential release numbers, not semantic-version compatibility promises. Each entry describes what users can do differently and what still needs work.
 
+## v0.0.29 — 2026-12-11
+
+- Choose Codex, AGY or Claude Code in Preferences, and override the CLI for an individual architecture discussion or user-story interview. Preserve engine attribution and keep in-flight generation jobs on their captured engine.
+- Start discussions from the displayed use case, scenario, selected element or bounded context. Distinguish focused and project-wide conversations; show when navigation differs from an existing discussion and offer a new discussion for the current view.
+- Keep the assistant controls and composer visible on phone screens, with scrolling for short landscape windows. Local CLI authentication and availability remain the user's installed tools' responsibility; no silent provider fallback.
+
 ## v0.0.28 — 2026-12-11
 
 - Discover installed code generators through the UI, CLI, MCP and WebMCP. Keep an explicit generator choice per project, with bilingual descriptions and no silent fallback when a profile disappears.

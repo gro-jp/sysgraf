@@ -15,6 +15,7 @@ In another terminal:
 ```sh
 ./sgf tools
 ./sgf workspace_get
+./sgf preferences_get
 ./sgf browser_list
 ./sgf browser_locale --json '{"value":"en-ja"}'
 ./sgf browser_context --json '{"value":"identity"}'
@@ -174,3 +175,12 @@ Screen sketches use the same edit operations. For example, `["nodes", "board", "
 ### Open a case's recorded decision
 
 `browser_decision_open` accepts `value` containing an exact project decision ID from `decision_list` or a case's `decision_ids`. It focuses that ADR in the Decisions panel; `browser_state.decision` returns its ID while open. `browser_decisions_open` opens the full list, and `browser_decisions_close` closes it. These actions are available through `sgf`, MCP and WebMCP. Existing model edit/source tools can change `behaviors.<id>.decision_ids`; nonexistent project answers are rejected before persistence.
+
+
+### Assistant preferences and session engines
+
+`preferences_get` returns the application default, revision and installed engine catalog. `preferences_set` accepts `engine` (`codex`, `agy`, `claude`) and the current `revision`; stale writes return a conflict. These two tools are global and do not accept `project`. They never change CLI accounts or executable paths.
+
+Pass optional `engine` to `proposal_create_scoped`, `interview_start`, `interview_answer`, or `interview_retry`. Omission keeps an existing discussion/interview's recorded engine, otherwise it uses the preference. A new choice applies to future calls; historical turns retain their original attribution. Specification and code-generation jobs capture the default before queuing.
+
+`browser_preferences_open` and `browser_preferences_close` control the dialog. `browser_assistant_engine` takes `value` with an engine ID and changes only the current browser session. `browser_state` reports `assistantEngine`, `preferredEngine`, and `preferencesOpen`. Use `preferences_set` for revision-checked saves through CLI/MCP/WebMCP.
