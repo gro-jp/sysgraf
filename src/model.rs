@@ -13,6 +13,7 @@ pub const INPUT_LIMIT: usize = 16 * 1024 * 1024;
 const CONTRACT: &str = include_str!("../models/schema.k");
 pub(crate) static EVALUATOR: Mutex<()> = Mutex::new(());
 
+// Source execution serves the independent validator and legacy import diagnostics.
 fn execute(
     files: &BTreeMap<String, String>,
     options: Vec<kcl_ast::ast::Argument>,
@@ -62,9 +63,7 @@ pub fn evaluate(files: &BTreeMap<String, String>) -> Result<Value, String> {
                 "KCL import '{path}' is unavailable in model evaluation"
             ));
         }
-        if file != "schema.k" {
-            modules.push(module);
-        }
+        modules.push(module);
     }
     // Gather imports across the complete package before checking uses. Module
     // values must not escape through aliases, containers, or dynamic indexing.
@@ -73,6 +72,9 @@ pub fn evaluate(files: &BTreeMap<String, String>) -> Result<Value, String> {
         denied: None,
     };
     for module in &modules {
+        if module.filename == "schema.k" {
+            continue;
+        }
         for statement in &module.body {
             uses.walk_stmt(&statement.node);
         }
@@ -82,7 +84,11 @@ pub fn evaluate(files: &BTreeMap<String, String>) -> Result<Value, String> {
             "KCL serialization reference '{name}' is unavailable in model evaluation; use named encode/decode functions"
         ));
     }
-    let output = execute(&source, vec![])?;
+    let output = if imports.requires_source_loader {
+        execute(&source, vec![])?
+    } else {
+        execute_prepared(modules)?
+    };
     let candidate = output.get("model").ok_or("KCL source must define model")?;
     // Validate again in a separate program containing only the immutable app
     // contract and a JSON option, never interpolated executable source.
@@ -139,11 +145,15 @@ pub fn source(model: &Value) -> String {
 
 #[derive(Default)]
 struct ModelImports {
+    requires_source_loader: bool,
     denied: Option<String>,
     serialization_aliases: BTreeMap<String, String>,
 }
 impl MutSelfWalker for ModelImports {
     fn walk_import_stmt(&mut self, import: &kcl_ast::ast::ImportStmt) {
+        // Historical allowlist entry absent from the pinned KCL built-ins.
+        // Keep its source-loader diagnostics; do not broaden import permissions.
+        self.requires_source_loader |= import.path.node == "strings";
         if ["json", "yaml"].contains(&import.path.node.as_str()) {
             let alias = import
                 .asname
@@ -197,5 +207,111 @@ impl MutSelfWalker for PureSerializationUses {
         if !pure {
             self.denied = Some(identifier.get_name());
         }
+    }
+}
+
+/// Execute the owned trees already inspected by the import and alias guards.
+/// No source loader or package/filesystem resolution runs on this path.
+fn execute_prepared(modules: Vec<kcl_ast::ast::Module>) -> Result<Value, String> {
+    let directory = tempfile::tempdir().map_err(|e| e.to_string())?;
+    let filenames = modules
+        .iter()
+        .map(|module| module.filename.clone())
+        .collect();
+    let program = kcl_ast::ast::Program {
+        root: directory.path().to_string_lossy().into(),
+        pkgs: std::collections::HashMap::from([(kcl_ast::MAIN_PKG.to_string(), filenames)]),
+        modules: modules
+            .into_iter()
+            .map(|module| {
+                (
+                    module.filename.clone(),
+                    Arc::new(std::sync::RwLock::new(module)),
+                )
+            })
+            .collect(),
+        ..Default::default()
+    };
+    let args = kcl_runner::ExecProgramArgs {
+        work_dir: Some(directory.path().to_string_lossy().into()),
+        disable_yaml_result: true,
+        format: Some("json".into()),
+        fast_eval: true,
+        ..Default::default()
+    };
+    #[allow(clippy::arc_with_non_send_sync)]
+    let session = Arc::new(kcl_parser::ParseSession::default());
+    let result = kcl_runner::execute(session, program, &args).map_err(|e| e.to_string())?;
+    if !result.err_message.is_empty() {
+        return Err(result.err_message);
+    }
+    serde_json::from_str(&result.json_result).map_err(|e| e.to_string())
+}
+
+#[cfg(test)]
+mod prepared_tests {
+    use super::*;
+    fn prepared(files: &[(&str, &str)]) -> Result<Value, String> {
+        let _guard = EVALUATOR.lock().unwrap_or_else(|e| e.into_inner());
+        let modules = files
+            .iter()
+            .map(|(file, code)| {
+                kcl_parser::parse_file_force_errors(file, Some((*code).into())).unwrap()
+            })
+            .collect();
+        execute_prepared(modules)
+    }
+    #[test]
+    fn executes_prepared_modules_without_source_files() {
+        let output = prepared(&[("a.k", "shared = 7\n"), ("b.k", "answer = shared\n")]).unwrap();
+        assert_eq!(output["answer"], 7);
+    }
+    #[test]
+    fn resolves_allowed_builtin_aliases_in_prepared_modules() {
+        let output = prepared(&[(
+            "a.k",
+            "import json as codec\nanswer = codec.decode(\"7\")\n",
+        )])
+        .unwrap();
+        assert_eq!(output["answer"], 7);
+    }
+    #[test]
+    fn prepared_builtins_match_the_source_runner() {
+        for source in [
+            "import math as m\nresult = m.floor(3.2)\n",
+            "import regex as r\nresult = r.match(\"abc\", \"a.*\")\n",
+            "import base64 as b\nresult = b.decode(b.encode(\"日本語\"))\n",
+            "import units as u\nresult = u.to_K(1000)\n",
+        ] {
+            let files = BTreeMap::from([("builtins.k".into(), source.into())]);
+            let expected = {
+                let _guard = EVALUATOR.lock().unwrap_or_else(|e| e.into_inner());
+                execute(&files, vec![]).unwrap()
+            };
+            assert_eq!(prepared(&[("builtins.k", source)]).unwrap(), expected);
+        }
+    }
+
+    #[test]
+    fn unresolved_allowed_import_retains_source_loader_diagnostics() {
+        let files = BTreeMap::from([("unresolved.k".into(), "import strings\n".into())]);
+        let mut original = files.clone();
+        original.insert("schema.k".into(), CONTRACT.into());
+        let expected = {
+            let _guard = EVALUATOR.lock().unwrap_or_else(|e| e.into_inner());
+            execute(&original, vec![]).unwrap_err()
+        };
+        assert_eq!(evaluate(&files).unwrap_err(), expected);
+    }
+
+    #[test]
+    fn retains_native_type_errors_with_source_locations() {
+        let files = BTreeMap::from([("bad.k".into(), "value: int = \"invalid\"\n".into())]);
+        let expected = {
+            let _guard = EVALUATOR.lock().unwrap_or_else(|e| e.into_inner());
+            execute(&files, vec![]).unwrap_err()
+        };
+        let actual = prepared(&[("bad.k", &files["bad.k"])]).unwrap_err();
+        assert_eq!(actual, expected);
     }
 }
