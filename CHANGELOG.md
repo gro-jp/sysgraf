@@ -2,6 +2,10 @@
 
 Versions are sequential release numbers, not semantic-version compatibility promises. Each entry describes what users can do differently and what still needs work.
 
+## v0.0.40 — 2026-12-12
+
+- Strengthen decision-export regression checks for complete alternatives, actual choices, bilingual ordering, single-decision filtering, project isolation and corrupt records. This release adds verification of existing export behavior.
+
 ## v0.0.39 — 2026-12-12
 
 - Keep model-operation notices compact on phones so bilingual descriptions leave more room for the diagram. Status text, cancellation and 44-pixel dismissal controls remain available.
