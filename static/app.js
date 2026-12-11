@@ -780,7 +780,7 @@ async function start() {
         const module = await import("./interviews.js");
         interviews = await module.create({projectId,state,api,label,t,toast,storageGet,storageSet,preview,openChat,closeChat,saveDraft,openSource,reviewSource:async proposal=>(await ensureRefinement()).review(proposal)});
       }
-      if (!generations) generations = (await import("./generations.js")).create({api,state,toast});
+      if (!generations) generations = (await import("./generations.js")).create({api,state,toast,storageGet,storageSet});
       if (!specifications) specifications = (await import("./specifications.js")).create({api,state,toast,openGeneration:id=>generations.open(id)});
       if (!decisions) decisions = (await import("./decisions.js")).create({api,toast});
       for (const id of ["open-chat", "new-story", "start-story", "open-decisions", "open-specifications", "open-generations"]) $("#" + id).disabled = false;
@@ -854,6 +854,7 @@ export async function control(args) {
     case 'generations_close': requireValue(Boolean(generations));generations.close();break;
     case 'generation_state': requireValue(Boolean(generations));return generations.viewState();
     case 'generation_select': requireValue(Boolean(generations));await generations.select(args.id);break;
+    case 'generation_profile': requireValue(Boolean(generations));generations.profile(args.id);break;
     case 'generation_specification': requireValue(Boolean(generations));generations.specification(args.id);break;
     case 'generation_generate': requireValue(Boolean(generations));await generations.generate();break;
     case 'generation_review': requireValue(Boolean(generations));await generations.review();break;

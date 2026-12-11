@@ -1,6 +1,6 @@
 # Generate code from a reviewed specification
 
-The initial profile targets Rust/Axum/Maud/HTMX. Other generator profiles and the plugin extension interface remain future work.
+The initial profile targets Rust/Axum/Maud/HTMX. A compiled profile interface supports future generators; Rust/HARM is the only installed production profile. External plugin installation and other production languages remain future work.
 
 SysGraf can ask local Codex to write acceptance tests, observe them failing against compilable stubs, then implement the specification and run the same tests again. The project retains both phases and their output. Your saved KCL model is unchanged.
 
@@ -35,7 +35,7 @@ On macOS, Podman needs a running Linux virtual machine. If your configured machi
 1. Open a project and save the model you want to implement.
 2. Open **Specifications**, generate a specification, inspect its proposed requirements and source evidence, and mark the exact artifact reviewed.
 3. Choose **Generate code from this specification**, or open **Code** and select a reviewed specification.
-4. Choose **Generate Rust/HARM**. The panel shows the current phase. Closing the panel does not cancel the job; reopen it to continue following progress.
+4. Select the installed **Generator**, then choose **Generate code**. The panel shows the current phase. Closing the panel does not cancel the job; reopen it to continue following progress.
 5. Inspect the acceptance cases, their recorded failing/passing outcomes, and generated source files. Expand **Execution evidence** for compiler and test output.
 6. Review the code and evidence, then download the TAR archive or JSON bundle. Downloading does not deploy or execute the code on your host.
 
@@ -51,7 +51,7 @@ A later SysGraf upgrade does not substitute new scaffold files into an old job's
 
 ## CLI, MCP and browser automation
 
-All calls are project-scoped. Use `sgf tools` to inspect the full schemas. The native operations are `generation_start`, `generation_list`, `generation_get`, `generation_bundle`, `generation_review` and `generation_export`. They are also available through MCP and WebMCP.
+`generation_profiles` lists installed generators without requiring a project. Generation jobs and artifacts remain project-scoped. Use `sgf tools` to inspect the full schemas. The native operations are `generation_start`, `generation_list`, `generation_get`, `generation_bundle`, `generation_review` and `generation_export`. They are also available through MCP and WebMCP.
 
 ```sh
 sgf --project PROJECT_ID generation_list
@@ -74,3 +74,5 @@ Review through the real Code panel and TAR export through `sgf` retained the exa
 The Rust/HARM profile has a fixed dependency set and a 1 MiB generated-source limit. Provider prompts are limited to 2 MiB and fail explicitly rather than silently dropping requirements. Arbitrarily large specification-to-code generation, database/service-specific profiles and executable plugin installation are unfinished. Implementation compiler or test failures can trigger at most two repairs; acceptance-test files cannot change. Each attempted implementation and its execution output remain inspectable, including after the retry limit is reached. Before a valid red phase, compiler errors can trigger at most two repairs; all attempted plans and compiler results remain in the execution evidence. Timeouts and runtime failures are not retried, and acceptance tests become immutable once the valid red phase completes. The current task-app conformance fixture verifies the runner; it does not demonstrate full clinical-system generation or production readiness. Test coverage and semantic quality still require review.
 
 Implementation contracts live in the [technical specification](technical-spec.md); the execution decision is recorded in [ADR 0029](adr/0029-test-first-code-generation.md).
+
+Contributors can follow [Add a generator profile](generator-profiles.md) to implement and verify another compiled generator.

@@ -3,6 +3,7 @@ mod ddd;
 pub mod generation;
 mod generation_jobs;
 pub mod generation_runtime;
+pub mod generator_profiles;
 
 mod behaviors;
 mod decisions;

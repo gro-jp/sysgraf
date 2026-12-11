@@ -1,4 +1,5 @@
 //! App-owned contracts for test-first code generation. Provider claims are not execution evidence.
+use crate::generator_profiles::{GeneratorProfile, RustHarm, SourcePolicy};
 use crate::specifications::Text;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -68,6 +69,7 @@ impl ProcessOutcome {
     }
 }
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct TestObservation {
     pub passed: Vec<String>,
     pub failed: Vec<String>,
@@ -87,32 +89,39 @@ fn test_name(name: &str) -> bool {
                 && part.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
         })
 }
-fn writable(path: &str) -> bool {
-    if path.len() > 160
-        || path.contains("..")
-        || ["src/main.rs", "static/htmx.min.js"].contains(&path)
-    {
+fn safe_path(path: &str) -> bool {
+    if path.len() > 160 || path.contains("..") {
         return false;
     }
     let parts: Vec<_> = path.split('/').collect();
-    if !(2..=5).contains(&parts.len())
-        || !parts.iter().all(|part| {
+    (1..=5).contains(&parts.len())
+        && parts.iter().all(|part| {
             !part.is_empty()
                 && !part.starts_with('.')
                 && part
                     .bytes()
                     .all(|b| b.is_ascii_alphanumeric() || b"_.-".contains(&b))
         })
-    {
-        return false;
-    }
-    match parts[0] {
-        "src" => path.ends_with(".rs"),
-        "static" => path.ends_with(".js") || path.ends_with(".css"),
-        _ => false,
-    }
 }
-fn files(values: Vec<SourceFile>, allow_tests: bool) -> Result<Files, String> {
+fn protected_policy(profile: &dyn GeneratorProfile) -> Result<SourcePolicy, String> {
+    let mut policy = profile.source_policy();
+    let scaffold = profile.scaffold();
+    if scaffold.contains_key(&policy.acceptance)
+        || scaffold.iter().any(|(path, content)| {
+            !safe_path(path) || content.trim().is_empty() || content.contains('\0')
+        })
+        || scaffold.values().map(String::len).sum::<usize>() > MAX_SOURCE_BYTES
+    {
+        return Err("generation_profile".into());
+    }
+    policy.reserved.extend(scaffold.into_keys());
+    Ok(policy)
+}
+fn files(
+    values: Vec<SourceFile>,
+    allow_tests: bool,
+    policy: &SourcePolicy,
+) -> Result<Files, String> {
     if values.is_empty() || values.len() > 128 {
         return Err("generation_files".into());
     }
@@ -120,7 +129,19 @@ fn files(values: Vec<SourceFile>, allow_tests: bool) -> Result<Files, String> {
     let mut bytes = 0;
     for file in values {
         bytes += file.content.len();
-        if !(writable(&file.path) || allow_tests && file.path == ACCEPTANCE)
+        let permitted = if file.path == policy.acceptance {
+            allow_tests
+        } else {
+            !policy.reserved.contains(&file.path)
+                && policy.writable.iter().any(|(directory, extension)| {
+                    file.path
+                        .strip_prefix(directory)
+                        .is_some_and(|rest| rest.starts_with('/'))
+                        && file.path.ends_with(extension)
+                })
+        };
+        if !safe_path(&file.path)
+            || !permitted
             || file.content.trim().is_empty()
             || file.content.contains('\0')
             || bytes > MAX_SOURCE_BYTES
@@ -132,6 +153,14 @@ fn files(values: Vec<SourceFile>, allow_tests: bool) -> Result<Files, String> {
     Ok(files)
 }
 pub fn validate_test_plan(value: Value, allowed: &BTreeSet<String>) -> Result<TestPlan, String> {
+    validate_test_plan_for(value, allowed, &RustHarm)
+}
+pub fn validate_test_plan_for(
+    value: Value,
+    allowed: &BTreeSet<String>,
+    profile: &dyn GeneratorProfile,
+) -> Result<TestPlan, String> {
+    let policy = protected_policy(profile)?;
     let plan: PlanResponse = serde_json::from_value(value).map_err(|_| "generation_output")?;
     if !complete(&plan.summary)
         || plan.cases.is_empty()
@@ -140,8 +169,10 @@ pub fn validate_test_plan(value: Value, allowed: &BTreeSet<String>) -> Result<Te
     {
         return Err("generation_cases".into());
     }
-    let files = files(plan.files, true)?;
-    if !files.contains_key("src/lib.rs") || !files.contains_key(ACCEPTANCE) {
+    let files = files(plan.files, true, &policy)?;
+    if policy.required.iter().any(|path| !files.contains_key(path))
+        || !files.contains_key(&policy.acceptance)
+    {
         return Err("generation_files".into());
     }
     let mut names = BTreeSet::new();
@@ -171,12 +202,23 @@ pub fn validate_test_plan(value: Value, allowed: &BTreeSet<String>) -> Result<Te
     })
 }
 pub fn validate_implementation(value: Value, tests: &TestPlan) -> Result<Implementation, String> {
+    validate_implementation_for(value, tests, &RustHarm)
+}
+pub fn validate_implementation_for(
+    value: Value,
+    tests: &TestPlan,
+    profile: &dyn GeneratorProfile,
+) -> Result<Implementation, String> {
+    let policy = protected_policy(profile)?;
+    if !tests.files.contains_key(&policy.acceptance) {
+        return Err("generation_files".into());
+    }
     let implementation: ImplementationResponse =
         serde_json::from_value(value).map_err(|_| "generation_output")?;
     if !complete(&implementation.summary) {
         return Err("generation_output".into());
     }
-    let changes = files(implementation.files, false)?;
+    let changes = files(implementation.files, false, &policy)?;
     if changes
         .iter()
         .all(|(path, content)| tests.files.get(path) == Some(content))
@@ -202,78 +244,51 @@ pub fn verify_tests(
     listing: &ProcessOutcome,
     run: &ProcessOutcome,
 ) -> Result<TestObservation, String> {
+    verify_tests_for(phase, plan, build, listing, run, &RustHarm)
+}
+pub fn verify_tests_for(
+    phase: Phase,
+    plan: &TestPlan,
+    build: &ProcessOutcome,
+    listing: &ProcessOutcome,
+    run: &ProcessOutcome,
+    profile: &dyn GeneratorProfile,
+) -> Result<TestObservation, String> {
     if !build.successful() {
         return Err("generation_compile".into());
     }
     if !listing.successful() || !run.completed() {
         return Err("generation_execution".into());
     }
-    let expected: BTreeSet<_> = plan.cases.iter().map(|c| c.name.clone()).collect();
-    let mut names = BTreeSet::new();
-    for name in listing
-        .stdout
-        .lines()
-        .filter_map(|line| line.strip_suffix(": test"))
-    {
-        if !names.insert(name.to_owned()) {
-            return Err("generation_inventory".into());
-        }
-    }
-    if names != expected {
+    let evidence = profile.test_evidence(&listing.stdout, &run.stdout)?;
+    let expected: BTreeSet<_> = plan.cases.iter().map(|case| case.name.clone()).collect();
+    let inventory: BTreeSet<_> = evidence.inventory.iter().cloned().collect();
+    if inventory.len() != evidence.inventory.len() || inventory != expected {
         return Err("generation_inventory".into());
     }
-    let mut statuses = BTreeMap::new();
-    for line in run
-        .stdout
-        .split("\nfailures:")
-        .next()
-        .unwrap_or_default()
-        .lines()
+    let passed: BTreeSet<_> = evidence.observation.passed.iter().cloned().collect();
+    let failed: BTreeSet<_> = evidence.observation.failed.iter().cloned().collect();
+    if passed.len() != evidence.observation.passed.len()
+        || failed.len() != evidence.observation.failed.len()
+        || !passed.is_disjoint(&failed)
+        || passed.union(&failed).cloned().collect::<BTreeSet<_>>() != expected
     {
-        let Some(rest) = line.strip_prefix("test ") else {
-            continue;
-        };
-        let Some((name, status)) = rest.split_once(" ... ") else {
-            continue;
-        };
-        if !expected.contains(name)
-            || !["ok", "FAILED"].contains(&status)
-            || statuses
-                .insert(name.to_owned(), status.to_owned())
-                .is_some()
-        {
-            return Err("generation_results".into());
-        }
-    }
-    if statuses.keys().cloned().collect::<BTreeSet<_>>() != expected {
         return Err("generation_results".into());
     }
-    let passed: Vec<_> = statuses
-        .iter()
-        .filter(|(_, s)| s.as_str() == "ok")
-        .map(|(n, _)| n.clone())
-        .collect();
-    let failed: Vec<_> = statuses
-        .iter()
-        .filter(|(_, s)| s.as_str() == "FAILED")
-        .map(|(n, _)| n.clone())
-        .collect();
-    if (phase == Phase::Red && (run.code != Some(101) || failed.is_empty()))
+    if (phase == Phase::Red
+        && (run.code == Some(0)
+            || run.code != Some(profile.runtime_contract().test_failure_code)
+            || failed.is_empty()))
         || (phase == Phase::Green && (run.code != Some(0) || !failed.is_empty()))
     {
         return Err("generation_phase".into());
     }
-    let summary = format!(
-        "test result: {}. {} passed; {} failed; 0 ignored; 0 measured; 0 filtered out;",
-        if phase == Phase::Red { "FAILED" } else { "ok" },
-        passed.len(),
-        failed.len()
-    );
-    if !run.stdout.lines().any(|line| line.starts_with(&summary)) {
-        return Err("generation_results".into());
-    }
-    Ok(TestObservation { passed, failed })
+    Ok(TestObservation {
+        passed: passed.into_iter().collect(),
+        failed: failed.into_iter().collect(),
+    })
 }
+
 fn text_schema() -> Value {
     json!({"type":"object","additionalProperties":false,"required":["en","ja"],"properties":{"en":{"type":"string"},"ja":{"type":"string"}}})
 }
@@ -287,7 +302,10 @@ pub fn implementation_schema() -> Value {
     json!({"type":"object","additionalProperties":false,"required":["summary","files"],"properties":{"summary":text_schema(),"files":file_schema()}})
 }
 
-pub(crate) fn validate_runtime_files(values: &Files) -> Result<(), String> {
+pub(crate) fn validate_runtime_files_for(
+    values: &Files,
+    profile: &dyn GeneratorProfile,
+) -> Result<(), String> {
     files(
         values
             .iter()
@@ -297,6 +315,7 @@ pub(crate) fn validate_runtime_files(values: &Files) -> Result<(), String> {
             })
             .collect(),
         true,
+        &protected_policy(profile)?,
     )
     .map(|_| ())
 }

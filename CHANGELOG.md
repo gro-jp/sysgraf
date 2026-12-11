@@ -2,6 +2,12 @@
 
 Versions are sequential release numbers, not semantic-version compatibility promises. Each entry describes what users can do differently and what still needs work.
 
+## v0.0.28 — 2026-12-11
+
+- Discover installed code generators through the UI, CLI, MCP and WebMCP. Keep an explicit generator choice per project, with bilingual descriptions and no silent fallback when a profile disappears.
+- Separate generator source rules, scaffolds, runtime commands and test-output adapters from shared review and red/green safeguards. New artifacts capture their generator contract; historical exports remain independent of installed profiles.
+- Rust/HARM remains the only production generator. The alternate profile is a protocol test fixture; external plugin installation, new production languages and large-project generation remain unfinished.
+
 ## v0.0.27 — 2026-12-11
 
 - Generate Rust/Axum/Maud/HTMX code from an explicitly reviewed specification. Observe compiled acceptance tests failing before implementation, rerun the same tests afterward, and inspect bilingual expectations, source and actual execution evidence in the Code panel.
