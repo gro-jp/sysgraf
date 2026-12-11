@@ -27,6 +27,12 @@ export function create({call,t,toast}) {
     }
     render();
   }
+  function dismiss(id) {
+    const item=records.get(id);
+    if(!item||['queued','running'].includes(item.record.status))throw new Error(t('invalid_arguments'));
+    dismissed.add(id);if(dismissed.size>16)dismissed.delete(dismissed.values().next().value);
+    records.delete(id);render();
+  }
   function render() {
     const focused=panel.contains(document.activeElement)?document.activeElement.closest('[data-operation-id]')?.dataset.operationId:null;
     place();
@@ -48,10 +54,7 @@ export function create({call,t,toast}) {
         });row.append(button);
       } else if(!['queued','running'].includes(record.status)) {
         const button=element('button','operation_dismiss');button.type='button';
-        button.addEventListener('click',()=>{
-          dismissed.add(record.id);if(dismissed.size>16)dismissed.delete(dismissed.values().next().value);
-          records.delete(record.id);render();
-        });row.append(button);
+        button.addEventListener('click',()=>dismiss(record.id));row.append(button);
       }
       panel.append(row);
       if(focused===record.id)(row.querySelector('button')||panel).focus();
@@ -67,6 +70,8 @@ export function create({call,t,toast}) {
   // next tick without adding a competing request to initial model loading.
   setInterval(sync,1500);
   return {
+    dismiss,
+    state:()=>[...records.values()].map(({record})=>operationSummary(record)),
     async run(input){
       try{return await runOperation(call,input,update);}
       catch(error){

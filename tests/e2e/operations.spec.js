@@ -21,6 +21,7 @@ test('validation cancellation stays reachable inside the source dialog and retai
   const cancel=row.getByRole('button',{name:'Cancel',exact:true});
   await cancel.focus();phase='running';
   await expect(row).toContainText('Working in the background');
+  expect(await page.evaluate(async()=>{try{await window.sysgraf.call('browser_operation_dismiss',{id:'modal-validation'});return false;}catch{return true;}})).toBe(true);
   await expect(cancel).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(row).toContainText('Cancelled');
@@ -74,4 +75,20 @@ test('background validation keeps the cached model visible and can be cancelled'
   expect(starts).toBe(1);
   expect(cancelled).toBe(true);
   expect((await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21aa']).analyze()).violations).toEqual([]);
+});
+
+test('automation can inspect and dismiss completed notices without deleting operation results',async({page,request})=>{
+  await page.goto('/workspace');await page.waitForFunction(()=>Boolean(window.sysgraf));
+  const row=page.locator('#model-operations [data-operation-id]').last();
+  await expect(row).toContainText('Completed');
+  const id=await row.getAttribute('data-operation-id');
+  const state=await page.evaluate(()=>window.sysgraf.call('browser_state'));
+  expect(state.operations).toEqual(expect.arrayContaining([expect.objectContaining({id,status:'succeeded'})]));
+  await page.evaluate(id=>window.sysgraf.call('browser_operation_dismiss',{id}),id);
+  await expect(page.locator(`#model-operations [data-operation-id="${id}"]`)).toHaveCount(0);
+  expect((await page.evaluate(()=>window.sysgraf.call('browser_state'))).operations.some(record=>record.id===id)).toBe(false);
+  const result=await(await request.post('/api/projects/demo/tools/call',{data:{name:'operation_get',arguments:{id}}})).json();
+  expect(result.status).toBe('succeeded');
+  expect(result.result.revision).toBeTruthy();
+  expect(await page.evaluate(async id=>{try{await window.sysgraf.call('browser_operation_dismiss',{id});return false;}catch{return true;}},id)).toBe(true);
 });

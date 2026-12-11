@@ -5,6 +5,7 @@ use std::time::Instant;
 use tokio::sync::oneshot;
 
 pub const ACTIONS: &[&str] = &[
+    "operation_dismiss",
     "preferences_open",
     "preferences_close",
     "assistant_engine",
@@ -535,6 +536,10 @@ pub fn catalog() -> Vec<Value> {
         let mut props = properties.clone();
         props.as_object_mut().unwrap().remove("action");
         let (description, required): (&str, Vec<&str>) = match *action {
+            "operation_dismiss" => (
+                "Dismiss a completed operation notice by id without deleting its retained server result. Active work cannot be dismissed; use operation_cancel where allowed. browser_state.operations lists visible notices.",
+                vec!["id"],
+            ),
             "preferences_open" => ("Open application preferences.", vec![]),
             "preferences_close" => (
                 "Close preferences without saving pending form changes.",

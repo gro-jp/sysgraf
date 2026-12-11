@@ -235,6 +235,17 @@ pub(crate) async fn list(app: &App) -> Value {
 #[cfg(test)]
 mod integration_tests {
     use super::*;
+    #[test]
+    fn notice_dismissal_is_discoverable_and_requires_an_id() {
+        assert!(automation::validate("browser_operation_dismiss", &json!({})).is_err());
+        assert!(automation::validate("browser_operation_dismiss", &json!({"id":"notice"})).is_ok());
+        assert!(
+            automation::catalog()
+                .iter()
+                .any(|tool| tool["name"] == "browser_operation_dismiss")
+        );
+    }
+
     #[tokio::test]
     async fn cancelling_a_model_read_terminates_its_native_worker() {
         use std::os::unix::fs::PermissionsExt;
