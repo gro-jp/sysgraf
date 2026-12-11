@@ -1221,24 +1221,36 @@ dialog::backdrop {
     flex: 1;
   }
   .model-heading {
-    padding: 18px 16px;
-    align-items: flex-start;
+    padding: 10px 16px;
+    align-items: stretch;
+    flex-direction: column;
+    gap: 8px;
   }
   h1 {
     font-size: 26px;
   }
+  .model-heading .eyebrow {
+    display: none;
+  }
+  .model-heading h1 {
+    font-size: 20px;
+    line-height: 1.2;
+    margin-block: 4px;
+  }
   .model-heading p {
-    font-size: 10px;
-    max-width: 230px;
+    font-size: 12px;
+    max-width: none;
+    margin-top: 4px;
   }
   .heading-actions {
-    flex-direction: column;
+    flex-direction: row;
+    flex-wrap: wrap;
     gap: 6px;
   }
   .heading-actions button {
-    font-size: 10px;
-    min-height: 31px;
-    padding: 6px 9px;
+    font-size: 11px;
+    min-height: 44px;
+    padding: 8px 12px;
   }
   .model-toolbar {
     padding: 0 15px 12px;
@@ -1577,7 +1589,13 @@ dialog::backdrop {
 #scenario-controls label {font-weight:600;}
 #scenario {min-height:44px;max-width:100%;min-width:0;flex:0 1 320px;}
 #scenario-help {font-size:12px;color:var(--muted);flex:1 1 250px;margin:0;}
-@media(max-width:700px){#scenario-controls {padding:8px 14px;} #scenario {flex:1 1 200px;}}
+@media(max-width:700px){
+  #scenario-controls {padding:8px 14px;gap:8px;}
+  #scenario-controls label {position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;}
+  #scenario {flex:1 1 120px;width:120px;}
+  #scenario-add-step {flex:0 0 auto;min-height:44px;}
+  #scenario-help {flex-basis:100%;}
+}
 
 .model-toolbar, #scenario-controls {flex-shrink:0;}
 

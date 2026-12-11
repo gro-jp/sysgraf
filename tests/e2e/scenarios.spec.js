@@ -1,12 +1,12 @@
 import {test,expect} from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 const text=(en,ja)=>({en,ja});
-async function project(request){
+async function project(request, scenarioName){
   const seed=await (await request.get('/api/workspace')).json();
   const created=await (await request.post('/api/projects',{data:{name:'Repeated scenario steps'}})).json();
   const base=`/api/projects/${created.id}`;
   const empty=await (await request.get(base+'/workspace')).json();
-  const scenario={name:text('Sign-in journey','ログインの流れ'),description:text('One screen before and after sign in','ログイン前後の同じ画面'),intent:'sign_in',steps:{before:{node:'portal',order:1,description:text('Enter credentials','認証情報を入力')},submit:{node:'authenticate',order:2},event:{node:'signed_in',order:3},read:{node:'identity_read',order:4},after:{node:'portal',order:5,description:text('Show signed-in session','ログイン済みの状態を表示')}},transitions:{send:{from:'before',to:'submit',label:text('Sends','送信')},store:{from:'submit',to:'event',label:text('Records','記録')},project:{from:'event',to:'read',label:text('Updates','更新')},display:{from:'read',to:'after',label:text('Displays','表示')}}};
+  const scenario={name:scenarioName??text('Sign-in journey','ログインの流れ'),description:text('One screen before and after sign in','ログイン前後の同じ画面'),intent:'sign_in',steps:{before:{node:'portal',order:1,description:text('Enter credentials','認証情報を入力')},submit:{node:'authenticate',order:2},event:{node:'signed_in',order:3},read:{node:'identity_read',order:4},after:{node:'portal',order:5,description:text('Show signed-in session','ログイン済みの状態を表示')}},transitions:{send:{from:'before',to:'submit',label:text('Sends','送信')},store:{from:'submit',to:'event',label:text('Records','記録')},project:{from:'event',to:'read',label:text('Updates','更新')},display:{from:'read',to:'after',label:text('Displays','表示')}}};
   const node={kind:'read_model',name:text('Session projection','セッションの読み取りモデル'),description:text('Current sign-in state','現在のログイン状態'),context:'identity',intent:'sign_in',x:0,y:0,properties:{}};
   const source='model: Project '+JSON.stringify({nodes:{identity_read:node},scenarios:{repeated_journey:scenario}});
   const changes=Object.fromEntries(Object.entries(seed.files).filter(([file])=>file!=='schema.k'));changes['scenarios.k']=source;
@@ -251,4 +251,27 @@ test('workspace heading follows the visible scenario, intent and context in ever
   await page.locator('#contexts').getByRole('button',{name:/All contexts/}).click();
   await expect(page.locator('#context-title')).toHaveText('All contexts');
   expect((await (await request.get(base+'/workspace')).json()).revision).toBe(snapshot.revision);
+});
+
+
+test('bilingual mobile headings leave room for the diagram and touch actions',async({page,request})=>{
+  const title=text('Review account access and recover a forgotten password','アカウントアクセスの確認と忘れたパスワードの再設定');
+  const {id}=await project(request,title);
+  await page.setViewportSize({width:390,height:844});
+  await page.goto(`/projects/${id}`);await page.waitForFunction(()=>window.sysgraf);
+  await page.evaluate(()=>window.sysgraf.call('browser_scenario',{value:'repeated_journey'}));
+  for(const locale of ['en','ja','en-ja','ja-en']){
+    await page.locator('#locale').selectOption(locale);
+    const heading=await page.locator('#context-title').boundingBox();
+    expect(heading.width).toBeGreaterThanOrEqual(350);
+    for(const button of await page.locator('.heading-actions button').all()){
+      const box=await button.boundingBox();expect(box.height).toBeGreaterThanOrEqual(44);
+      expect(box.x).toBeGreaterThanOrEqual(0);expect(box.x+box.width).toBeLessThanOrEqual(390);
+    }
+    const diagram=await page.locator('#swimlanes').boundingBox();expect(diagram.y).toBeLessThan(700);
+    await expect(page.locator('#context-title')).toContainText(title[locale.split('-')[0]]);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  }
+  expect((await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21aa']).analyze()).violations).toEqual([]);
+  await page.screenshot({path:'docs/screenshots/mobile-workspace.png'});
 });

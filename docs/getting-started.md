@@ -119,6 +119,10 @@ The page heading follows your focus: an authored scenario in Swimlanes, its use 
 
 ![The active scenario named above the bilingual workspace](screenshots/focused-workspace.png)
 
+On phones, the full heading sits above the action buttons, leaving more room for the diagram. Scenario selection and adding a step remain touch-friendly.
+
+![Japanese-first bilingual workspace on a phone-sized viewport](screenshots/mobile-workspace.png)
+
 
 ## See screen sketches in a workflow
 

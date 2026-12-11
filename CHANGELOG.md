@@ -2,6 +2,10 @@
 
 Versions are sequential release numbers, not semantic-version compatibility promises. Each entry describes what users can do differently and what still needs work.
 
+## v0.0.38 — 2026-12-12
+
+- Give mobile workspace titles the full width, wrap actions beneath them with 44-pixel touch targets, and keep scenario selection beside its add-step action. Bilingual headings and descriptions stay visible with more room for the diagram.
+
 ## v0.0.37 — 2026-12-12
 
 - Show the active scenario name and description in authored Swimlanes, and the focused use-case name in Map, Outline, Tree and Cards. Clearing focus restores the context heading; all four language modes follow the same scope.
