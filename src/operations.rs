@@ -251,7 +251,7 @@ mod integration_tests {
         use std::os::unix::fs::PermissionsExt;
         let temp = tempfile::tempdir().unwrap();
         let worker = temp.path().join("worker.py");
-        std::fs::write(&worker, "#!/usr/bin/env python3\nimport os,pathlib,sys,time\nsys.stdin.read()\npathlib.Path(__file__).with_suffix('.pid').write_text(str(os.getpid()))\ntime.sleep(30)\n").unwrap();
+        std::fs::write(&worker, "#!/usr/bin/env python3\nimport os,pathlib,sys,time\nsys.stdin.read()\nready=pathlib.Path(__file__).with_suffix('.ready')\nready.write_text(str(os.getpid()))\nready.replace(pathlib.Path(__file__).with_suffix('.pid'))\ntime.sleep(30)\n").unwrap();
         std::fs::set_permissions(&worker, std::fs::Permissions::from_mode(0o700)).unwrap();
         let mut app = crate::tests::app();
         app.model_worker = worker.clone();
