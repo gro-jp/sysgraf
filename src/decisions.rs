@@ -251,6 +251,168 @@ mod tests {
         assert!(!markdown(&data, "en").contains("still need formulation"));
         assert!(!document.contains("振る舞い仕様は未策定です"));
     }
+
+    fn saved_interview(app: &App, interview: &interviews::Interview) -> PathBuf {
+        let directory = app.root.join(".sysgraf/interviews");
+        std::fs::create_dir_all(&directory).unwrap();
+        let path = directory.join(format!("{}.json", interview.id));
+        std::fs::write(&path, serde_json::to_vec(interview).unwrap()).unwrap();
+        path
+    }
+
+    #[tokio::test]
+    async fn empty_decision_exports_have_defaults_without_creating_storage() {
+        let temp = tempfile::tempdir().unwrap();
+        let mut app = crate::tests::app();
+        app.root = temp.path().into();
+        let document = automation::dispatch(&app, "decision_export", json!({}))
+            .await
+            .unwrap();
+        assert_eq!(document["file"], "project-decisions.md");
+        assert_eq!(document["mime"], "text/markdown");
+        assert_eq!(document["content"], "# Project decisions\n\n");
+        let data = automation::dispatch(&app, "decision_export", json!({"format":"json"}))
+            .await
+            .unwrap();
+        assert_eq!(data["file"], "project-decisions.json");
+        assert_eq!(data["mime"], "application/json");
+        assert_eq!(data["content"], "[]");
+        assert!(!app.root.join(".sysgraf").exists());
+    }
+
+    #[tokio::test]
+    async fn decision_exports_preserve_complete_answers_filter_and_language_order() {
+        let temp = tempfile::tempdir().unwrap();
+        let mut app = crate::tests::app();
+        app.root = temp.path().into();
+        let mut interview = session();
+        let mut custom = interview.answers[0].clone();
+        custom.option = None;
+        custom.answer = "A guardian assists when needed.".into();
+        interview.answers.push(custom);
+        let path = saved_interview(&app, &interview);
+        let original = std::fs::read(&path).unwrap();
+        let expected = records(&interview);
+        let question = serde_json::to_value(&interview.answers[0].question).unwrap();
+        let listed = automation::dispatch(&app, "decision_list", json!({}))
+            .await
+            .unwrap();
+        assert_eq!(listed["decisions"], json!(expected));
+        let data = automation::dispatch(&app, "decision_export", json!({"format":"json"}))
+            .await
+            .unwrap();
+        assert_eq!(
+            serde_json::from_str::<Value>(data["content"].as_str().unwrap()).unwrap(),
+            json!(expected)
+        );
+        for locale in ["en", "ja", "en-ja", "ja-en"] {
+            let document = automation::dispatch(
+                &app,
+                "decision_export",
+                json!({"id":expected[0]["id"],"locale":locale}),
+            )
+            .await
+            .unwrap();
+            let text = document["content"].as_str().unwrap();
+            assert!(text.contains(expected[0]["id"].as_str().unwrap()));
+            assert!(!text.contains(expected[1]["id"].as_str().unwrap()));
+            assert!(!text.contains("A guardian assists when needed."));
+            for language in locale.split('-') {
+                assert!(text.contains(question["text"][language].as_str().unwrap()));
+                for option in question["options"].as_array().unwrap() {
+                    assert!(text.contains(option["label"][language].as_str().unwrap()));
+                    assert!(text.contains(option["reason"][language].as_str().unwrap()));
+                }
+            }
+            assert!(text.contains("Staff / スタッフ"));
+            let (selected, recommended, selected_marker, recommended_marker) = match locale {
+                "en" => ("Staff", "Patient", "Selected", "Recommended"),
+                "ja" => ("スタッフ", "患者", "選択済み", "おすすめ"),
+                "en-ja" => (
+                    "Staff / スタッフ",
+                    "Patient / 患者",
+                    "Selected",
+                    "Recommended",
+                ),
+                "ja-en" => ("スタッフ / Staff", "患者 / Patient", "選択済み", "おすすめ"),
+                _ => unreachable!(),
+            };
+            assert!(text.contains(&format!("- {selected} ({selected_marker}): ")));
+            assert!(text.contains(&format!("- {recommended} ({recommended_marker}): ")));
+            if locale.contains('-') {
+                let english = text.find("Who books?").unwrap();
+                let japanese = text.find("誰が予約しますか？").unwrap();
+                assert_eq!(japanese < english, locale == "ja-en");
+            }
+        }
+        let custom = export(&app, &json!({"id":expected[1]["id"],"format":"json"}))
+            .await
+            .unwrap();
+        assert_eq!(
+            serde_json::from_str::<Value>(custom["content"].as_str().unwrap()).unwrap(),
+            json!([expected[1]])
+        );
+        assert_eq!(std::fs::read(path).unwrap(), original);
+    }
+
+    #[tokio::test]
+    async fn decision_export_errors_preserve_records_and_project_isolation() {
+        let temp = tempfile::tempdir().unwrap();
+        let mut app = crate::tests::app();
+        app.root = temp.path().into();
+        let interview = session();
+        let path = saved_interview(&app, &interview);
+        let original = std::fs::read(&path).unwrap();
+        for arguments in [json!({"locale":"fr"}), json!({"format":"html"})] {
+            assert_eq!(
+                export(&app, &arguments).await.unwrap_err().1,
+                "invalid_arguments"
+            );
+            assert_eq!(
+                automation::dispatch(&app, "decision_export", arguments)
+                    .await
+                    .unwrap_err()
+                    .1,
+                "invalid_arguments"
+            );
+        }
+        let missing = json!({"id":"ADR-81fe84a7-4db1-4aa3-a5f3-83de4de874f1-9999"});
+        assert_eq!(export(&app, &missing).await.unwrap_err().1, "not_found");
+        let other_root = tempfile::tempdir().unwrap();
+        let mut other = app.clone();
+        other.root = other_root.path().into();
+        let id = records(&interview)[0]["id"].clone();
+        assert_eq!(
+            automation::dispatch(&other, "decision_export", json!({"id":id}))
+                .await
+                .unwrap_err()
+                .1,
+            "not_found"
+        );
+        assert_eq!(std::fs::read(path).unwrap(), original);
+        assert!(!other.root.join(".sysgraf").exists());
+    }
+
+    #[tokio::test]
+    async fn corrupt_interview_prevents_partial_decision_exports_without_rewriting_it() {
+        let temp = tempfile::tempdir().unwrap();
+        let mut app = crate::tests::app();
+        app.root = temp.path().into();
+        saved_interview(&app, &session());
+        let path = app
+            .root
+            .join(".sysgraf/interviews/8b1efb08-bd27-4a99-b0d6-2e5cb45684d9.json");
+        std::fs::write(&path, b"{invalid").unwrap();
+        assert_eq!(list(&app).await.unwrap_err().1, "io");
+        assert_eq!(
+            automation::dispatch(&app, "decision_export", json!({"format":"json"}))
+                .await
+                .unwrap_err()
+                .1,
+            "io"
+        );
+        assert_eq!(std::fs::read(path).unwrap(), b"{invalid");
+    }
     #[tokio::test]
     async fn case_decisions_are_project_local_and_rechecked_on_cache_hits() {
         let temp = tempfile::tempdir().unwrap();
