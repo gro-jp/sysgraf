@@ -75,10 +75,16 @@ fn locate(
             optional_text,
         )?,
         Expr::List(list)
-            if list
-                .elts
-                .iter()
-                .all(|item| matches!(item.node, Expr::Config(_))) =>
+            if list.elts.iter().all(|item| match &item.node {
+                Expr::Config(_) => true,
+                Expr::Schema(schema) => {
+                    schema.name.node.get_name() == "SketchElement"
+                        && schema.args.is_empty()
+                        && schema.kwargs.is_empty()
+                        && matches!(schema.config.node, Expr::Config(_))
+                }
+                _ => false,
+            }) =>
         {
             if let Some(index) = path.first().and_then(|key| key.parse::<usize>().ok())
                 && index.to_string() == path[0]
@@ -530,6 +536,18 @@ mod tests {
                 .is_err()
             );
         }
+    }
+
+    #[test]
+    fn explicit_sketch_elements_preserve_source_during_text_edits() {
+        let source = "# keep\nmodel: Project {nodes: {screen: DomainNode {sketch: UISketch {title: Text {en: \"Screen\"}, elements: [SketchElement {id: \"first\", kind: \"text\", label: Text {en: \"Before\"}}]}}}}\n";
+        let files = BTreeMap::from([("screen.k".into(), source.into())]);
+        let path = ["nodes", "screen", "sketch", "elements", "0", "label", "en"];
+        let changed = set(&files, &path, &json!("After 日本語")).unwrap();
+        assert_eq!(
+            changed["screen.k"],
+            source.replacen("Before", "After 日本語", 1)
+        );
     }
 
     #[test]

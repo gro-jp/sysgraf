@@ -53,6 +53,21 @@ fn literal(expression: &Expr) -> bool {
     match expression {
         Expr::StringLit(_) | Expr::NumberLit(_) | Expr::NameConstantLit(_) => true,
         Expr::List(list) => list.elts.iter().all(|item| literal(&item.node)),
+        Expr::Schema(schema) => {
+            matches!(
+                schema.name.node.get_name().as_str(),
+                "Text"
+                    | "DomainNode"
+                    | "DomainLink"
+                    | "Scenario"
+                    | "ScenarioStep"
+                    | "BehaviorCase"
+                    | "UISketch"
+                    | "SketchElement"
+            ) && schema.args.is_empty()
+                && schema.kwargs.is_empty()
+                && literal(&schema.config.node)
+        }
         Expr::Config(config) => config.items.iter().all(|item| {
             item.node
                 .key

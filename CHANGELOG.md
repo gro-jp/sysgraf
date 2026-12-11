@@ -2,6 +2,11 @@
 
 Versions are sequential release numbers, not semantic-version compatibility promises. Each entry describes what users can do differently and what still needs work.
 
+## v0.0.24 — 2026-12-11
+
+- Guide Codex to use explicit KCL constructors for complete new records, while preserving existing source and partial augmentations. This can reduce inference work in large models; full-project compilation and its limits remain.
+- Keep focused context selection precise for literal app-schema constructors, and allow direct text edits inside typed sketch elements without rewriting their surrounding source. Computed/custom forms retain conservative handling.
+
 ## v0.0.23 — 2026-12-11
 
 - Add or remove domain relationships from the inspector, with bilingual labels, endpoint selection and explicit KCL review before saving. The same commands are available through CLI, MCP and WebMCP.

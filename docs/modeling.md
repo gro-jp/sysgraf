@@ -11,7 +11,7 @@ A minimal new context can be saved as `billing.k`:
 ```kcl
 model: Project {
     contexts: {billing: {en: "Billing", ja: "請求"}}
-    nodes: {pay_invoice: {
+    nodes: {pay_invoice: DomainNode {
         kind: "intent"
         name: {en: "Pay an invoice", ja: "請求書を支払う"}
         description: {en: "Settle an outstanding invoice.", ja: "未払いの請求を精算する。"}
@@ -35,6 +35,16 @@ Locale maps require English and permit additional language tags. The UI currentl
 Use a file per bounded context or cohesive subdomain. Give shared elements a single owner and reference their stable IDs elsewhere. Use colon union operators for shared `nodes`, `links`, and `contexts` maps. The equals operator can override prior definitions, so it must not replace a shared map. Avoid copying the same owned element into multiple files.
 
 The application can validate and atomically save coordinated changes across several modules. It preserves unrelated source and checks the assembled model. KCL features such as definitions, references, and constraints survive because SysGraf persists original KCL text, not regenerated JSON. The seed uses explicit KCL schema instances and map union operators.
+
+## Explicit records in large models
+
+For complete new records, prefer the app's schema constructors: `DomainNode {...}`, `DomainLink {...}`, `Scenario {...}`, `ScenarioStep {...}`, `BehaviorCase {...}`, `UISketch {...}` and `SketchElement {...}`. Localized text may use `Text {...}`. See the runnable [explicit-record example](examples/explicit-records.k), which includes a screen sketch, scenario and behavior expectation. Save it as `workspace.k` in an empty project.
+
+Explicit records can reduce type-inference work in large heterogeneous maps. SysGraf gives this guidance to Codex interviews, scoped refinements and whole-file proposals. Existing source remains valid and is not automatically rewritten. This is an authoring recommendation, not a guarantee that generated source follows it or that every large project fits the validation deadline.
+
+Keep intentional partial augmentations as plain configs. For example, `model: Project {nodes: {screen: {description: {ja: "補足説明"}}}}` contributes a field to a record owned elsewhere; wrapping that fragment in `DomainNode` would require fields it does not own. Prefer editing the owning module when possible, and do not copy shared concepts to make an augmentation complete.
+
+Literal, argument-free app constructors retain precise source ownership for focused context selection. Custom constructors, computed values and additional definitions still trigger the conservative full-context fallback. Direct sketch text edits preserve constructor syntax and surrounding authored source.
 
 ## Scaling direction
 
