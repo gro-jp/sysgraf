@@ -59,3 +59,5 @@ ADRs record choices, alternatives, and consequences. Current mechanics belong in
 - [0031 — Assistant engines and conversation scope](0031-assistant-engines-and-scope.md)
 
 - [0032 — Reuse validated revisions for structural edits](0032-structural-validation-reuse.md)
+
+- [0033 — Execute checked KCL syntax trees](0033-prepared-kcl-execution.md)

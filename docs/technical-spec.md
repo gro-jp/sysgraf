@@ -1,6 +1,6 @@
 # Technical specification
 
-Status: implementation contract through v0.0.10. Product scope is owned by the [PRD](prd.md); design rationale is owned by [ADRs](adr/README.md).
+Status: current implementation contract. Product scope is owned by the [PRD](prd.md); design rationale is owned by [ADRs](adr/README.md).
 
 ## Execution
 
@@ -11,6 +11,8 @@ The process validates the initial workspace, then listens on 127.0.0.1. The serv
 ## Source and compiled model
 
 `models/*.k` compose one project model. The server sends source to a separate `sgf-model` process using the pinned KCL Rust interpreter. The worker parses import restrictions, evaluates the source, and validates its JSON projection again against the immutable embedded schema. The server checks semantic references. Evaluation has a 30-second timeout; serialized worker input is limited to 16 MiB, including JSON escaping, the embedded schema and edit metadata. The server checks this shared limit before spawning any worker mode and returns HTTP 422 `model_input_limit` without changing files; the standalone worker independently enforces the same bound. This is separate from the HTTP request-body limit. Successful semantic validation results are cached in memory by project root, worker path and the SHA-256 revision of all module names/source, including the app schema. Every read still reloads and hashes current disk source. Concurrent requests for a retained key share one initialization; failed or cancelled work can retry. The LRU retains at most four results, each limited to 8 MiB of serialized model JSON. Larger valid results are returned without retention. These limits bound retained serialized data, not exact process memory or concurrent workers. Restart clears the cache; replacing a worker binary requires restarting the server.
+
+The worker parses each input module once for the safety checks, then transfers those same module syntax trees into the pinned KCL executor. The program contains the one supported main package; no user package or filesystem import resolution is added. The separate immutable-schema validation program still runs against the resulting JSON. Source filenames, module order, native diagnostics and the worker resource limits remain part of the contract. See [ADR 0033](adr/0033-prepared-kcl-execution.md).
 
 Before execution, the import walker gathers JSON/YAML aliases and checks their uses across authored modules. JSON permits `encode`, `decode`, `validate`, and `merge`; YAML permits `encode`, `decode`, `validate`, `encode_all`, and `decode_all`. File-writing helpers and passing whole serialization modules as values are rejected, including aliases and dynamic access. Use direct named members; aliases for pure functions remain supported. Alias names are reserved across authored modules during this conservative check, so choose descriptive names that do not shadow model fields. The immutable app schema is trusted and excluded from this authored-use scan.
 
