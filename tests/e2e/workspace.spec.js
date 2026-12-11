@@ -31,7 +31,7 @@ test("localizes every UI label and model label, retaining language after reload"
   await expect(page.locator("html")).toHaveAttribute("lang", "ja");
   await expect(page.locator("#context-title")).toHaveText("認証とアクセス");
   await expect(
-    page.getByRole("button", { name: "Codex に相談" }),
+    page.getByRole("button", { name: "アシスタントに相談" }),
   ).toBeVisible();
   await page.reload();
   await expect(page.locator("#locale")).toHaveValue("ja");
@@ -66,7 +66,7 @@ test("keyboard can select nodes and escape assistant; no serious accessibility v
   await page.keyboard.press("Enter");
   await expect(page.locator("#detail-content h3")).toBeVisible();
   await page.locator("#open-chat").click();
-  await expect(page.locator("#chat-input")).toBeFocused();
+  await expect(page.locator("#assistant-engine")).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(page.locator("#chat-panel")).toBeHidden();
   const result = await new AxeBuilder({ page })

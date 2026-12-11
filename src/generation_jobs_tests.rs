@@ -3,6 +3,7 @@
 async fn generation_jobs_preserve_reviewed_inputs_and_red_green_evidence() {
     use std::os::unix::fs::PermissionsExt;
     let (_dir, mut app) = fixture().await;
+    app.assistant.claude = app.root.join("missing-claude-must-not-run");
     let before = snapshot(&app).await.unwrap();
     let source =
         specifications::capture("demo", before.files.clone(), before.model.clone(), vec![])
@@ -68,6 +69,7 @@ async fn generation_jobs_preserve_reviewed_inputs_and_red_green_evidence() {
     tokio::fs::write(&spec_path, stored.to_string())
         .await
         .unwrap();
+    let slot = app.generation_slot.lock().await;
     let (status, created) = request(
         app.clone(),
         "POST",
@@ -76,6 +78,9 @@ async fn generation_jobs_preserve_reviewed_inputs_and_red_green_evidence() {
     )
     .await;
     assert_eq!(status, StatusCode::OK, "{created}");
+    assert_eq!(created["engine"], "codex");
+    let preferences = providers::PreferenceStore::new(&app.root);
+    preferences.set(providers::Engine::Claude, &preferences.read().unwrap().revision).unwrap();
     assert!(created.get("source").is_none());
     let id = created["id"].as_str().unwrap();
     let route = format!("/api/projects/demo/generations/{id}");
@@ -87,6 +92,7 @@ async fn generation_jobs_preserve_reviewed_inputs_and_red_green_evidence() {
     )
     .await;
     assert_eq!(status, StatusCode::CONFLICT, "{busy}");
+    drop(slot);
     let mut finished = false;
     for _ in 0..800 {
         let (_, state) = request(app.clone(), "GET", &route, Value::Null).await;
@@ -98,6 +104,7 @@ async fn generation_jobs_preserve_reviewed_inputs_and_red_green_evidence() {
         tokio::time::sleep(Duration::from_millis(25)).await;
     }
     assert!(finished);
+    preferences.set(providers::Engine::Codex, &preferences.read().unwrap().revision).unwrap();
     let (_, bundle) = request(app.clone(), "GET", &format!("{route}/bundle"), Value::Null).await;
     let attempts = bundle["planning_attempts"].as_array().unwrap();
     assert_eq!(attempts.len(), 2);

@@ -19,6 +19,7 @@ export function create(ctx){
     for(const turn of record?.turns??[]){
       root.append(el('div',turn.request,'message user'));
       const response=el('div','','message');
+      if(turn.engine)response.append(el('p',turn.engine==='claude'?'Claude Code CLI':turn.engine==='agy'?'AGY CLI':'Codex CLI','refinement-turn-engine'));
       response.append(el('p',ctx.t('refinement_turn',{status:ctx.t('refinement_status_'+turn.status),revision:turn.revision.slice(0,12)}),'refinement-turn-meta'));
       response.append(el('p',turn.status==='running'?ctx.t('generating'):turn.status==='interrupted'?ctx.t('proposal_interrupted'):turn.status==='failed'?ctx.t(turn.summary):turn.summary));
       if(turn.status==='ready'){
@@ -41,6 +42,7 @@ export function create(ctx){
       if(token!==sequence)return;
       restoredId=id;
     }
+    if(restore)await ctx.restoreEngine?.(id,record?.turns.at(-1)?.engine);
     render();
     if(restore&&record?.turns.length){
       const last=record.turns.at(-1);
@@ -56,6 +58,7 @@ export function create(ctx){
     if(next&&!records.some(item=>item.id===next))throw new Error(ctx.t('not_found'));
     id=next;restoredId='';ctx.storageSet('sysgraf.refinement',id);record=null;
     ctx.clearPreview();
+    if(!next)await ctx.newDiscussion?.();
     await refresh({restore:true});
   }
   $('#refinement-conversation').addEventListener('change',event=>select(event.target.value).catch(error=>ctx.toast(error.message)));
@@ -63,7 +66,7 @@ export function create(ctx){
   return {
     async open(){await refresh({restore:true});},
     async input(){
-      if(!id){record=await ctx.api('/api/refinements',{});id=record.id;records.unshift(record);ctx.storageSet('sysgraf.refinement',id);controls();}
+      if(!id){record=await ctx.api('/api/refinements',{});id=record.id;ctx.startEngine?.(id);records.unshift(record);ctx.storageSet('sysgraf.refinement',id);controls();}
       return {conversation:id};
     },
     refresh,select,controls,

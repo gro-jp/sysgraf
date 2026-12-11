@@ -1,9 +1,10 @@
+import {inferScope,scopeMismatch} from './assistant-context.js';
 import {draftChanges,proposalChanges} from './changes.js';
 import {create as createConversations} from './conversations.js';
 const $=selector=>document.querySelector(selector);
 const KINDS=['context','intent','node','module','project'];
 export function create(ctx){
-  const conversations=createConversations({...ctx,review:job=>review(job),restoreScope:scope=>{manual=true;selected={...scope};return refresh();}});
+  const conversations=createConversations({...ctx,review:job=>review(job),restoreScope:scope=>{manual=true;selected={...scope};return refresh();},restoreEngine:(id,engine)=>ctx.engines.restore(id,engine),startEngine:id=>ctx.engines.start(id),newDiscussion:async()=>{manual=false;selected=automatic();await ctx.engines.reset();return refresh();}});
   let selected=null,manual=false,pending=null,key='',sequence=0,reviewed=null;
   const fail=code=>new Error(ctx.t(code));
   const choices=kind=>{
@@ -13,12 +14,17 @@ export function create(ctx){
     if(kind==='module')return Object.keys({...ctx.state.snapshot.files,...ctx.state.drafts}).filter(file=>!['schema.k','sysgraf_contract.k'].includes(file)).sort().map(file=>[file,file]);
     return Object.entries(model.nodes).filter(([,node])=>kind==='node'||node.kind==='intent').map(([id,node])=>[id,ctx.label(node.name)]);
   };
-  const automatic=()=>{
-    if(ctx.state.intent)return {kind:'intent',id:ctx.state.intent};
-    if(ctx.state.context!=='all')return {kind:'context',id:ctx.state.context};
-    if(!['schema.k','sysgraf_contract.k'].includes(ctx.state.file))return {kind:'module',id:ctx.state.file};
-    return {kind:'project',id:''};
-  };
+  const automatic=()=>inferScope(ctx.state);
+  function scopeCues(){
+    if(!selected||!ctx.active())return;
+    const project=selected.kind==='project';
+    $('#chat-panel').dataset.scopeMode=project?'project':'context';
+    const name=choices(selected.kind).find(([id])=>id===selected.id)?.[1]??selected.id;
+    $('#chat-context').textContent=project?ctx.t('assistant_project_scope'):ctx.t('assistant_context_scope',{name});
+    $('#assistant-scope-title').textContent=ctx.t(project?'assistant_project_title':'assistant_context_title');
+    $('#assistant-scope-description').textContent=ctx.t(project?'assistant_project_intro':'assistant_context_intro');
+    $('#scope-mismatch').hidden=!scopeMismatch(selected,ctx.state);
+  }
   function controls(){
     selected??=automatic();
     const kind=$('#refine-scope-kind');kind.replaceChildren();
@@ -29,6 +35,7 @@ export function create(ctx){
     if(!options.some(([id])=>id===selected.id))options.unshift([selected.id,ctx.t('scope_missing_target')]);
     for(const [id,name] of options)target.add(new Option(name,id));
     target.value=selected.id;target.disabled=selected.kind==='project';
+    scopeCues();
   }
   function inputs(){
     const drafts=Object.keys(ctx.state.drafts).length?draftChanges(ctx.state.drafts,ctx.state.snapshot.revision).changes:{};
@@ -92,16 +99,17 @@ export function create(ctx){
     if(!$('#proposal-source-dialog').open)$('#proposal-source-dialog').showModal();
     select.focus();
   }
+  $('#new-context-discussion').addEventListener('click',()=>conversations.select('').catch(error=>ctx.toast(error.message)));
   $('#refine-scope-kind').addEventListener('change',event=>select(event.target.value).catch(error=>{$('#scope-manifest').textContent=error.message;}));
   $('#refine-scope-target').addEventListener('change',event=>select(selected.kind,event.target.value).catch(error=>{$('#scope-manifest').textContent=error.message;}));
   $('#proposal-source-file').addEventListener('change',event=>reviewFile(event.target.value));
   $('#close-proposal-source').addEventListener('click',()=>$('#proposal-source-dialog').close());
   return {
-    async open(){if(!manual)selected=automatic();$('#chat-context').textContent=ctx.t('scope_context_note');$('#refine-scope-controls').hidden=false;await conversations.open();return refresh();},
-    async input(){await refresh();return {...inputs(),...await conversations.input()};},
+    async open(){await ctx.engines.load();if(!manual)selected=automatic();$('#refine-scope-controls').hidden=false;await conversations.open();return refresh();},
+    async input(){await refresh();return {...inputs(),...await conversations.input(),...await ctx.engines.input()};},
     localize(){if(!$('#refine-scope-controls').hidden)conversations.localize();if(selected)refresh().catch(()=>{});if(reviewed&&$('#proposal-source-dialog').open){const file=$('#proposal-source-file').value;review(reviewed);reviewFile(file);}},
     conversations,
-    select,review,reviewFile,
+    select,review,reviewFile,scopeCues,
     get scope(){return selected?{...selected}:null;},
   };
 }

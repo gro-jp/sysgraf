@@ -29,6 +29,8 @@ pub struct Turn {
     pub request: String,
     pub locale: String,
     pub scope: Request,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub engine: Option<crate::providers::Engine>,
     pub status: Status,
     pub summary: String,
 }
@@ -116,6 +118,7 @@ impl Conversation {
             request: request.into(),
             locale: locale.into(),
             scope,
+            engine: None,
             status: Status::Running,
             summary: String::new(),
         };
@@ -246,7 +249,8 @@ impl Store {
                     && old.request == new.request
                     && old.locale == new.locale
                     && old.scope.kind == new.scope.kind
-                    && old.scope.id == new.scope.id;
+                    && old.scope.id == new.scope.id
+                    && old.engine == new.engine;
                 let valid_transition = if old.status == new.status {
                     old.summary == new.summary
                 } else {

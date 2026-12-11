@@ -2,13 +2,21 @@
 
 Follow [installation](installation.md), then open http://127.0.0.1:3000. The example is a fictional clinical platform; no real patient data is included.
 
+## Choose an assistant
+
+Open **Preferences** from the project list or workspace. Choose Codex CLI, AGY CLI, or Claude Code CLI, then **Save preferences**. Codex is the initial default. Install/authenticate the CLI using its vendor instructions: [Codex](https://developers.openai.com/codex/cli/), [AGY](https://antigravity.google/docs/cli/using/), [Claude Code](https://code.claude.com/docs/en/overview).
+
+The Architecture Assistant shows the effective engine and a **CLI for this discussion** selector. Change it for this discussion or interview without changing your default. Saved turns retain their engine attribution; reopening a discussion restores its selection. A missing or failed CLI reports an error instead of silently choosing another.
+
+New model discussions follow the visible scenario/use case, selected concept, or bounded context. **Whole project** is visibly distinct. Navigating elsewhere does not retarget an existing discussion: use **Discuss the current view** to start a new one. Expand **Model context** to inspect or explicitly change its scope.
+
 ## 1. Create a project and describe a story
 
 The first screen lists your projects. Enter a name and optional description, then select **Create project**. Everything you create stays inside that project. Select **Start with a user story**, for example:
 
 > As a patient, I want to book an appointment and receive confirmation.
 
-With an authenticated local Codex CLI, SysGraf starts a guided interview. Answer one question at a time using the suggested options or your own text. One option is marked recommended and explains why. Reloading preserves the interview. If a run is interrupted, reopen the story and retry.
+With an authenticated local Codex, AGY or Claude Code CLI, SysGraf starts a guided interview. Answer one question at a time using the suggested options or your own text. One option is marked recommended and explains why. Reloading preserves the interview. If a run is interrupted, reopen the story and retry.
 
 After the interview, select **Review model**, inspect the graph and KCL, then **Apply proposal**. Until you apply, the saved model remains unchanged. Add another story using **New user story** in the sidebar. Select a previous story to revisit its interview.
 
@@ -65,15 +73,15 @@ Browser drafts are retained locally across reloads. They are not backups across 
 
 ## 5. Propose an architecture change
 
-If Codex CLI is installed and authenticated, open **Ask Codex** and select **Refine model**:
+If your preferred CLI is installed and authenticated, open **Ask assistant** and select **Refine model**:
 
 > Add passkeys to the sign-in flow, including credential storage and verification.
 
 Choose the context, intent, element, module or whole project to refine. **Included and omitted modules** shows which KCL source the assistant receives and may edit, including relevant browser drafts. A proposal can change several editable modules together while preserving unrelated source. SysGraf validates the complete change set and shows its model differences. Select **Review proposed source**, then **Apply proposal** or **Discard**. The discussion remains available for follow-up requests after reload.
 
-![The local Codex architecture assistant](screenshots/assistant.png)
+![The local architecture assistant](screenshots/assistant.png)
 
-The CLI uses its authenticated provider; prompts and model context may leave your computer. No Codex account is needed for ordinary source editing.
+The CLI uses its authenticated provider; prompts and model context may leave your computer. No AI provider account is needed for ordinary source editing.
 
 ## 6. Create your own module
 
@@ -87,7 +95,7 @@ The view buttons show the same model: **Map** for spatial relationships, **Outli
 
 ## Refine a focused part of a project
 
-Open **Ask Codex → Refine model**. Choose a context, intent/use case, element, module or the whole project. Expand **Included and omitted modules** to see what the assistant receives and may edit. Describe the change, then review the proposed model and **Review proposed source** for each affected module. Applying validates and saves the complete change set together.
+Open **Ask assistant → Refine model**. Choose a context, intent/use case, element, module or the whole project. Expand **Included and omitted modules** to see what the assistant receives and may edit. Describe the change, then review the proposed model and **Review proposed source** for each affected module. Applying validates and saves the complete change set together.
 
 ![Read-only review of a multi-module proposal](screenshots/scoped-proposal.png)
 
@@ -115,7 +123,7 @@ Ask the assistant to add a screen sketch or author `sketch` in KCL. A sketch has
 ## Generate and review specifications
 
 1. Save or discard source drafts and resolve any visible proposal.
-2. Open **Specifications** and choose **Generate with Codex**. Your local Codex CLI must be installed and signed in.
+2. Open **Specifications** and choose **Generate specifications**. Your preferred local CLI must be installed and signed in.
 3. Read the bilingual summaries and sections. **Source-based** and **Proposed addition** distinguish modeled evidence from suggested additions. Select a citation to inspect its captured record; the evidence selector also includes original KCL files.
 4. Choose **Mark as reviewed** when you have reviewed that artifact. This records its fingerprint and timestamp; it does not modify the model or claim that tests passed.
 5. Download **Markdown** for a self-contained specification with evidence links, or **source bundle** for JSON containing all captured inputs and output.
@@ -147,6 +155,6 @@ Each relationship has a **Remove relationship** button. Review the source first,
 
 After reviewing a specification, choose **Generate code from this specification** or open **Code**. Prepare the local container runtime once using the [code-generation guide](code-generation.md); the release archive includes its build files.
 
-SysGraf asks Codex for tests and stubs, observes a valid failing-test phase, then requests implementation and reruns the original tests. Inspect the bilingual cases, source and **Execution evidence**, including any repair attempts. Review the exact artifact before downloading its TAR or JSON bundle. Generation and review do not change your KCL model, and closing the panel does not cancel the project-owned job.
+SysGraf asks your preferred assistant for tests and stubs, observes a valid failing-test phase, then requests implementation and reruns the original tests. Inspect the bilingual cases, source and **Execution evidence**, including any repair attempts. Review the exact artifact before downloading its TAR or JSON bundle. Generation and review do not change your KCL model, and closing the panel does not cancel the project-owned job.
 
 The initial profile has fixed dependencies and explicit size limits. A green result verifies the recorded tests; it is not a production-readiness or clinical-validation certificate.

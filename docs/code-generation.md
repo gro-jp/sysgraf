@@ -2,11 +2,11 @@
 
 The initial profile targets Rust/Axum/Maud/HTMX. A compiled profile interface supports future generators; Rust/HARM is the only installed production profile. External plugin installation and other production languages remain future work.
 
-SysGraf can ask local Codex to write acceptance tests, observe them failing against compilable stubs, then implement the specification and run the same tests again. The project retains both phases and their output. Your saved KCL model is unchanged.
+SysGraf can ask your preferred local assistant CLI to write acceptance tests, observe them failing against compilable stubs, then implement the specification and run the same tests again. The project retains both phases and their output. Your saved KCL model is unchanged.
 
 ## Prepare the local runtime
 
-Download and extract a SysGraf archive from [Releases](https://github.com/gro-jp/sysgraf/releases). You need authenticated local Codex and a running Docker or Podman environment. The archive includes the generator build context; generating and exporting code does not require Rust or Node.js on the host. Building the runtime downloads a pinned Rust base image and locked dependencies; subsequent generated-code execution uses an offline container with no host project mounts.
+Download and extract a SysGraf archive from [Releases](https://github.com/gro-jp/sysgraf/releases). You need an authenticated Codex, AGY or Claude Code CLI and a running Docker or Podman environment. The archive includes the generator build context; generating and exporting code does not require Rust or Node.js on the host. Building the runtime downloads a pinned Rust base image and locked dependencies; subsequent generated-code execution uses an offline container with no host project mounts.
 
 From the extracted SysGraf folder, prepare the image and start the app:
 

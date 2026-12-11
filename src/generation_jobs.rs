@@ -43,6 +43,8 @@ impl CapturedProfile {
 }
 #[derive(Debug, Serialize, Deserialize)]
 struct Record {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    engine: Option<providers::Engine>,
     id: String,
     status: String,
     created_at: u64,
@@ -85,7 +87,7 @@ impl Record {
         format!("{:x}", Sha256::digest(value.to_string().as_bytes()))
     }
     fn summary(&self) -> Value {
-        json!({"id":self.id,"status":self.status,"created_at":self.created_at,"generator":self.generator,
+        json!({"id":self.id,"engine":self.engine,"status":self.status,"created_at":self.created_at,"generator":self.generator,
             "error":self.error,"project":self.source.source.project,"revision":self.source.source.revision,
             "specification":self.source.id,"specification_hash":self.source.artifact_hash,
             "artifact_hash":self.artifact_hash(),"reviewed_at":self.reviewed_at})
@@ -157,6 +159,8 @@ pub(crate) struct Input {
     pub generator: String,
 }
 pub(crate) async fn start(app: &App, input: Input) -> Result<Value> {
+    let captured = providers::capture(app, None).await?;
+    let app = &captured;
     let profile = Registry::builtin()
         .get(&input.generator)
         .ok_or_else(|| fail("generation_profile", ""))?;
@@ -179,6 +183,7 @@ pub(crate) async fn start(app: &App, input: Input) -> Result<Value> {
         return Err(ApiError(StatusCode::CONFLICT, "busy", String::new()));
     }
     let record = Record {
+        engine: app.assistant.captured,
         id: Uuid::new_v4().to_string(),
         status: "queued".into(),
         created_at: std::time::SystemTime::now()

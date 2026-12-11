@@ -1728,3 +1728,39 @@ dialog::backdrop {
   #generations-dialog .dialog-actions {padding:12px 16px;gap:8px;}
   #generations-dialog .dialog-actions button {flex:1 1 140px;}
 }
+
+/* Explicit conversation scope stays readable without relying on color. */
+#preferences-dialog {width:min(34rem,calc(100vw - 2rem));padding:1.5rem;}
+#preferences-form {display:grid;gap:.85rem;}
+#preferred-engine,#assistant-engine {min-height:44px;width:100%;}
+.assistant-engine-control {display:grid;gap:.4rem;padding:.8rem 1.4rem;border-bottom:1px solid var(--line);}
+.assistant-engine-control small {line-height:1.5;}
+#chat-panel[data-scope-mode="context"] .context-chip {border-inline-start:4px solid #27736a;background:#edf7f3;}
+#chat-panel[data-scope-mode="project"] .context-chip {border-inline-start:4px solid #6157a1;background:#f1eff9;}
+#chat-panel .context-chip {padding:.7rem 1.1rem;line-height:1.5;transition:background-color 160ms ease;}
+.scope-mismatch {margin:.6rem 1.2rem;padding:.8rem;border:1px solid #bda75f;border-radius:10px;background:#fff9e8;}
+.scope-mismatch p {margin:0 0 .6rem;line-height:1.5;}
+.scope-mismatch button {min-height:44px;}
+.refinement-turn-engine {font-size:.75rem;font-weight:700;letter-spacing:.03em;}
+@media(prefers-reduced-motion:reduce){#chat-panel .context-chip{transition:none;}}
+#chat-panel > .panel-title {position:sticky;top:0;z-index:2;background:var(--surface);flex-shrink:0;}
+#chat-panel .assistant-intro {padding:16px 26px;}
+#chat-panel .assistant-symbol {display:none;}
+#chat-panel .assistant-intro h3 {font-size:22px;}
+#chat-panel .assistant-intro p {margin-top:6px;line-height:1.6;}
+/* Keep the active provider, focus and composer visible; only discussion content
+   scrolls. Short landscape windows retain a fully scrollable fallback. */
+#chat-panel:has(> .assistant-body) {display:grid;grid-template-rows:auto auto auto minmax(0,1fr) auto auto;overflow:hidden;}
+#chat-panel > .assistant-body {display:flex;flex-direction:column;min-height:0;overflow:auto;overscroll-behavior:contain;}
+#chat-panel > .assistant-body > * {flex-shrink:0;}
+#chat-panel > .context-chip {margin:0 24px 8px;}
+#chat-panel > #chat-form {border-top:1px solid var(--line);background:var(--surface);}
+#chat-panel > .privacy-note {padding-block:6px 10px;}
+.refinement-controls {grid-template-columns:minmax(0,1fr) auto;}
+.refinement-controls label {grid-column:1 / -1;}
+#preferences-dialog > p {margin-block:12px;line-height:1.6;}
+@media(max-height:600px){
+  #chat-panel:has(> .assistant-body) {display:flex;overflow:auto;}
+  #chat-panel > .assistant-body {overflow:visible;flex-shrink:0;}
+  #chat-panel > #chat-form {flex-shrink:0;}
+}

@@ -5,7 +5,13 @@ export async function create(ctx){
   let active=ctx.projectId!=='demo',session=null,busy=false,pollToken=0,items=[],rendered='';
   const selected=ctx.storageGet('sysgraf.interview');
   function mode(){
-    if(active)$("#chat-panel").classList.remove("has-discussion");
+    if(active){
+      $('#chat-panel').classList.remove('has-discussion');
+      $('#chat-panel').dataset.scopeMode='project';
+      $('#assistant-scope-title').textContent=ctx.t('story_mode');
+      $('#chat-context').textContent=ctx.t('assistant_interview_scope');
+      $('#scope-mismatch').hidden=true;
+    }
     $('#story-mode').setAttribute('aria-pressed',String(active));$('#refine-mode').setAttribute('aria-pressed',String(!active));
     $('#suggestions').hidden=active;
     $('#refine-scope-controls').hidden=active;
@@ -70,11 +76,11 @@ export async function create(ctx){
     if(session.status==='failed'){
       root.append(el('div',ctx.t(session.error)+(session.detail?'\n'+session.detail:''),'message error'));
       const retry=el('button',ctx.t('retry_interview'),'primary');retry.type='button';retry.id='interview-retry';
-      retry.addEventListener('click',async()=>{retry.disabled=true;try{accept(await ctx.api(`/api/interviews/${session.id}/retry`,{version:session.version}));poll();}catch(error){ctx.toast(error.message);retry.disabled=false;}});root.append(retry);
+      retry.addEventListener('click',async()=>{retry.disabled=true;try{accept(await ctx.api(`/api/interviews/${session.id}/retry`,{version:session.version,...await ctx.engines.input()}));poll();}catch(error){ctx.toast(error.message);retry.disabled=false;}});root.append(retry);
     }
   }
   function accept(value){
-    session=value;ctx.storageSet('sysgraf.interview',session.id);rendered='';renderSession();renderList();
+    session=value;if(active)ctx.engines.start('interview:'+session.id);ctx.storageSet('sysgraf.interview',session.id);rendered='';renderSession();renderList();
     if(session.status==='ready'&&session.model){
       ctx.preview(session.model,{...session,kind:'interview'});
     }
@@ -90,16 +96,16 @@ export async function create(ctx){
     }catch(error){ctx.toast(error.message);}
   }
   async function open(id){
-    ++pollToken;active=true;ctx.openChat();accept(await ctx.api(`/api/interviews/${encodeURIComponent(id)}`));poll();
+    ++pollToken;active=true;const record=await ctx.api(`/api/interviews/${encodeURIComponent(id)}`);await ctx.engines.restore('interview:'+id,record.engine);await ctx.openChat('interview');accept(record);poll();
   }
-  function newStory(){
+  async function newStory(){
     if(ctx.state.proposal)return ctx.toast(ctx.t('pending_proposal'));
-    ++pollToken;active=true;session=null;rendered='';ctx.storageSet('sysgraf.interview',null);$('#chat-input').value='';ctx.openChat();renderSession();$('#chat-input').focus();
+    ++pollToken;active=true;session=null;rendered='';ctx.storageSet('sysgraf.interview',null);$('#chat-input').value='';await ctx.engines.reset();await ctx.openChat('interview');renderSession();$('#assistant-engine').focus({preventScroll:true});
   }
   async function submitAnswer(value){
     if(busy||!session||session.status!=='question')return;
     busy=true;mode();$('#interview-options')?.querySelectorAll('button').forEach(button=>button.disabled=true);
-    try{accept(await ctx.api(`/api/interviews/${session.id}/answer`,{version:session.version,...value}));$('#chat-input').value='';poll();}
+    try{accept(await ctx.api(`/api/interviews/${session.id}/answer`,{version:session.version,...value,...await ctx.engines.input()}));$('#chat-input').value='';poll();}
     finally{busy=false;rendered='';renderSession();}
   }
   async function send(event){
@@ -109,12 +115,12 @@ export async function create(ctx){
     if(session)return;
     if(ctx.state.proposal)return ctx.toast(ctx.t('pending_proposal'));
     busy=true;mode();
-    try{accept(await ctx.api('/api/interviews',{story:text,locale}));$('#chat-input').value='';poll();}
+    try{accept(await ctx.api('/api/interviews',{story:text,locale,...await ctx.engines.input()}));$('#chat-input').value='';poll();}
     catch(error){ctx.toast(error.message);}
     finally{busy=false;rendered='';renderSession();}
   }
   $('#new-story').addEventListener('click',newStory);$('#start-story').addEventListener('click',newStory);
-  $('#story-mode').addEventListener('click',()=>{active=true;rendered='';renderSession();});
+  $('#story-mode').addEventListener('click',async()=>{try{active=true;if(session)await ctx.engines.restore('interview:'+session.id,session.engine);else await ctx.engines.reset();rendered='';renderSession();}catch(error){ctx.toast(error.message);}});
   $('#refine-mode').addEventListener('click',()=>{active=false;$('#chat-messages').replaceChildren();mode();});
   await refresh();
   if(selected){try{const saved=await ctx.api(`/api/interviews/${selected}`);if(saved.status==='applied'){accept(saved);}else{await open(selected);}}catch{ctx.storageSet('sysgraf.interview',null);}}

@@ -6,6 +6,8 @@ pub(crate) type Running = Arc<Mutex<BTreeSet<String>>>;
 
 #[derive(Serialize, Deserialize)]
 struct Record {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    engine: Option<providers::Engine>,
     id: String,
     status: String,
     created_at: u64,
@@ -20,10 +22,14 @@ impl Record {
         specifications::artifact_hash(&self.source, &self.drafts)
     }
     fn bundle(&self) -> Value {
-        json!({"id":self.id,"status":if self.reviewed_at.is_some(){"reviewed"}else{"unreviewed"},"reviewed_at":self.reviewed_at,"artifact_hash":self.artifact_hash(),"source":self.source,"drafts":self.drafts})
+        let mut bundle = json!({"id":self.id,"status":if self.reviewed_at.is_some(){"reviewed"}else{"unreviewed"},"reviewed_at":self.reviewed_at,"artifact_hash":self.artifact_hash(),"source":self.source,"drafts":self.drafts});
+        if let Some(engine) = self.engine {
+            bundle["engine"] = json!(engine);
+        }
+        bundle
     }
     fn summary(&self) -> Value {
-        json!({"id":self.id,"status":self.status,"created_at":self.created_at,
+        json!({"id":self.id,"engine":self.engine,"status":self.status,"created_at":self.created_at,
             "error":self.error,"project":self.source.project,"revision":self.source.revision,
             "input_hash":self.source.input_hash,"artifact_hash":self.artifact_hash(),"reviewed_at":self.reviewed_at,"batches":self.drafts.len()})
     }
@@ -86,6 +92,8 @@ pub(crate) struct Input {
 }
 
 pub(crate) async fn start(app: &App, input: Input) -> Result<Value> {
+    let captured = providers::capture(app, None).await?;
+    let app = &captured;
     let project = project(app)?.to_owned();
     let _guard = app.writes.lock().await;
     if !app.specification_jobs.lock().await.is_empty() {
@@ -101,6 +109,7 @@ pub(crate) async fn start(app: &App, input: Input) -> Result<Value> {
     specifications::batches::plan(&source, 100_000)
         .map_err(|error| fail("spec_context_limit", error))?;
     let record = Record {
+        engine: app.assistant.captured,
         id: Uuid::new_v4().to_string(),
         status: "generating".into(),
         created_at: std::time::SystemTime::now()

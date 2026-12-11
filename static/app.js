@@ -176,6 +176,7 @@ function changeContext(id) {
   fitView();
 }
 export function render() {
+  assistantEngines?.localize();
   specifications?.localize();
   generations?.localize();
   if (!state.model) return;
@@ -192,7 +193,8 @@ export function render() {
   $("#context-description").textContent = state.intent
     ? label(state.model.nodes[state.intent]?.description)
     : t("map_description");
-  $("#chat-context").textContent = t("context_included", { file: state.file });
+  if(refinement)refinement.scopeCues();
+  else $("#chat-context").textContent = t("context_included", { file: state.file });
   $("#revision").textContent = t("revision", {
     rev: state.snapshot.revision.slice(0, 7),
   });
@@ -369,6 +371,7 @@ function select(id) {
   swimlanes.select(id);
   collections.select(id);
   renderDetails();
+  refinement?.scopeCues();
   $("#detail-panel").classList.add("open");
 }
 function renderDetails() {
@@ -520,19 +523,26 @@ export function preview(model, proposal) {
   render();
   fitView();
 }
-let refinement,refinementReady;
+let refinement,refinementReady,assistantEngines,assistantEnginesReady;
+async function ensureAssistantEngines(){
+  assistantEnginesReady??=import('./assistant-engines.js').then(module=>assistantEngines=module.create({api,t,toast,storageGet,storageSet}));
+  return assistantEnginesReady;
+}
 async function ensureRefinement(){
-  refinementReady??=import('./refinement.js').then(module=>refinement=module.create({state,api,t,label,storageGet,storageSet,toast,preview,busy:()=>running,active:()=>!interviews?.active,clearPreview,resume}));
+  const engines=await ensureAssistantEngines();
+  refinementReady??=import('./refinement.js').then(module=>refinement=module.create({state,api,t,label,storageGet,storageSet,toast,preview,engines,busy:()=>running,active:()=>!interviews?.active,clearPreview,resume}));
   return refinementReady;
 }
-async function openChat() {
+async function openChat(mode) {
+  await(await ensureAssistantEngines()).load();
   if ((state.file === "schema.k" || state.file === "workspace.k") && state.snapshot.files["identity.k"])
     state.file =
       state.context === "scheduling" ? "scheduling.k" : "identity.k";
   $("#chat-context").textContent = t("context_included", { file: state.file });
   $("#chat-panel").hidden = false;
-  $("#chat-input").focus();
-  if(!interviews?.active){try{await (await ensureRefinement()).open();}catch(error){$('#scope-manifest').textContent=error.message;}}
+  $("#chat-panel").scrollTop=0;
+  $("#assistant-engine").focus({preventScroll:true});
+  if(mode!=='interview'&&!interviews?.active){try{await (await ensureRefinement()).open();}catch(error){$('#scope-manifest').textContent=error.message;}}
 }
 function closeChat() {
   $("#chat-panel").hidden = true;
@@ -705,6 +715,7 @@ async function start() {
     renderDetails();
   });
   $("#open-source").addEventListener("click", () => openSource());
+  $("#open-preferences").addEventListener("click",()=>ensureAssistantEngines().then(instance=>instance.open()).catch(error=>toast(error.message)));
   $("#open-chat").addEventListener("click", openChat);
   $("#close-chat").addEventListener("click", closeChat);
   $("#chat-form").addEventListener("submit", sendChat);
@@ -716,7 +727,7 @@ async function start() {
     );
     $("#chat-input").focus();
   });
-  $('#refine-mode').addEventListener('click',()=>ensureRefinement().then(instance=>instance.open()).catch(error=>{$('#scope-manifest').textContent=error.message;}));
+  $('#refine-mode').addEventListener('click',async()=>{const selector=$('#assistant-engine');selector.disabled=true;try{await(await ensureRefinement()).open();}catch(error){$('#scope-manifest').textContent=error.message;}finally{selector.disabled=false;}});
   $("#discard-proposal").addEventListener("click", () => discardProposal().catch(error=>toast(error.message)));
   $("#apply-proposal").addEventListener("click", async () => {
     if (!state.proposal?.id) return;
@@ -778,7 +789,7 @@ async function start() {
     connecting ??= (async () => {
       if (!interviews) {
         const module = await import("./interviews.js");
-        interviews = await module.create({projectId,state,api,label,t,toast,storageGet,storageSet,preview,openChat,closeChat,saveDraft,openSource,reviewSource:async proposal=>(await ensureRefinement()).review(proposal)});
+        interviews = await module.create({projectId,state,api,label,t,toast,storageGet,storageSet,preview,engines:await ensureAssistantEngines(),openChat,closeChat,saveDraft,openSource,reviewSource:async proposal=>(await ensureRefinement()).review(proposal)});
       }
       if (!generations) generations = (await import("./generations.js")).create({api,state,toast,storageGet,storageSet});
       if (!specifications) specifications = (await import("./specifications.js")).create({api,state,toast,openGeneration:id=>generations.open(id)});
@@ -852,6 +863,9 @@ export async function control(args) {
     }
     case 'generations_open': requireValue(Boolean(generations));await generations.open();break;
     case 'generations_close': requireValue(Boolean(generations));generations.close();break;
+    case 'preferences_open': await(await ensureAssistantEngines()).open();break;
+    case 'preferences_close': $('#preferences-dialog').close();break;
+    case 'assistant_engine': await(await ensureAssistantEngines()).select(value);break;
     case 'generation_state': requireValue(Boolean(generations));return generations.viewState();
     case 'generation_select': requireValue(Boolean(generations));await generations.select(args.id);break;
     case 'generation_profile': requireValue(Boolean(generations));generations.profile(args.id);break;
@@ -872,7 +886,7 @@ export async function control(args) {
     case 'decision_open': requireValue(Boolean(decisions)&&!state.offline);await decisions.open(value);break;
     case 'decisions_open': requireValue(Boolean(decisions));await decisions.open();break;
     case 'decisions_close': requireValue(Boolean(decisions));decisions.close();break;
-    case 'new_story': requireValue(Boolean(interviews));interviews.newStory();break;
+    case 'new_story': requireValue(Boolean(interviews));await interviews.newStory();break;
     case 'story_review': {const session=await api(`/api/interviews/${encodeURIComponent(args.id)}`);requireValue(session.status==='ready');(await ensureRefinement()).review(session);break;}
     case 'story_open': requireValue(Boolean(interviews));await interviews.open(args.id);break;
     case 'refresh': setSnapshot(await api('/api/workspace')); fitView(); break;
@@ -934,5 +948,5 @@ export async function control(args) {
   return viewState();
 }
 export function viewState() {
-  return {decision:decisions?.selected()??null,behaviors:Object.keys(state.model?.behaviors||{}),openBehaviors:[...document.querySelectorAll('[data-behavior-id][open]')].map(item=>item.dataset.behaviorId),project:projectId,scenario:state.scenario,scenarios:Object.keys(state.model?.scenarios||{}),scope:refinement?.scope??null,conversation:refinement?.conversations.id??null,locale,context:state.context,intent:state.intent,search:state.search,selected:state.selected,file:state.file,revision:state.snapshot?.revision,proposal:state.proposal?.id??null,view:state.view,treeGroups:state.view==='tree'?collections.groups():[],offline:state.offline,sourceOpen:$('#source-dialog').open,chatOpen:!$('#chat-panel').hidden};
+  return {assistantEngine:assistantEngines?.engine??null,preferredEngine:assistantEngines?.preferred??null,preferencesOpen:$('#preferences-dialog').open,decision:decisions?.selected()??null,behaviors:Object.keys(state.model?.behaviors||{}),openBehaviors:[...document.querySelectorAll('[data-behavior-id][open]')].map(item=>item.dataset.behaviorId),project:projectId,scenario:state.scenario,scenarios:Object.keys(state.model?.scenarios||{}),scope:refinement?.scope??null,conversation:refinement?.conversations.id??null,locale,context:state.context,intent:state.intent,search:state.search,selected:state.selected,file:state.file,revision:state.snapshot?.revision,proposal:state.proposal?.id??null,view:state.view,treeGroups:state.view==='tree'?collections.groups():[],offline:state.offline,sourceOpen:$('#source-dialog').open,chatOpen:!$('#chat-panel').hidden};
 }

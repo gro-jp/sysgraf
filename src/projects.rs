@@ -228,6 +228,7 @@ mod tests {
             generation_slot: Default::default(),
             refinement_actions: Default::default(),
             model_cache: Default::default(),
+            assistant: Default::default(),
         }
     }
     #[tokio::test]

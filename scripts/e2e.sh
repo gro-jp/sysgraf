@@ -9,6 +9,8 @@ trap cleanup EXIT INT TERM
 cp -R models static "$test_root/"
 export SYSGRAF_TEST_CODEX=1
 export SYSGRAF_CODEX="$project_root/tests/fixtures/codex.py"
+export SYSGRAF_AGY="$project_root/tests/fixtures/assistant.py"
+export SYSGRAF_CLAUDE="$project_root/tests/fixtures/assistant.py"
 cp "$project_root/tests/fixtures/generation/runtime.py" "$test_root/generator-runtime.py"
 chmod 700 "$test_root/generator-runtime.py"
 export SYSGRAF_GENERATOR_RUNTIME="$test_root/generator-runtime.py"

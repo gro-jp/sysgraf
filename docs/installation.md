@@ -31,9 +31,9 @@ cargo run
 
 For large models, use an optimized build: `cargo build --release --bins --locked`, then `./target/release/sysgraf`. The debug KCL parser is substantially slower on large source files; downloaded release archives are already optimized.
 
-## Optional Codex CLI
+## Optional assistant CLIs
 
-Install the CLI using the [official instructions](https://developers.openai.com/codex/cli/), then run `codex login` and confirm `codex login status`. Restart SysGraf after changing your shell's PATH.
+Install and authenticate [Codex CLI](https://developers.openai.com/codex/cli/), [AGY CLI](https://antigravity.google/docs/cli/using/), or [Claude Code CLI](https://code.claude.com/docs/en/overview). Select it in SysGraf **Preferences**. Restart SysGraf after changing your shell's PATH. A discussion can override the preferred engine without changing your CLI account.
 
 SysGraf invokes `codex exec` in an isolated temporary directory with a read-only sandbox, ephemeral execution, a structured response schema, and no user configuration loaded. Existing authentication remains available. An explicit model can be selected with `SYSGRAF_CODEX_MODEL`; the default is the CLI's default. The CLI/model provider must be able to handle the current workspace context.
 
@@ -45,6 +45,8 @@ SysGraf invokes `codex exec` in an isolated temporary directory with a read-only
 | `SYSGRAF_ROOT` | Current directory | Folder containing `models` and `static` |
 | `SYSGRAF_MODEL_WORKER` | `sgf-model` beside the server binary | Native KCL worker executable |
 | `SYSGRAF_CODEX` | `codex` on PATH | Codex executable |
+| `SYSGRAF_AGY` | `agy` on PATH | AGY executable |
+| `SYSGRAF_CLAUDE` | `claude` on PATH | Claude Code executable |
 | `SYSGRAF_CODEX_MODEL` | CLI default | Optional model override |
 
 Example: `PORT=3100 cargo run`, then visit http://127.0.0.1:3100. The server binds only to 127.0.0.1.
@@ -55,5 +57,10 @@ Example: `PORT=3100 cargo run`, then visit http://127.0.0.1:3100. The server bin
 - **Workspace validation failed:** read the reported KCL error; fix the source or restore your backup. Ensure `sgf-model` is beside the server binary.
 - **Codex not found:** check `codex --version` in the same shell used to launch SysGraf.
 - **Conflicting revision:** another tab or process changed the files. Reload to get the current model; review your preserved draft against it before saving.
-- **Offline:** cached model viewing and browser drafts work; validation, saving, and Codex require the local server.
+- **Offline:** cached model viewing and browser drafts work; validation, saving, and assistant calls require the local server.
 - **New version appears stale:** the service worker checks the network for the shell. Reload while the server is online; if needed, clear this site's service worker/cache in browser settings.
+
+
+### Assistant executable paths
+
+Preferences choose an engine, not an arbitrary executable. The server resolves `codex`, `agy` and `claude` from PATH unless `SYSGRAF_CODEX`, `SYSGRAF_AGY` or `SYSGRAF_CLAUDE` supplies an absolute executable path. Restart the server after changing these environment variables. Authenticate each CLI separately using its own instructions; SysGraf does not change your global account or CLI settings.

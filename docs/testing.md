@@ -1,6 +1,16 @@
 # Testing and regression gates
 
-Run `./scripts/check.sh` after `./scripts/setup.sh`, `npm ci`, and `npx playwright install chromium`. Browser tests use an isolated copy of the seed workspace and a deterministic fake Codex executable; they do not mutate your personal model or need provider credentials.
+Run `./scripts/check.sh` after `./scripts/setup.sh`, `npm ci`, and `npx playwright install chromium`. Browser tests use an isolated copy of the seed workspace and deterministic Codex, AGY and Claude protocol fixtures; they do not mutate your personal model or need provider credentials.
+
+The check script and CI use four Rust test threads to avoid oversubscribing native KCL subprocesses. Existing test assertions and process/poll deadlines remain unchanged. The new routing test observes jobs for their configured provider deadline rather than imposing a separate ten-second host-scheduling limit. Running the suite at unrestricted machine concurrency may exceed short fixture polling budgets; this is not a large-project throughput test.
+
+Optional authenticated adapter check (synthetic content only):
+
+```sh
+cargo test --test assistant_providers installed_engines_return_structured_results_through_the_app_adapter -- --ignored
+```
+
+It calls all three installed CLIs and requires their existing authentication. Set `SYSGRAF_CODEX`, `SYSGRAF_AGY` and `SYSGRAF_CLAUDE` when they are not on PATH. Normal CI never invokes paid/authenticated providers.
 
 ## Test-first workflow
 
@@ -10,6 +20,8 @@ Write and run a failing test, implement the behavior, then refactor with checks 
 
 | Concern | Automated evidence |
 |---|---|
+| Assistant preferences, stale updates, per-session routing, immutable turn attribution, CLI envelopes and bounded subprocesses | Rust unit/API/subprocess tests; optional installed-CLI check |
+| Context inference, pinned discussions, session overrides, preferences, reload, touch layout and language modes | JS unit tests and Playwright with all three CLI protocol fixtures |
 | Specification capture, bounded dependencies, source coverage, provider failures, project isolation, durable jobs, review fingerprints and safe documents | Rust unit/API tests, subprocess fixtures, bilingual Markdown evidence checks |
 | Specification generation/review/download, historical source, draft protection and browser controls | Playwright with fixture Codex; English/Japanese touch and axe checks |
 | Authored-field edits, optional occurrence descriptions, source preservation and ambiguous/computed ownership | Rust source-edit tests; Playwright preview/save, bilingual touch/axe, automation, shared-concept isolation and empty-description fallback |

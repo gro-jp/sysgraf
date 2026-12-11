@@ -1,12 +1,12 @@
 [package]
 name = "sysgraf"
-version = "0.0.28"
+version = "0.0.29"
 edition = "2024"
 default-run = "sysgraf"
 rust-version = "1.100"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/gro-jp/sysgraf"
-description = "Intent-driven domain modeling with KCL and local Codex proposals"
+description = "Intent-driven domain modeling with KCL and selectable local AI assistants"
 
 [dependencies]
 axum = "0.8"

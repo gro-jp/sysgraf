@@ -34,7 +34,7 @@ The archive includes the server, KCL validator, interface, and example models. N
 - Illustrate screens with bilingual fields, text and actions, including different sketches for repeated workflow occurrences. Edit their titles, labels and examples through the inspector.
 - Describe Given/When/Then behavior cases in KCL, inspect them bilingually beside their concepts, and trace them to recorded interview decisions. Specification exports retain the linked evidence. These are expectations, not executed tests.
 - Edit modular KCL, validate a proposal, and save it with a revision backup.
-- Ask your **local Codex CLI** to change an architecture, preview the proposed graph, and explicitly apply it.
+- Ask your **selected local assistant CLI** to change an architecture, preview the proposed graph, and explicitly apply it.
 - Reopen project-owned refinement discussions with their earlier requests and decisions; follow up using fresh model context.
 - Generate Rust/HARM code from reviewed specifications, inspect observed failing/passing tests, and review the exact files before download.
 - Use English, Japanese, or both languages side by side in either order.
@@ -55,29 +55,33 @@ Swimlanes place element types on rows and logical flow steps on columns. Try the
 
 ![Event-modeling swimlanes with UI, commands, events and read models](docs/screenshots/swimlanes.png)
 
-## Ask Codex
+## Choose your architecture assistant
 
-Install and sign in to the [Codex CLI](https://developers.openai.com/codex/cli/), then start SysGraf. Create a project, select **Start with a user story**, and describe what a person needs to accomplish. Codex asks one question at a time, with options and an explained recommendation. Your answers persist inside the project.
+![Choose a preferred local assistant CLI](docs/screenshots/preferences.png)
 
-To refine an existing model, open **Ask Codex**, choose **Refine model**, and try:
+Install and sign in to [Codex CLI](https://developers.openai.com/codex/cli/), [AGY CLI](https://antigravity.google/docs/cli/using/), or [Claude Code CLI](https://code.claude.com/docs/en/overview), then start SysGraf. Open **Preferences** to choose your default (initially Codex). **CLI for this discussion** overrides it for one assistant session. Create a project, select **Start with a user story**, and describe what a person needs to accomplish. The selected engine asks one question at a time, with options and an explained recommendation. Your answers persist inside the project.
+
+To refine an existing model, open **Ask assistant**, choose **Refine model**, and try:
 
 > Change the login flow to add WebAuthn passkeys. Show credential storage and verification.
 
-SysGraf sends the current KCL workspace and your request through the locally installed CLI to its authenticated model provider. It validates the generated KCL and previews the changes. Nothing is saved until you select **Apply proposal**. This integration is not an entirely offline AI model and is not available merely by visiting a hosted website.
+New discussions follow the displayed use case, selected concept or bounded context. Project-wide and focused discussions have distinct labels. Existing discussions retain their scope when you navigate; **Discuss the current view** starts a new one.
+
+SysGraf sends the included KCL context and your request through the locally installed CLI to its authenticated model provider. It validates the generated KCL and previews the changes. Nothing is saved until you select **Apply proposal**. This integration is not an entirely offline AI model and is not available merely by visiting a hosted website.
 
 ## Generate specifications
 
-Open **Specifications → Generate with Codex** after saving your model. Review English/Japanese sections, follow citations to the exact captured evidence, and download Markdown or a JSON bundle containing the model, KCL sources and interview decisions. Review status belongs to the exact generated artifact; later model changes do not rewrite it.
+Open **Specifications → Generate specifications** after saving your model. Review English/Japanese sections, follow citations to the exact captured evidence, and download Markdown or a JSON bundle containing the model, KCL sources and interview decisions. Review status belongs to the exact generated artifact; later model changes do not rewrite it.
 
-Generation uses your authenticated local Codex CLI. Source coverage is checked, but generated prose still needs your judgment and generated test descriptions are not executed tests. See [getting started](docs/getting-started.md#generate-and-review-specifications).
+Generation uses your preferred authenticated local CLI. Source coverage is checked, but generated prose still needs your judgment and generated test descriptions are not executed tests. See [getting started](docs/getting-started.md#generate-and-review-specifications).
 
 ![Bilingual specification review generated from the public task-lifecycle example](docs/screenshots/specifications.png)
 
 ## Generate tested code
 
-Open **Code** from a reviewed specification. Local Codex writes acceptance tests and stubs; SysGraf observes the tests failing in an isolated container, requests implementation, and reruns the same tests. Inspect source and execution evidence before reviewing and downloading the project.
+Open **Code** from a reviewed specification. Your preferred local assistant writes acceptance tests and stubs; SysGraf observes the tests failing in an isolated container, requests implementation, and reruns the same tests. Inspect source and execution evidence before reviewing and downloading the project.
 
-This requires a prepared Docker or Podman runtime in addition to Codex. The first profile targets Rust/Axum/Maud/HTMX with fixed dependencies. A public task example has been verified through real Codex, container execution, browser interactions and CLI export; this does not certify arbitrary generated applications. See [code generation](docs/code-generation.md) for setup and limits.
+This requires a prepared Docker or Podman runtime in addition to an authenticated assistant CLI. The first profile targets Rust/Axum/Maud/HTMX with fixed dependencies. A public task example has been verified through real Codex, container execution, browser interactions and CLI export; this does not certify arbitrary generated applications. See [code generation](docs/code-generation.md) for setup and limits.
 
 ![Bilingual code review showing the same acceptance cases failing before implementation and passing afterward](docs/screenshots/code-generation.png)
 

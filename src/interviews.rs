@@ -149,6 +149,8 @@ fn validate_response(value: &Value) -> Result<Reply> {
 }
 #[derive(Clone, Serialize, Deserialize)]
 pub(crate) struct AnswerRecord {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub engine: Option<providers::Engine>,
     pub question: Question,
     pub answer: String,
     pub option: Option<String>,
@@ -166,6 +168,8 @@ pub(crate) struct PreviousFailure {
 
 #[derive(Clone, Serialize, Deserialize)]
 pub(crate) struct Interview {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub engine: Option<providers::Engine>,
     pub id: String,
     pub story: String,
     pub locale: String,
@@ -194,11 +198,15 @@ pub(crate) struct Interview {
 }
 #[derive(Deserialize)]
 pub(crate) struct StoryInput {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub engine: Option<providers::Engine>,
     pub story: String,
     pub locale: String,
 }
 #[derive(Deserialize)]
 pub(crate) struct AnswerInput {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub engine: Option<providers::Engine>,
     pub version: u64,
     #[serde(default)]
     pub answer: String,
@@ -206,6 +214,8 @@ pub(crate) struct AnswerInput {
 }
 #[derive(Deserialize)]
 pub(crate) struct RetryInput {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub engine: Option<providers::Engine>,
     pub version: u64,
 }
 fn directory(app: &App) -> PathBuf {
@@ -274,7 +284,7 @@ pub(crate) async fn list(app: &App) -> Result<Vec<Value>> {
             && entry.file_type().await.map_err(io)?.is_file()
         {
             let item = get(app, id).await?;
-            items.push(json!({"id":item.id,"story":item.story,"status":item.status,"version":item.version,"created_at":item.created_at,"file":item.file,"summary":item.summary}));
+            items.push(json!({"id":item.id,"story":item.story,"status":item.status,"version":item.version,"created_at":item.created_at,"file":item.file,"summary":item.summary,"engine":item.engine}));
         }
     }
     items.sort_by_key(|item| std::cmp::Reverse(item["created_at"].as_u64().unwrap_or(0)));
@@ -290,6 +300,7 @@ pub(crate) async fn start(app: &App, input: StoryInput) -> Result<Interview> {
     let _guard = app.writes.lock().await;
     let id = Uuid::new_v4().to_string();
     let session = Interview {
+        engine: input.engine,
         id: id.clone(),
         story: input.story.trim().into(),
         locale: input.locale,
@@ -352,11 +363,13 @@ pub(crate) async fn answer(app: &App, id: &str, input: AnswerInput) -> Result<In
         input.answer.trim().to_string()
     };
     session.answers.push(AnswerRecord {
+        engine: session.engine,
         question,
         answer,
         option: input.option,
     });
     session.question = None;
+    session.engine = input.engine.or(session.engine);
     launch(app, session).await
 }
 pub(crate) async fn retry(app: &App, id: &str, input: RetryInput) -> Result<Interview> {
@@ -368,6 +381,7 @@ pub(crate) async fn retry(app: &App, id: &str, input: RetryInput) -> Result<Inte
     if session.status != "failed" {
         return Err(fail("not_ready", ""));
     }
+    session.engine = input.engine.or(session.engine);
     let model_diagnostic = matches!(
         session.error.as_str(),
         "invalid_kcl"
@@ -396,6 +410,9 @@ pub(crate) async fn retry(app: &App, id: &str, input: RetryInput) -> Result<Inte
     launch(app, session).await
 }
 async fn launch(app: &App, mut session: Interview) -> Result<Interview> {
+    let captured = providers::capture(app, session.engine).await?;
+    session.engine = captured.assistant.captured;
+    let app = &captured;
     {
         let mut running = app.interview_jobs.lock().await;
         if !running.is_empty() {
@@ -721,6 +738,7 @@ mod tests {
             generation_slot: Default::default(),
             refinement_actions: Default::default(),
             model_cache: Default::default(),
+            assistant: Default::default(),
         };
         let project = projects::create(
             &base,
@@ -749,6 +767,7 @@ mod tests {
             let session = start(
                 &app,
                 StoryInput {
+                    engine: None,
                     story: story.into(),
                     locale: "en".into(),
                 },
@@ -770,6 +789,7 @@ mod tests {
                     &app,
                     &current.id,
                     AnswerInput {
+                        engine: None,
                         version: current.version,
                         answer: String::new(),
                         option: Some("patients".into()),
@@ -829,6 +849,7 @@ mod tests {
             generation_slot: Default::default(),
             refinement_actions: Default::default(),
             model_cache: Default::default(),
+            assistant: Default::default(),
         };
         let project = projects::create(
             &base,
@@ -857,6 +878,7 @@ mod tests {
         let session = start(
             &app,
             StoryInput {
+                engine: None,
                 story: "As a patient I want to book an appointment\nI need accessible booking."
                     .into(),
                 locale: "en-ja".into(),
@@ -880,6 +902,7 @@ mod tests {
                 &app,
                 &current.id,
                 AnswerInput {
+                    engine: None,
                     version: current.version,
                     answer: String::new(),
                     option: Some("missing".into())
@@ -893,6 +916,7 @@ mod tests {
             &app,
             &current.id,
             AnswerInput {
+                engine: None,
                 version,
                 answer: String::new(),
                 option: Some("patients".into()),
@@ -905,6 +929,7 @@ mod tests {
                 &app,
                 &current.id,
                 AnswerInput {
+                    engine: None,
                     version,
                     answer: "duplicate".into(),
                     option: None
@@ -994,6 +1019,7 @@ mod tests {
             generation_slot: Default::default(),
             refinement_actions: Default::default(),
             model_cache: Default::default(),
+            assistant: Default::default(),
         };
         let project = projects::create(
             &base,
@@ -1009,6 +1035,7 @@ mod tests {
         let started = start(
             &app,
             StoryInput {
+                engine: None,
                 story: "Book an appointment".into(),
                 locale: "ja-en".into(),
             },
@@ -1024,6 +1051,7 @@ mod tests {
             &app,
             &failed.id,
             RetryInput {
+                engine: None,
                 version: failed.version,
             },
         )
@@ -1041,6 +1069,7 @@ mod tests {
             &app,
             &interrupted.id,
             RetryInput {
+                engine: None,
                 version: interrupted.version,
             },
         )
@@ -1051,6 +1080,7 @@ mod tests {
             &app,
             &question.id,
             AnswerInput {
+                engine: None,
                 version: question.version,
                 answer: "Patients can book for themselves.".into(),
                 option: None,
@@ -1105,6 +1135,7 @@ mod tests {
         let started = start(
             &app,
             StoryInput {
+                engine: None,
                 story: "A small task list".into(),
                 locale: "en-ja".into(),
             },
@@ -1117,6 +1148,7 @@ mod tests {
             &app,
             &started.id,
             AnswerInput {
+                engine: None,
                 version: question.version,
                 answer: String::new(),
                 option: Some("reject".into()),
@@ -1133,6 +1165,7 @@ mod tests {
                 &app,
                 &started.id,
                 RetryInput {
+                    engine: None,
                     version: question.version
                 }
             )
@@ -1146,6 +1179,7 @@ mod tests {
             &app,
             &started.id,
             RetryInput {
+                engine: None,
                 version: failed.version,
             },
         )
@@ -1172,6 +1206,7 @@ mod tests {
             &app,
             &started.id,
             RetryInput {
+                engine: None,
                 version: provider_failure.version,
             },
         )
@@ -1218,6 +1253,7 @@ mod tests {
         let s = start(
             &app,
             StoryInput {
+                engine: None,
                 story: "Task list: clarify repair".into(),
                 locale: "en-ja".into(),
             },
@@ -1229,6 +1265,7 @@ mod tests {
             &app,
             &s.id,
             AnswerInput {
+                engine: None,
                 version: question.version,
                 answer: String::new(),
                 option: Some("reject".into()),
@@ -1242,6 +1279,7 @@ mod tests {
             &app,
             &s.id,
             RetryInput {
+                engine: None,
                 version: failed.version,
             },
         )
@@ -1253,6 +1291,7 @@ mod tests {
             &app,
             &s.id,
             AnswerInput {
+                engine: None,
                 version: followup.version,
                 answer: String::new(),
                 option: Some("trim".into()),
@@ -1269,5 +1308,71 @@ mod tests {
         assert_eq!(ready.answers.len(), 2);
         assert_eq!(ready.answers[0].option.as_deref(), Some("reject"));
         assert_eq!(ready.answers[1].option.as_deref(), Some("trim"));
+    }
+}
+
+#[cfg(all(test, unix))]
+mod engine_tests {
+    use super::*;
+    use std::os::unix::fs::PermissionsExt;
+    #[tokio::test]
+    async fn interview_engine_is_pinned_and_explicit_answer_override_preserves_question_attribution()
+     {
+        let root = tempfile::tempdir().unwrap();
+        let mut app = crate::tests::app();
+        app.root = root.path().into();
+        std::fs::create_dir(app.root.join("models")).unwrap();
+        let model = json!({"version":1,"name":{"en":"Test"},"description":{"en":""},"contexts":{},"nodes":{},"links":{}});
+        std::fs::write(
+            app.root.join("models/workspace.k"),
+            crate::model::source(&model),
+        )
+        .unwrap();
+        let fixture =
+            PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/interview_codex.py");
+        let claude = app.root.join("claude");
+        std::fs::write(&claude,format!("#!/usr/bin/env python3\nimport runpy,sys,json\nrunpy.run_path({})['respond'](sys.stdin.read())\nanswer=json.load(open('response.json'))\nprint(json.dumps({{'type':'result','subtype':'success','is_error':False,'structured_output':answer}}))\n",serde_json::to_string(&fixture).unwrap())).unwrap();
+        std::fs::set_permissions(&claude, std::fs::Permissions::from_mode(0o700)).unwrap();
+        app.assistant.claude = claude;
+        app.codex = app.root.join("missing-codex");
+        async fn completed(app: &App, id: &str) -> Interview {
+            tokio::time::timeout(Duration::from_secs(15), async {
+                loop {
+                    let record = get(app, id).await.unwrap();
+                    if record.status != "thinking" {
+                        break record;
+                    }
+                    tokio::time::sleep(Duration::from_millis(20)).await;
+                }
+            })
+            .await
+            .unwrap()
+        }
+        for override_engine in [None, Some("codex")] {
+            let session=start(&app,serde_json::from_value(json!({"story":"A patient books an appointment","locale":"en","engine":"claude"})).unwrap()).await.unwrap();
+            let question = completed(&app, &session.id).await;
+            assert_eq!(question.status, "question", "{}", question.error);
+            assert_eq!(serde_json::to_value(&question).unwrap()["engine"], "claude");
+            let store = crate::providers::PreferenceStore::new(root.path());
+            store
+                .set(
+                    crate::providers::Engine::Agy,
+                    &store.read().unwrap().revision,
+                )
+                .unwrap();
+            app.codex = fixture.clone();
+            let mut input = json!({"version":question.version,"answer":"","option":"patients"});
+            if let Some(engine) = override_engine {
+                input["engine"] = json!(engine);
+            }
+            answer(&app, &question.id, serde_json::from_value(input).unwrap())
+                .await
+                .unwrap();
+            let result = completed(&app, &question.id).await;
+            assert_eq!(result.status, "ready", "{}", result.error);
+            let result = serde_json::to_value(result).unwrap();
+            assert_eq!(result["engine"], override_engine.unwrap_or("claude"));
+            assert_eq!(result["answers"][0]["engine"], "claude");
+        }
     }
 }
