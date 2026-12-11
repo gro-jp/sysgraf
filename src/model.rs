@@ -7,6 +7,9 @@ use std::sync::{Arc, Mutex};
 /// Shared guidance for every Codex path that authors model source.
 pub(crate) const AUTHORING_RULES: &str = "For complete new records, prefer explicit app schema constructors: DomainNode {...}, DomainLink {...}, Scenario {...}, ScenarioStep {...}, BehaviorCase {...}, UISketch {...}, SketchElement {...}, and Text {...} within model: Project {...}. Explicit constructors avoid expensive inference across large heterogeneous record maps. Preserve existing authored declarations, expressions and comments. Keep intentional partial augmentations as partial configs; do not wrap them in constructors that require fields owned by another module. Reuse existing shared concepts instead of copying them to create complete records. This guidance does not change the immutable schema or validation requirements.";
 
+/// Maximum serialized input accepted by the isolated model worker.
+pub const INPUT_LIMIT: usize = 16 * 1024 * 1024;
+
 const CONTRACT: &str = include_str!("../models/schema.k");
 pub(crate) static EVALUATOR: Mutex<()> = Mutex::new(());
 

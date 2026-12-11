@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use std::io::{Read, Write};
 
 fn run() -> Result<(), String> {
-    const LIMIT: u64 = 16 * 1024 * 1024;
+    const LIMIT: u64 = sysgraf::model::INPUT_LIMIT as u64;
     let mut input = Vec::new();
     std::io::stdin()
         .take(LIMIT + 1)

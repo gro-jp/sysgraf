@@ -3188,7 +3188,7 @@ dependencies = [
 
 [[package]]
 name = "sysgraf"
-version = "0.0.31"
+version = "0.0.32"
 dependencies = [
  "axum",
  "base64 0.22.1",

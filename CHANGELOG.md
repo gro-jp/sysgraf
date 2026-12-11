@@ -2,6 +2,10 @@
 
 Versions are sequential release numbers, not semantic-version compatibility promises. Each entry describes what users can do differently and what still needs work.
 
+## v0.0.32 — 2026-12-11
+
+- Explain oversized model evaluation input in English and Japanese instead of reporting a broken pipe. Check the unchanged 16 MiB limit before starting evaluation, indexing or edit workers; preserve source files and browser drafts when the limit is exceeded.
+
 ## v0.0.31 — 2026-12-11
 
 - Reduce repeated source-position work when compiling long bilingual KCL lines while preserving diagnostic columns and authored source. Whole-project semantic evaluation and the existing 30-second deadline remain; this is not a guarantee for arbitrarily large projects.

@@ -113,3 +113,12 @@ test('shared assistant actions and explanations do not misidentify the selected 
     for(const text of messages[key])assert.doesNotMatch(text,/Codex/,key);
   }
 });
+
+test("model evaluation size errors explain the limit in both interface languages", () => {
+  for (const locale of ["en", "ja", "en-ja", "ja-en"]) {
+    setLocale(locale);
+    assert.match(t("model_input_limit"), /16 MiB/);
+    assert.notEqual(t("model_input_limit"), "model_input_limit");
+  }
+  setLocale("en");
+});
