@@ -377,6 +377,7 @@ impl SourceMap {
             lines: file_local_lines,
             multibyte_extra_bytes: SourceFile::multibyte_prefix(&file_local_multibyte_chars),
             multibyte_chars: file_local_multibyte_chars,
+            non_narrow_widths: SourceFile::width_prefix(&file_local_non_narrow_chars),
             non_narrow_chars: file_local_non_narrow_chars,
             normalized_pos: file_local_normalized_pos,
             name_hash,

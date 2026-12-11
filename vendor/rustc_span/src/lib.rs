@@ -696,6 +696,8 @@ pub struct SourceFile {
     pub name_hash: u64,
     /// Extra UTF-8 bytes before each multibyte-character boundary, starting at zero.
     multibyte_extra_bytes: Vec<u32>,
+    /// Cumulative display widths at non-narrow-character boundaries, starting at zero.
+    non_narrow_widths: Vec<usize>,
 }
 
 impl fmt::Debug for SourceFile {
@@ -735,6 +737,7 @@ impl SourceFile {
             lines,
             multibyte_extra_bytes: Self::multibyte_prefix(&multibyte_chars),
             multibyte_chars,
+            non_narrow_widths: Self::width_prefix(&non_narrow_chars),
             non_narrow_chars,
             normalized_pos,
             name_hash,
@@ -894,6 +897,15 @@ impl SourceFile {
         }
     }
 
+    fn width_prefix(chars: &[NonNarrowChar]) -> Vec<usize> {
+        let mut widths = Vec::with_capacity(chars.len() + 1);
+        widths.push(0);
+        for character in chars {
+            widths.push(widths.last().copied().unwrap() + character.width());
+        }
+        widths
+    }
+
     /// Looks up the file's (1-based) line number, (0-based `CharPos`) column offset, and (0-based)
     /// column offset when displayed, for a given `BytePos`.
     pub fn lookup_file_pos_with_col_display(&self, pos: BytePos) -> (usize, CharPos, usize) {
@@ -911,10 +923,8 @@ impl SourceFile {
                     .binary_search_by_key(&pos, |x| x.pos())
                     .unwrap_or_else(|x| x);
                 let special_chars = end_width_idx - start_width_idx;
-                let non_narrow: usize = self.non_narrow_chars[start_width_idx..end_width_idx]
-                    .iter()
-                    .map(|x| x.width())
-                    .sum();
+                let non_narrow: usize =
+                    self.non_narrow_widths[end_width_idx] - self.non_narrow_widths[start_width_idx];
                 col.0 - special_chars + non_narrow
             };
             (line, col, col_display)
@@ -925,10 +935,7 @@ impl SourceFile {
                     .non_narrow_chars
                     .binary_search_by_key(&pos, |x| x.pos())
                     .unwrap_or_else(|x| x);
-                let non_narrow: usize = self.non_narrow_chars[0..end_width_idx]
-                    .iter()
-                    .map(|x| x.width())
-                    .sum();
+                let non_narrow: usize = self.non_narrow_widths[end_width_idx];
                 chpos.0 - end_width_idx + non_narrow
             };
             (0, chpos, col_display)
@@ -1315,6 +1322,82 @@ mod sysgraf_position_tests {
                 );
                 assert_eq!(source.bytepos_to_file_charpos(BytePos(37)), CharPos(0));
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod sysgraf_display_tests {
+    use super::*;
+
+    #[test]
+    fn display_width_index_handles_zero_width_tabs_and_wide_characters() {
+        let source = SourceFile::new(
+            FileName::Custom("display.k".into()),
+            "日\t\u{301}😀\nx".into(),
+            BytePos(100),
+            SourceFileHashAlgorithm::Sha256,
+        );
+        assert_eq!(source.non_narrow_widths, vec![0, 2, 6, 6, 8]);
+        assert_eq!(source.clone().non_narrow_widths, source.non_narrow_widths);
+    }
+
+    fn check_positions(source: &SourceFile, text: &str) {
+        let offsets: Vec<_> = text
+            .char_indices()
+            .map(|(i, _)| i)
+            .chain([text.len()])
+            .collect();
+        for offset in offsets.iter().rev().chain(offsets.iter()) {
+            let pos = BytePos(source.start_pos.0 + *offset as u32);
+            let (line, column) = source.lookup_file_pos(pos);
+            let start = if line == 0 {
+                source.start_pos
+            } else {
+                source.lines[line - 1]
+            };
+            let widths: Vec<_> = source
+                .non_narrow_chars
+                .iter()
+                .filter(|c| c.pos() >= start && c.pos() < pos)
+                .collect();
+            let expected =
+                column.0 - widths.len() + widths.iter().map(|c| c.width()).sum::<usize>();
+            assert_eq!(
+                source.lookup_file_pos_with_col_display(pos),
+                (line, column, expected)
+            );
+        }
+    }
+
+    #[test]
+    fn display_positions_match_linear_oracle_for_normal_cloned_and_imported_files() {
+        for text in ["", "ascii\ntext", "日\t\u{301}😀\n\t語a\n", "\u{301}\t"] {
+            let original = SourceFile::new(
+                FileName::Custom("display.k".into()),
+                text.into(),
+                BytePos(0),
+                SourceFileHashAlgorithm::Sha256,
+            );
+            check_positions(&original, text);
+            check_positions(&original.clone(), text);
+            let map = source_map::SourceMap::new(source_map::FilePathMapping::empty());
+            map.new_source_file(FileName::Custom("prefix.k".into()), "prefix\n".into());
+            let imported = map.new_imported_source_file(
+                original.name.clone(),
+                original.src_hash,
+                original.name_hash,
+                text.len(),
+                original.lines.clone(),
+                original.multibyte_chars.clone(),
+                original.non_narrow_chars.clone(),
+                original.normalized_pos.clone(),
+                BytePos(0),
+                BytePos(text.len() as u32),
+            );
+            assert!(imported.src.is_none());
+            assert_eq!(imported.non_narrow_widths, original.non_narrow_widths);
+            check_positions(&imported, text);
         }
     }
 }
