@@ -135,6 +135,7 @@ export function setSnapshot(snapshot) {
   render();
   $(".workspace").setAttribute("aria-busy", "false");
   for (const id of [
+    "add-concept",
     "open-source",
     "export",
     "fit",
@@ -713,6 +714,7 @@ async function start() {
     render();
     fitView();
   });
+  $('#add-concept').addEventListener('click',async()=>{modelEditor=await import('./model-editor.js');modelEditor.open({state,api,setSnapshot,toast},'','node_create');});
   $("#fit").addEventListener("click", () => fitView());
   $("#show-labels").addEventListener("change", () => render());
   for(const mode of VIEWS) $(`#${mode}-tab`).addEventListener('click',()=>{
@@ -851,7 +853,7 @@ export async function control(args) {
   const {action,value,file=state.file}=args;
   const requireValue=(condition)=>{if(!condition)throw new Error(t('invalid_arguments'));};
   const saveDrafts=()=>storageSet('sysgraf.drafts',state.drafts);
-  if(action.startsWith('card_edit_')||['relationship_edit_open','relationship_create_open','relationship_remove_open','step_edit_open','transition_edit_open','step_create_open','step_remove_open','transition_create_open','transition_remove_open'].includes(action)) {
+  if(action.startsWith('card_edit_')||['concept_create_open','relationship_edit_open','relationship_create_open','relationship_remove_open','step_edit_open','transition_edit_open','step_create_open','step_remove_open','transition_create_open','transition_remove_open'].includes(action)) {
     if(action==='card_edit_open'){
       requireValue(Object.hasOwn(state.snapshot.model.nodes,value));select(value);
     }

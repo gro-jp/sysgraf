@@ -30,7 +30,7 @@ The archive includes the server, KCL validator, interface, and example models. N
 - Distinguish value objects, external systems and event handlers, with validated event subscriptions.
 - Follow UI, commands, events and read models in a type-by-time Swimlanes view.
 - Switch to Tree for context/intent ownership or Cards for a responsive bilingual overview.
-- Edit card text/properties, create/remove relationships, change endpoints and adjust scenario sequences through validated forms with source review.
+- Create DDD concepts with reviewed source, edit card text/properties, create/remove relationships, change endpoints and adjust scenario sequences through validated forms with source review.
 - Illustrate screens with bilingual fields, text and actions, including different sketches for repeated workflow occurrences. Edit their titles, labels and examples through the inspector.
 - Describe Given/When/Then behavior cases in KCL, inspect them bilingually beside their concepts, and trace them to recorded interview decisions. Specification exports retain the linked evidence. These are expectations, not executed tests.
 - Edit modular KCL, validate a proposal, and save it with a revision backup.
@@ -48,6 +48,10 @@ All application JavaScript is vanilla ES modules, loaded dynamically where usefu
 ### Meetings in two languages
 
 Choose English, Japanese, English → Japanese, or Japanese → English. Bilingual cards place both languages side by side while the first language controls interface labels.
+
+Choose **Add concept** to create a card in an existing bounded context. The form follows the current intent and accepts both languages. Event handlers include an event subscription before validation. Review the KCL, then save.
+
+![Bilingual concept creation with an event subscription](docs/screenshots/concept-authoring.png)
 
 ![English and Japanese side-by-side domain cards](docs/screenshots/bilingual.png)
 

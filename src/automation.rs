@@ -19,6 +19,7 @@ pub const ACTIONS: &[&str] = &[
     "details_close",
     "behavior_open",
     "behavior_close",
+    "concept_create_open",
     "card_edit_open",
     "relationship_edit_open",
     "relationship_create_open",
@@ -198,6 +199,27 @@ pub fn catalog() -> Vec<Value> {
             "Edit authored KCL fields by model path. Preview returns validated source changes; save rechecks revision and publishes atomically with backup. Ambiguous or computed ownership is rejected.",
             json!({"revision":string,"edits":{"type":"array","minItems":1,"maxItems":256,"items":{"type":"object","properties":{"path":{"type":"array","minItems":1,"items":{"type":"string"}},"value":{}},"required":["path","value"],"additionalProperties":false}}}),
             vec!["revision", "edits"],
+            read,
+        );
+    }
+    for (name, read) in [
+        ("concept_create_preview", true),
+        ("concept_create_save", false),
+    ] {
+        let text =
+            json!({"type":"object","required":["en"],"additionalProperties":{"type":"string"}});
+        let link = json!({"type":"object","properties":{"from":string,"to":string,"label":text},"required":["from","to","label"],"additionalProperties":false});
+        let node = json!({"type":"object","properties":{
+            "kind":{"type":"string","enum":["principal","intent","command","event","service","aggregate","entity","api","view","policy","read_model","value_object","external_system","event_handler"]},
+            "name":text,"description":text,"context":string,"intent":string,
+            "x":{"type":"number","minimum":0,"maximum":100000},"y":{"type":"number","minimum":0,"maximum":100000},
+            "properties":{"type":"object","additionalProperties":{"type":"string"}},"sketch":{"type":"object"}},
+            "required":["kind","name","description","context","intent","x","y","properties"],"additionalProperties":false});
+        add(
+            name,
+            "Create one domain concept with optional incident relationships in a literal KCL module. Event handlers require an incoming event subscription in the same change. Preview reviews source without publishing; save validates references, checks revision, preserves unrelated semantics and backs up source.",
+            json!({"revision":string,"id":string,"file":string,"node":node,"links":{"type":"object","additionalProperties":link}}),
+            vec!["revision", "id", "file", "node"],
             read,
         );
     }
@@ -608,6 +630,10 @@ pub fn catalog() -> Vec<Value> {
             "transition_edit_open" => (
                 "Open a scenario transition editor. Scenario ID in id, transition ID in value. Endpoint options are occurrence IDs; use shared card_edit tools for the form.",
                 vec!["id", "value"],
+            ),
+            "concept_create_open" => (
+                "Open the concept creation form in the current context. Shared card_edit tools inspect fields, choose DDD type and event subscription, review and save.",
+                vec![],
             ),
             "relationship_create_open" => (
                 "Open the new relationship form with source node ID in value. Shared card_edit tools inspect/set endpoints, bilingual labels and advanced source fields, then validate and save.",
@@ -1150,6 +1176,21 @@ pub(crate) fn dispatch<'a>(
                 serde_json::to_value(persist(app, serde_json::from_value(args).map_err(io)?).await?)
                     .map_err(io)
             }
+            "concept_create_preview" => Ok(concept_actions::create_preview(
+                State(app.clone()),
+                Json(serde_json::from_value(args).map_err(io)?),
+            )
+            .await?
+            .0),
+            "concept_create_save" => serde_json::to_value(
+                concept_actions::create_save(
+                    State(app.clone()),
+                    Json(serde_json::from_value(args).map_err(io)?),
+                )
+                .await?
+                .0,
+            )
+            .map_err(io),
             "relationship_create_preview" => Ok(relationship_actions::create_preview(
                 State(app.clone()),
                 Json(serde_json::from_value(args).map_err(io)?),

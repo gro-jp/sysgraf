@@ -20,3 +20,7 @@ test('existing asynchronous assistants and job transport never recurse into the 
   assert.equal(operationFor('/api/save'),null);
   assert.equal(operationFor('/api/workspace',{}),null);
 });
+test('concept creation runs through the model operation queue with exact arguments',()=>{
+  const body={revision:'r',id:'new',node:{kind:'command'},file:'new.k',links:{}};
+  for(const phase of ['preview','save'])assert.deepEqual(operationFor(`/api/concepts/create/${phase}`,body),{tool:`concept_create_${phase}`,arguments:body});
+});
