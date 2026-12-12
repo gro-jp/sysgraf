@@ -2,6 +2,10 @@
 
 Versions are sequential release numbers, not semantic-version compatibility promises. Each entry describes what users can do differently and what still needs work.
 
+## v0.0.52 — 2026-12-13
+
+- Offline projects show a persistent status message above the model, including on narrow touch screens where the header status is hidden. The message supports all four language modes and clears after a successful reconnection. Source drafts remain editable; validation and saving require the local server.
+
 ## v0.0.51 — 2026-12-12
 
 - Find scenarios by ID, translated name/description, owning use case or context from a compact search control beside the scenario picker. The current flow stays selected while filtering, including when no results match. Search works with cached offline models and resets on reload without losing the selected scenario.

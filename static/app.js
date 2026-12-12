@@ -320,6 +320,7 @@ export function render() {
     $("#apply-proposal").disabled = !state.proposal.id;
   }
   document.body.classList.toggle("offline", state.offline);
+  $("#offline-status").hidden = !state.offline;
   if (state.offline) $("#connection").textContent = t("offline");
 }
 function updateViewVisibility() {
