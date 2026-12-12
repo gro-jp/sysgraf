@@ -723,7 +723,7 @@ mod tests {
         let source = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
         let base = App {
             root: temp.path().into(),
-            model_worker: source.join("target/debug/sgf-model"),
+            model_worker: crate::tests::model_worker(),
             codex: source.join("tests/fixtures/interview_context_codex.py"),
             process_timeout: Duration::from_secs(10),
             jobs: Default::default(),
@@ -836,7 +836,7 @@ mod tests {
         let source = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
         let base = App {
             root: temp.path().into(),
-            model_worker: source.join("target/debug/sgf-model"),
+            model_worker: crate::tests::model_worker(),
             codex: source.join("tests/fixtures/interview_context_codex.py"),
             process_timeout: Duration::from_secs(10),
             jobs: Default::default(),
@@ -1008,7 +1008,7 @@ mod tests {
         let source = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
         let base = App {
             root: temp.path().into(),
-            model_worker: source.join("target/debug/sgf-model"),
+            model_worker: crate::tests::model_worker(),
             codex: temp.path().join("missing-codex"),
             process_timeout: Duration::from_secs(10),
             jobs: Default::default(),

@@ -194,3 +194,9 @@ Three prompt regressions first failed when planning/implementation omitted origi
 ## Sketch structure editing
 
 JS tests exercise immutable ordered edits, stable IDs, bilingual content preservation, invalid moves, duplicate IDs and the 32-element limit. Playwright covers explicit creation, type/label edits, keyboard reordering, candidate invalidation, element removal, inherited-to-independent occurrence overrides, intentional empty overrides, unchanged shared concepts and unrelated flows, safe literal markup, reload, four language modes and mobile axe checks. The new browser test first failed on the missing create control. Its preservation assertion uses the compiled pre-edit snapshot so schema defaults are included. Existing source-edit tests continue to cover validation, ambiguous ownership and revision boundaries. Manual assistive-technology and physical-touch review remain outstanding.
+
+## Model-worker coverage
+
+Unit/API fixtures locate `sgf-model` beside the active Cargo profile's test artifacts, including custom target directories and instrumented coverage builds. They do not fall back to an ordinary `target/debug` worker. Build binaries before running library-only tests (`cargo build --bins --locked`); the full check script already does this. `cargo llvm-cov --all-targets` builds the instrumented executable as part of the test targets.
+
+A regression relocates the test executable and worker to a separate target tree, checks both core fixtures and loads a model through that worker. It first failed because the fixtures selected the repository's ordinary debug worker. Path tests also cover Cargo's `deps` and `build/.../out` layouts and custom profiles. This corrects subprocess attribution in Rust coverage; it does not include browser execution or generated applications in that report, or establish complete test coverage.

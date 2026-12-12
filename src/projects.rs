@@ -212,7 +212,7 @@ mod tests {
 
     fn fixture(root: PathBuf) -> App {
         App {
-            model_worker: PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("target/debug/sgf-model"),
+            model_worker: crate::tests::model_worker(),
             root,
             codex: PathBuf::from("codex"),
             process_timeout: Duration::from_secs(1),
