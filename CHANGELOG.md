@@ -5,6 +5,7 @@ Versions are sequential release numbers, not semantic-version compatibility prom
 ## v0.0.52 — 2026-12-13
 
 - Offline projects show a persistent status message above the model, including on narrow touch screens where the header status is hidden. The message supports all four language modes and clears after a successful reconnection. Source drafts remain editable; validation and saving require the local server.
+- Cached startup keeps source actions disabled until the fresh workspace arrives or offline recovery completes, avoiding a brief enabled state that could lose an early click.
 
 ## v0.0.51 — 2026-12-12
 

@@ -262,13 +262,33 @@ test("assistant and source dialogs pass automated accessibility checks in Japane
 test("source actions wait for workspace readiness after reload", async ({
   page,
 }) => {
+  await page.waitForFunction(()=>Boolean(window.sysgraf));
+  await page.addInitScript(()=>{
+    window.sourceActionsAllowed=false;
+    window.prematureSourceActions=[];
+    new MutationObserver(()=>{
+      if(window.sourceActionsAllowed)return;
+      for(const id of ['open-source','new-module','export']){
+        const button=document.getElementById(id);
+        if(button&&!button.disabled&&!window.prematureSourceActions.includes(id))window.prematureSourceActions.push(id);
+      }
+    }).observe(document,{subtree:true,childList:true,attributes:true,attributeFilter:['disabled']});
+  });
+  let release,started;
+  const held=new Promise(resolve=>{release=resolve;});
+  const requested=new Promise(resolve=>{started=resolve;});
   await page.route("**/api/**/tools/call", async (route) => {
     const input=route.request().postDataJSON();
-    if(input.name==='operation_start' && input.arguments.tool==='workspace_get')await new Promise((resolve) => setTimeout(resolve, 900));
+    if(input.name==='operation_start' && input.arguments.tool==='workspace_get'){started();await held;}
     await route.continue();
   });
-  await page.reload({ waitUntil: "domcontentloaded" });
-  await expect(page.locator("#open-source")).toBeDisabled();
+  try {
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await requested;
+    await expect(page.locator("#open-source")).toBeDisabled();
+    expect(await page.evaluate(()=>window.prematureSourceActions)).toEqual([]);
+    await page.evaluate(()=>{window.sourceActionsAllowed=true;});
+  } finally {release();}
   await page.locator("#open-source").click();
   await expect(
     page.getByRole("dialog", { name: "KCL workspace" }),
