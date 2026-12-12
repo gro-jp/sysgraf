@@ -32,6 +32,17 @@ test('a large map reaches a painted, usable state without dropping concepts or r
   expect(elapsed,'6,000-concept renderer budget; excludes KCL compilation').toBeLessThan(8000);
   await expect(page.locator('.graph-node')).toHaveCount(6000);
   await expect(page.locator('#graph-world .link-path')).toHaveCount(6000);
+  // Offscreen cards remain discoverable before filtering brings them into view.
+  const accessibility=await page.context().newCDPSession(page);
+  const tree=await accessibility.send('Accessibility.getFullAXTree');
+  expect(tree.nodes.some(node=>node.role?.value==='button'&&node.name?.value.includes('command 999'))).toBe(true);
+  await accessibility.detach();
+  await page.evaluate(()=>window.sysgraf.call('browser_intent',{value:'case_999_intent'}));
+  const distant=page.locator('.graph-node[data-id="case_999_command"]');
+  await expect(distant).toHaveAccessibleName(/command 999/);
+  await distant.focus();await page.keyboard.press('Enter');
+  await expect(distant).toHaveAttribute('aria-pressed','true');
+  await expect(page.locator('#detail-content')).toContainText('command 999');
   await page.evaluate(()=>window.sysgraf.call('browser_intent',{value:'case_0_intent'}));
   await expect(page.locator('.graph-node')).toHaveCount(6);
   const card=page.locator('.graph-node[data-id="case_0_command"]');

@@ -169,3 +169,7 @@ A synthetic private 1,000-use-case KCL project first reproduced a missing snapsh
 ## Union traversal allocation regression
 
 The semantic compiler library suite includes a thread-local allocation regression and an upstream subtype oracle. The allocation test was observed failing before integration, then checks both union directions without timing thresholds. The differential test covers 1,800 combinations, including nested lists/dictionaries, empty unions and both `any` modes. Private full-worker comparisons additionally check accepted model equality and normalized rejected diagnostics; the large-model fixtures remain outside Git. Local performance observations do not replace workload acceptance targets or the full application gate.
+
+## Large-map card details
+
+Pure viewport geometry and accessible-name tests first failed on missing exports; the browser regression first observed all 300 card interiors rendered instead of fewer than 100. Tests cover transformed bounds, overscan, four locale modes, missing translations, literal unsafe text, pan, distant focus/selection, mobile resizing and axe. The 6,000-concept renderer test retains its eight-second paint budget and exact concept/connector counts, and checks offscreen accessibility-tree discovery before filtering. These synthetic renderer tests exclude KCL compilation and do not establish end-to-end large-project latency or manual assistive-technology certification.
