@@ -199,4 +199,8 @@ An empty project needs a bounded context from its assistant or KCL source before
 
 The last loaded project is cached in IndexedDB for offline viewing, including its KCL source. Older browser snapshots migrate automatically. If browser storage is unavailable or full, SysGraf reports that the model could not be cached; server files remain saved. Browser storage can be cleared or evicted, so keep server-side files and backups.
 
+An offline status message stays visible above the model on desktop and touch screens. You can inspect the cached model and keep editing source drafts; reconnect to validate or save changes. The message clears after SysGraf reconnects successfully.
+
+![Offline model on a narrow screen](screenshots/mobile-offline.png)
+
 ![Offline cache warning](screenshots/offline-cache-warning.png)

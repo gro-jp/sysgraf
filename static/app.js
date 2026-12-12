@@ -126,7 +126,7 @@ export function saveDraft(file, source) {
     };
   storageSet("sysgraf.drafts", state.drafts);
 }
-export function setSnapshot(snapshot) {
+export function setSnapshot(snapshot, { sourceReady = true } = {}) {
   if(!state.snapshot && Object.hasOwn(snapshot.model.scenarios||{},state.scenario)){state.context="all";state.intent=snapshot.model.scenarios[state.scenario].intent;}
   state.snapshot = snapshot;
   state.model = snapshot.model;
@@ -134,7 +134,7 @@ export function setSnapshot(snapshot) {
   if(!Object.hasOwn({...snapshot.files,...state.drafts},state.file))state.file=Object.keys(snapshot.files).find(file=>file!=='schema.k')||'workspace.k';
   state.proposal = null;
   render();
-  $(".workspace").setAttribute("aria-busy", "false");
+  $(".workspace").setAttribute("aria-busy", String(!sourceReady));
   for (const id of [
     "add-concept",
     "open-source",
@@ -149,7 +149,7 @@ export function setSnapshot(snapshot) {
     "tree-tab",
     "cards-tab",
   ])
-    $("#" + id).disabled = false;
+    $("#" + id).disabled = !sourceReady && ["open-source", "new-module", "export"].includes(id);
   return snapshotCache.save(snapshot).then(saved=>{$("#offline-cache-warning").hidden=saved;});
 }
 export async function openSource(file = state.file) {
@@ -320,6 +320,7 @@ export function render() {
     $("#apply-proposal").disabled = !state.proposal.id;
   }
   document.body.classList.toggle("offline", state.offline);
+  $("#offline-status").hidden = !state.offline;
   if (state.offline) $("#connection").textContent = t("offline");
 }
 function updateViewVisibility() {
@@ -797,9 +798,7 @@ async function start() {
   });
   const cached = await snapshotCache.load();
   if(cached) {
-    await setSnapshot(cached);
-    for(const id of ["open-source","new-module","export"]) $("#"+id).disabled=true;
-    $(".workspace").setAttribute("aria-busy","true");
+    await setSnapshot(cached, { sourceReady: false });
   }
   try {
     await setSnapshot(await api("/api/workspace"));

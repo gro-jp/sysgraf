@@ -1,6 +1,28 @@
 import {test,expect} from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
+test('offline status stays visible on touch layouts and clears after reconnecting',async({page,context})=>{
+ await page.setViewportSize({width:390,height:844});
+ await page.goto('/workspace');await page.waitForFunction(()=>Boolean(window.sysgraf));
+ await page.evaluate(()=>navigator.serviceWorker.ready);await page.reload();
+ await page.waitForFunction(()=>Boolean(window.sysgraf)&&Boolean(navigator.serviceWorker.controller));
+ await context.setOffline(true);await page.reload();
+ await expect(page.locator('body')).toHaveClass(/offline/);
+ for(const locale of ['en','ja','en-ja','ja-en']){
+  await page.locator('#locale').selectOption(locale);
+  const status=page.locator('#offline-status');
+  await expect(status).toBeVisible();
+  await expect(status).toHaveAttribute('role','status');
+  await expect(status).toContainText(locale.startsWith('ja')?'オフライン':'Offline');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(391);
+  expect((await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21aa']).analyze()).violations).toEqual([]);
+ }
+ await page.screenshot({path:'docs/screenshots/mobile-offline.png'});
+ await context.setOffline(false);
+ await expect(page.locator('body')).not.toHaveClass(/offline/);
+ await expect(page.locator('#offline-status')).toBeHidden();
+});
+
 test('large snapshots survive offline reload without crossing project boundaries',async({page,request,context})=>{
  const original=await (await request.get('/api/workspace')).json();
  const first=await (await request.post('/api/projects',{data:{name:'Large offline fixture'}})).json();

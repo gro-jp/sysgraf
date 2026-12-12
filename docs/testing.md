@@ -40,7 +40,7 @@ Write and run a failing test, implement the behavior, then refactor with checks 
 | Context/intent/search, visible-scope heading, shared scenario membership, diffs, module ownership | JS unit tests; Playwright switches reused cross-context concepts through every view, preserves selection/ownership, and reloads bilingual Cards offline |
 | Translation parity, fallback, interpolation, accessible names | JS unit tests and Japanese browser checks |
 | Keyboard, dialogs, mobile layout, contrast | Playwright and axe WCAG A/AA checks |
-| Draft recovery, export, service-worker exclusions, offline reload, and slow-start readiness | Playwright |
+| Draft recovery, export, service-worker exclusions, offline reload, and slow-start readiness | Playwright; held startup response and mutation observation reject transient source-action enablement; persistent offline status at touch width in all four language modes, axe, overflow and successful reconnect |
 | Swimlane relationship label spacing | JS spacing invariants; Playwright checks complete labels against same-row and different-row card bounds in dependency/authored timelines, four language modes and desktop/mobile widths; source revision remains unchanged |
 | Bilingual ordering, missing translations, wider card layout | JS unit tests and Playwright meeting/mobile/axe checks |
 | Shared tool catalog, argument validation, loopback client, CLI JSON/errors | Rust integration tests |
