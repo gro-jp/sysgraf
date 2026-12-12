@@ -60,7 +60,7 @@ pub fn candidate(request: Request) -> Result<Value, String> {
                 .cloned()
                 .unwrap_or_else(|| "model: Project {links: {}}\n".into());
             let target = BTreeMap::from([(file.clone(), source)]);
-            let changed = crate::source_edits::set(&target, &["links", &id], &link)?;
+            let changed = crate::source_edits::set_collection_entry(&target, "links", &id, &link)?;
             files.insert(file.clone(), changed[&file].clone());
         }
         Change::Remove { id } => {

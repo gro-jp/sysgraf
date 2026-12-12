@@ -80,9 +80,9 @@ pub fn candidate(request: Request) -> Result<Value, String> {
         .cloned()
         .unwrap_or_else(|| "model: Project {nodes: {}, links: {}}\n".into());
     let mut target = BTreeMap::from([(file.clone(), source)]);
-    target = crate::source_edits::set(&target, &["nodes", &id], &node)?;
+    target = crate::source_edits::set_collection_entry(&target, "nodes", &id, &node)?;
     for (id, link) in links {
-        target = crate::source_edits::set(&target, &["links", &id], &link)?;
+        target = crate::source_edits::set_collection_entry(&target, "links", &id, &link)?;
     }
     files.insert(file.clone(), target[&file].clone());
     let model = crate::model::evaluate(&files)?;
