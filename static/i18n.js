@@ -1,5 +1,6 @@
 export const messages = {
   offline_cache_failed: ["This model could not be cached for offline use. Your saved server files are unchanged.", "このモデルをオフライン用に保存できませんでした。サーバーに保存済みのファイルは変更されていません。"],
+  edit_context: ["Edit context", "コンテキストを編集"],
   add_context: ["Add context", "コンテキストを追加"],
   create_context: ["Create context", "コンテキストを作成"],
   context_id_label: ["Context ID", "コンテキストID"],

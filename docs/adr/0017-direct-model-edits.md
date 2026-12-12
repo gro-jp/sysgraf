@@ -21,3 +21,5 @@ Expose the same operations and forms through the shared automation catalog, incl
 Source outside the selected range remains intact; replacing a whole object through the API replaces that object's representation. Unsupported source ownership fails explicitly. The worker still parses/compiles whole projects, so large-model performance requires later indexing/caching work. Occurrence descriptions use the same form; a missing optional description map may be inserted only into an unambiguous literal step declaration. Structural creation/deletion remain source/assistant workflows. Passing validation protects model consistency but does not prove the business model is correct.
 
 Relationship creation/removal is extended by [ADR 0027](0027-relationship-commands.md).
+
+Bounded-context names also use this form and source-path contract; IDs remain stable. See the [context-name contract](../technical-spec.md#bounded-context-name-editing).

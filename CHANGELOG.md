@@ -2,6 +2,11 @@
 
 Versions are sequential release numbers, not semantic-version compatibility promises. Each entry describes what users can do differently and what still needs work.
 
+## v0.0.47 — 2026-12-12
+
+- Edit a bounded context’s English and Japanese names from the context navigation, review the exact KCL changes, and save without changing IDs or references. Additional authored translations and unrelated source remain intact.
+- Open the same reviewed form through browser automation; native CLI/MCP callers use the existing model-edit operations. The form supports all four language modes, keyboard focus return and touch layouts. Computed or ambiguous source still requires source editing.
+
 ## v0.0.46 — 2026-12-12
 
 - Create bounded contexts directly, including in an empty project. Enter English/Japanese names, review the KCL, and save; the workspace focuses the new context so you can add concepts immediately.

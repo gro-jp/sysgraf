@@ -20,6 +20,7 @@ pub const ACTIONS: &[&str] = &[
     "behavior_open",
     "behavior_close",
     "context_create_open",
+    "context_edit_open",
     "concept_create_open",
     "card_edit_open",
     "relationship_edit_open",
@@ -643,6 +644,10 @@ pub fn catalog() -> Vec<Value> {
             "transition_edit_open" => (
                 "Open a scenario transition editor. Scenario ID in id, transition ID in value. Endpoint options are occurrence IDs; use shared card_edit tools for the form.",
                 vec!["id", "value"],
+            ),
+            "context_edit_open" => (
+                "Edit bilingual names for the bounded context ID in value. Shared card_edit tools review and save source; stable IDs and references remain unchanged.",
+                vec!["value"],
             ),
             "context_create_open" => (
                 "Open bounded-context creation. Shared card_edit tools enter bilingual names, review source and save; works in empty projects.",

@@ -112,3 +112,30 @@ async fn bounded_context_creation_does_not_rewrite_computed_ownership() {
     assert_eq!(result["error"], "context_owner");
     assert_eq!(read_files(&app).await.unwrap(), before.files);
 }
+
+#[tokio::test]
+async fn bounded_context_name_edits_preserve_identity_references_and_other_translations() {
+    let (_dir, app) = fixture().await;
+    let path = app.root.join("models/workspace.k");
+    let source = tokio::fs::read_to_string(&path).await.unwrap();
+    let source = format!("# Keep context ownership comments\n{}", source.replace("\"en\": \"Appointments\"", "\"en\": \"Appointments\", \"fr\": \"Rendez-vous\""));
+    tokio::fs::write(path, &source).await.unwrap();
+    let before = snapshot(&app).await.unwrap();
+    let input = json!({"revision":before.revision,"edits":[{"path":["contexts","scheduling","en"],"value":"Care coordination"},{"path":["contexts","scheduling","ja"],"value":"診療の調整"}]});
+    let preview = automation::dispatch(&app, "model_edits_preview", input.clone()).await.unwrap();
+    let mut expected = before.model.clone();
+    expected["contexts"]["scheduling"]["en"] = json!("Care coordination");
+    expected["contexts"]["scheduling"]["ja"] = json!("診療の調整");
+    assert_eq!(preview["model"], expected);
+    assert_eq!(preview["model"]["contexts"]["scheduling"]["fr"], "Rendez-vous");
+    assert_eq!(read_files(&app).await.unwrap(), before.files);
+    assert!(preview["changes"]["workspace.k"].as_str().unwrap().starts_with("# Keep context ownership comments\n"));
+    let saved = automation::dispatch(&app, "model_edits_save", input.clone()).await.unwrap();
+    assert_eq!(saved["model"], expected);
+    for (file, source) in &before.files {
+        if file != "workspace.k" { assert_eq!(saved["files"][file], *source); }
+    }
+    assert_eq!(automation::dispatch(&app, "model_edits_save", input).await.unwrap_err().0, StatusCode::CONFLICT);
+    assert!(automation::validate("browser_context_edit_open", &json!({"value":"scheduling"})).is_ok());
+    assert!(automation::validate("browser_context_edit_open", &json!({})).is_err());
+}
