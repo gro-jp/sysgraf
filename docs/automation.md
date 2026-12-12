@@ -214,3 +214,9 @@ Choose the project on the outer operation request. Nested project overrides are 
 `concept_create_preview` and `concept_create_save` take the current `revision`, a new stable `id`, target `file`, complete `node`, and optional `links`. The node uses the app's DomainNode fields; incident links use `from`, `to` and localized `label`. Event handlers need an incoming event link in the same request. Existing IDs cannot be replaced. Both operations support `operation_start` and project scoping.
 
 For browser interaction, call `browser_concept_create_open`, inspect `browser_card_edit_state`, set fields using `browser_card_edit_set`, then validate and save with `browser_card_edit_validate` and `browser_card_edit_save`. Closing the form discards its pending values. The form offers existing bounded contexts and intents. Create a context with **Add context**; deleting a concept still uses source or assistant proposals.
+
+## Remove an unreferenced concept
+
+Use `concept_remove_preview` with `{revision, id}`, review its returned source/model, then call `concept_remove_save` with the same captured revision and ID. A stale revision fails; source history is retained. `concept_referenced` includes model-key paths in its JSON-encoded error detail so an agent can identify relationships, owned concepts, scenarios and behavior cases that still use the concept. Do not retry by deleting those records automatically.
+
+`browser_concept_remove_open` takes the concept ID in `value` and opens the same review dialog as **Remove concept**. Use `browser_card_edit_validate`, `browser_card_edit_save` and `browser_card_edit_close` to review, save or cancel. Invalid validation rejects the automation call and leaves the diagnostic visible. Computed/multiple declarations and coordinated removals require the source/change-set workflow. Native browser saves refresh the owning project; command-line changes can be inspected by reloading the workspace.

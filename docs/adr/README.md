@@ -71,3 +71,5 @@ ADRs record choices, alternatives, and consequences. Current mechanics belong in
 - [0037 — IndexedDB snapshots for large projects](0037-large-offline-snapshots.md)
 
 - [0038 — Viewport-dependent map card details](0038-map-card-details.md)
+
+- [0039 — Unreferenced concept removal](0039-unreferenced-concept-removal.md)

@@ -22,6 +22,7 @@ pub const ACTIONS: &[&str] = &[
     "context_create_open",
     "context_edit_open",
     "concept_create_open",
+    "concept_remove_open",
     "card_edit_open",
     "relationship_edit_open",
     "relationship_create_open",
@@ -243,6 +244,18 @@ pub fn catalog() -> Vec<Value> {
             "Create one domain concept with optional incident relationships in a literal KCL module. Event handlers require an incoming event subscription in the same change. Preview reviews source without publishing; save validates references, checks revision, preserves unrelated semantics and backs up source.",
             json!({"revision":string,"id":string,"file":string,"node":node,"links":{"type":"object","additionalProperties":link}}),
             vec!["revision", "id", "file", "node"],
+            read,
+        );
+    }
+    for (name, read) in [
+        ("concept_remove_preview", true),
+        ("concept_remove_save", false),
+    ] {
+        add(
+            name,
+            "Remove one unreferenced concept from literal KCL source. References block removal and return model paths in the error detail. Preview reviews the exact source without publishing; save checks revision, preserves unrelated semantics and creates a backup. No cascade.",
+            json!({"revision":string,"id":string}),
+            vec!["revision", "id"],
             read,
         );
     }
@@ -661,6 +674,10 @@ pub fn catalog() -> Vec<Value> {
             "context_create_open" => (
                 "Open bounded-context creation. Shared card_edit tools enter bilingual names, review source and save; works in empty projects.",
                 vec![],
+            ),
+            "concept_remove_open" => (
+                "Review removing the concept ID in value. Referenced concepts report blockers. Shared card_edit tools validate exact source and save with revision protection.",
+                vec!["value"],
             ),
             "concept_create_open" => (
                 "Open the concept creation form in the current context. Shared card_edit tools inspect fields, choose DDD type and event subscription, review and save.",
@@ -1227,6 +1244,21 @@ pub(crate) fn dispatch<'a>(
             .0),
             "context_create_save" => serde_json::to_value(
                 context_actions::create_save(
+                    State(app.clone()),
+                    Json(serde_json::from_value(args).map_err(io)?),
+                )
+                .await?
+                .0,
+            )
+            .map_err(io),
+            "concept_remove_preview" => Ok(concept_removal_actions::preview(
+                State(app.clone()),
+                Json(serde_json::from_value(args).map_err(io)?),
+            )
+            .await?
+            .0),
+            "concept_remove_save" => serde_json::to_value(
+                concept_removal_actions::save(
                     State(app.clone()),
                     Json(serde_json::from_value(args).map_err(io)?),
                 )

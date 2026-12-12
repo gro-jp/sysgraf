@@ -9,6 +9,8 @@ pub mod providers;
 mod behaviors;
 mod concept_actions;
 pub mod concept_edits;
+pub mod concept_removal;
+mod concept_removal_actions;
 mod context_actions;
 pub mod context_edits;
 mod decisions;
@@ -696,6 +698,14 @@ fn router(app: App) -> Router {
             post(context_actions::create_save),
         )
         .route(
+            "/api/concepts/remove/preview",
+            post(concept_removal_actions::preview),
+        )
+        .route(
+            "/api/concepts/remove/save",
+            post(concept_removal_actions::save),
+        )
+        .route(
             "/api/concepts/create/preview",
             post(concept_actions::create_preview),
         )
@@ -1087,6 +1097,7 @@ mod tests {
 #[cfg(test)]
 mod contract_tests {
     include!("concept_actions_tests.rs");
+    include!("concept_removal_tests.rs");
     include!("context_actions_tests.rs");
     include!("project_context_tests.rs");
     include!("generation_jobs_tests.rs");

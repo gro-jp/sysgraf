@@ -214,3 +214,11 @@ To show a different screen state at one point in a flow, edit that scenario occu
 ![Bilingual screen-sketch editor with element types and ordering controls](screenshots/sketch-editor-desktop.png)
 
 ![Japanese-first screen-sketch editing on a narrow viewport](screenshots/sketch-editor-mobile.png)
+
+## Remove an unused concept
+
+Select a card, choose **Remove concept**, then **Validate changes**. Review the exact source change before selecting **Remove concept** in the dialog. Canceling leaves the model unchanged; saved changes retain source history.
+
+If the concept is still used, the dialog lists its relationships, owned concepts, scenarios or behavior cases. Resolve those references first. For coupled changes—for example, removing an event handler together with its required subscription—use the source editor to review the changes together. Computed or multiply declared concepts also require source editing.
+
+![Bilingual concept-removal dialog showing blocking references](screenshots/concept-removal-blockers.png)
