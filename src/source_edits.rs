@@ -20,16 +20,31 @@ pub struct Request {
     pub edits: Vec<Edit>,
 }
 
+#[cfg(test)]
+thread_local! {
+    static EDIT_PARSE_CALLS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+fn parse_edit_module(file: &str, source: &str) -> Result<kcl_ast::ast::Module, String> {
+    #[cfg(test)]
+    EDIT_PARSE_CALLS.with(|calls| calls.set(calls.get() + 1));
+    kcl_parser::parse_file_force_errors(file, Some(source.to_owned()))
+        .map_err(|error| error.to_string())
+}
+
 /// Produce a validated candidate in the isolated worker; never write source files.
 pub fn apply(request: Request) -> Result<Value, String> {
     if request.edits.is_empty() || request.edits.len() > 256 {
         return Err("edit_count".into());
     }
     let mut files = request.files;
+    let mut modules = BTreeMap::new();
     for edit in request.edits {
         let path: Vec<&str> = edit.path.iter().map(String::as_str).collect();
-        files = set(&files, &path, &edit.value)?;
+        files = set_cached(&files, &path, &edit.value, &mut modules)?;
     }
+    // Validation builds its own AST; release edit-only trees before that work.
+    drop(modules);
     let model = crate::model::evaluate(&files)?;
     crate::validate_model(&model).map_err(|error| error.1.to_string())?;
     Ok(serde_json::json!({"files":files,"model":model}))
@@ -153,6 +168,17 @@ pub(crate) fn set(
     path: &[&str],
     value: &Value,
 ) -> Result<BTreeMap<String, String>, String> {
+    set_cached(files, path, value, &mut BTreeMap::new())
+}
+
+// Cache only within one edit request. Changed modules are invalidated so later
+// edits resolve against their current text, including inserted UTF-8 labels.
+fn set_cached(
+    files: &BTreeMap<String, String>,
+    path: &[&str],
+    value: &Value,
+    modules: &mut BTreeMap<String, kcl_ast::ast::Module>,
+) -> Result<BTreeMap<String, String>, String> {
     if path.is_empty() {
         return Err("edit_target".into());
     }
@@ -184,8 +210,12 @@ pub(crate) fn set(
         if !crate::valid_file(file) {
             return Err("filename".into());
         }
-        let module = kcl_parser::parse_file_force_errors(file, Some(source.clone()))
-            .map_err(|error| error.to_string())?;
+        let module = match modules.entry(file.clone()) {
+            std::collections::btree_map::Entry::Occupied(entry) => entry.into_mut(),
+            std::collections::btree_map::Entry::Vacant(entry) => {
+                entry.insert(parse_edit_module(file, source)?)
+            }
+        };
         let mut found = Vec::new();
         let mut insertions = Vec::new();
         for statement in &module.body {
@@ -238,6 +268,7 @@ pub(crate) fn set(
             .get_mut(file)
             .ok_or("edit_target")?
             .insert_str(*position, &format!("{key}: {value}{separator}"));
+        modules.remove(file);
         return Ok(result);
     }
     if matches.len() != 1 {
@@ -255,6 +286,7 @@ pub(crate) fn set(
         return Err("source_position".into());
     }
     source.replace_range(start..end, &crate::model::literal(value));
+    modules.remove(file);
     Ok(result)
 }
 
@@ -443,6 +475,47 @@ mod tests {
             ("other.k".into(),"# Unrelated authored source\n".into()),
         ])
     }
+    #[test]
+    fn batch_reparses_only_changed_modules_and_keeps_sequential_utf8_positions() {
+        let files = BTreeMap::from([
+            ("base.k".into(), "# Preserve base\nmodel: Project {version: 1, name: {en: \"Original\"}, description: {en: \"Model\"}, nodes: {}, links: {}}\n".into()),
+            ("contexts.k".into(), "# Preserve context\nmodel: Project {contexts: {care: {en: \"Care\"}}}\n".into()),
+            ("unrelated.k".into(), "# No edit owns this module\n".into()),
+        ]);
+        let original: BTreeMap<String, String> = files.clone();
+        let edits = serde_json::from_value(json!([
+            {"path":["contexts","care","ja"],"value":"診療の流れ"},
+            {"path":["name","en"],"value":"Updated project"},
+            {"path":["contexts","care","en"],"value":"Care pathway"},
+            {"path":["contexts","care","ja"],"value":"患者の診療経路"}
+        ]))
+        .unwrap();
+        EDIT_PARSE_CALLS.with(|calls| calls.set(0));
+        let result = apply(Request { files, edits }).unwrap();
+        assert_eq!(result["model"]["name"]["en"], "Updated project");
+        assert_eq!(
+            result["model"]["contexts"]["care"],
+            json!({"en":"Care pathway","ja":"患者の診療経路"})
+        );
+        assert_eq!(result["files"]["unrelated.k"], original["unrelated.k"]);
+        assert_eq!(
+            result["files"]["base.k"],
+            original["base.k"].replace("Original", "Updated project")
+        );
+        assert_eq!(
+            result["files"]["contexts.k"],
+            original["contexts.k"].replace(
+                "en: \"Care\"",
+                "\"ja\": \"患者の診療経路\", en: \"Care pathway\""
+            )
+        );
+        assert_eq!(
+            EDIT_PARSE_CALLS.with(|calls| calls.get()),
+            6,
+            "Three initial modules plus the previously changed module before each later edit"
+        );
+    }
+
     #[test]
     fn a_full_bilingual_sketch_can_be_edited_in_one_validated_batch() {
         let mut model = crate::model::evaluate(&BTreeMap::from([(

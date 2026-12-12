@@ -176,3 +176,7 @@ The semantic compiler library suite includes a thread-local allocation regressio
 ## Large-map card details
 
 Pure viewport geometry and accessible-name tests first failed on missing exports; the browser regression first observed all 300 card interiors rendered instead of fewer than 100. Tests cover transformed bounds, overscan, four locale modes, missing translations, literal unsafe text, pan, distant focus/selection, mobile resizing and axe. The 6,000-concept renderer test retains its eight-second paint budget and exact concept/connector counts, and checks offscreen accessibility-tree discovery before filtering. These synthetic renderer tests exclude KCL compilation and do not establish end-to-end large-project latency or manual assistive-technology certification.
+
+## Batched authored-field parsing
+
+A parser-call regression test first observed twelve parses for four sequential edits across three modules, then verifies six after request-local reuse. It checks exact source preservation and Japanese insertion/replacement after shifted offsets. The source-edit suite also covers computed ownership, ambiguous declarations, literal escaping and a complete bilingual sketch batch. Final candidate evaluation and semantic validation still run on the whole project. Private timing measurements are evidence for their fixture only, not CI latency guarantees.
