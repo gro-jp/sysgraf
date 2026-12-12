@@ -416,7 +416,7 @@ export const messages = {
   browser_limit: ["Too many browser tabs are connected", "接続中のブラウザータブが多すぎます"],
   browser_timeout: ["No acknowledgement received. Check the current state before retrying.", "応答を受信できませんでした。再試行する前に現在の状態を確認してください。"],
   browser_unavailable: ["Open the app in a browser to use this action", "この操作にはアプリをブラウザーで開いてください"],
-  automation_action: ["Automation: {name}", "自動操作：{name}"],
+  automation_action: ["External action accepted.", "外部からの操作を受け付けました。"],
   missing_translation: ["Translation not available", "翻訳がありません"],
   page_title: [
     "SysGraf · Architecture, with intent",
