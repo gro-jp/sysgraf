@@ -876,10 +876,47 @@ pub async fn run() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    pub(crate) fn model_worker() -> PathBuf {
+        worker_for_test_binary(&std::env::current_exe().expect("test executable path"))
+    }
+
+    fn worker_for_test_binary(executable: &std::path::Path) -> PathBuf {
+        let profile = executable
+            .ancestors()
+            .skip(1)
+            .find(|path| {
+                matches!(
+                    path.file_name().and_then(|name| name.to_str()),
+                    Some("deps" | "build")
+                )
+            })
+            .and_then(|path| path.parent())
+            .expect("test executable must be inside a Cargo deps or build directory");
+        profile.join(format!("sgf-model{}", std::env::consts::EXE_SUFFIX))
+    }
+
+    #[test]
+    fn worker_paths_preserve_custom_target_and_profile() {
+        for (executable, profile) in [
+            ("custom/debug/deps/sysgraf-hash", "custom/debug"),
+            ("custom/release/deps/sysgraf-hash", "custom/release"),
+            (
+                "custom/llvm-cov-target/debug/build/sysgraf/hash/out/sysgraf-hash",
+                "custom/llvm-cov-target/debug",
+            ),
+            ("custom/build/debug/deps/sysgraf-hash", "custom/build/debug"),
+        ] {
+            assert_eq!(
+                worker_for_test_binary(std::path::Path::new(executable)),
+                PathBuf::from(profile).join(format!("sgf-model{}", std::env::consts::EXE_SUFFIX))
+            );
+        }
+    }
     pub(crate) fn app() -> App {
         let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
         App {
-            model_worker: root.join("target/debug/sgf-model"),
+            model_worker: crate::tests::model_worker(),
             root,
             codex: PathBuf::from("codex"),
             process_timeout: Duration::from_secs(240),
@@ -1064,7 +1101,7 @@ mod contract_tests {
         let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
         let app = App {
             root: dir.path().into(),
-            model_worker: root.join("target/debug/sgf-model"),
+            model_worker: crate::tests::model_worker(),
             codex: PathBuf::from("codex"),
             process_timeout: Duration::from_secs(240),
             jobs: Default::default(),
@@ -1095,6 +1132,48 @@ mod contract_tests {
             .unwrap();
         }
         (dir, app)
+    }
+    #[tokio::test]
+    async fn fixtures_follow_the_active_worker_build() {
+        let executable = std::env::current_exe().unwrap();
+        let profile = executable.parent().unwrap().parent().unwrap();
+        let worker_name = format!("sgf-model{}", std::env::consts::EXE_SUFFIX);
+        if std::env::var_os("SYSGRAF_TEST_RELOCATED_WORKER").is_some() {
+            let expected = profile.join(&worker_name);
+            assert_eq!(crate::tests::app().model_worker, expected);
+            let (_dir, app) = fixture().await;
+            assert_eq!(app.model_worker, expected);
+            assert!(snapshot(&app).await.is_ok());
+            return;
+        }
+        // A different build directory reproduces coverage/custom-target builds
+        // without recompiling dependencies or changing process-global state.
+        let root = tempfile::tempdir().unwrap();
+        let relocated_profile = root.path().join("instrumented-target/debug");
+        let deps = relocated_profile.join("deps");
+        std::fs::create_dir_all(&deps).unwrap();
+        let relocated = deps.join(executable.file_name().unwrap());
+        std::fs::copy(&executable, &relocated).unwrap();
+        std::fs::copy(
+            crate::tests::app().model_worker,
+            relocated_profile.join(&worker_name),
+        )
+        .unwrap();
+        let output = std::process::Command::new(relocated)
+            .args([
+                "--exact",
+                "contract_tests::fixtures_follow_the_active_worker_build",
+                "--nocapture",
+            ])
+            .env("SYSGRAF_TEST_RELOCATED_WORKER", "1")
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "relocated fixture failed: {}{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
     }
     #[tokio::test]
     async fn displayed_contract_tracks_the_app_version_without_rewriting_authored_source() {

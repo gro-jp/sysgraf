@@ -2,6 +2,11 @@
 
 Versions are sequential release numbers, not semantic-version compatibility promises. Each entry describes what users can do differently and what still needs work.
 
+## v0.0.57 — 2026-12-13
+
+- Rust API tests now launch the KCL worker from their active build directory. Coverage runs record worker-side execution instead of silently using an uninstrumented debug binary; custom target/profile tests use the corresponding worker too.
+- This improves regression evidence without changing app behavior. Browser and generated-application execution remain outside the Rust coverage report; full test coverage is not yet established.
+
 ## v0.0.56 — 2026-12-13
 
 - Regression checks now exercise occurrence-removal review, combined draft preview, decision review, generation selection/closing, specification input selection and specification pagination through CLI, both MCP protocol paths, native WebMCP and fallback. They verify actual dialog state, selection, keyboard focus and saved-model preservation.

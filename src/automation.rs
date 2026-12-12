@@ -1741,7 +1741,7 @@ mod tests {
     fn app() -> App {
         let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
         App {
-            model_worker: root.join("target/debug/sgf-model"),
+            model_worker: crate::tests::model_worker(),
             root,
             codex: PathBuf::from("codex"),
             process_timeout: Duration::from_secs(1),
