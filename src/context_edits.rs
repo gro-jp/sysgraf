@@ -50,9 +50,10 @@ pub fn candidate(request: Request) -> Result<Value, String> {
         .get(&file)
         .cloned()
         .unwrap_or_else(|| "model: Project {contexts: {}}\n".into());
-    let target = crate::source_edits::set(
+    let target = crate::source_edits::set_collection_entry(
         &BTreeMap::from([(file.clone(), source)]),
-        &["contexts", &id],
+        "contexts",
+        &id,
         &name,
     )?;
     files.insert(file.clone(), target[&file].clone());

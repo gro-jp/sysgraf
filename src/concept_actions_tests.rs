@@ -134,3 +134,63 @@ async fn concept_creation_rejects_computed_changes_to_existing_metadata() {
     assert_eq!(result["error"],"concept_effect");
     assert_eq!(read_files(&app).await.unwrap(),before.files);
 }
+
+#[tokio::test]
+async fn literal_module_grows_context_concept_and_subscription_without_rewriting_neighbors() {
+    let (_dir, app) = fixture().await;
+    let source = "# Keep this module comment\nmodel: Project {}\n";
+    tokio::fs::write(app.root.join("models/fragment.k"), source).await.unwrap();
+    let before = snapshot(&app).await.unwrap();
+    let context = json!({"revision":before.revision,"id":"new_boundary","file":"fragment.k","name":{"en":"New boundary","ja":"新しい境界"}});
+    let (status, preview) = request(app.clone(), "POST", "/api/contexts/create/preview", context.clone()).await;
+    assert_eq!(status, StatusCode::OK, "{preview}");
+    assert_eq!(read_files(&app).await.unwrap(), before.files);
+    let (status, context_saved) = request(app.clone(), "POST", "/api/contexts/create/save", context.clone()).await;
+    assert_eq!(status, StatusCode::OK, "{context_saved}");
+    assert_eq!(context_saved["model"], preview["model"]);
+    assert_eq!(request(app.clone(), "POST", "/api/contexts/create/save", context).await.0, StatusCode::CONFLICT);
+    let mut node = before.model["nodes"]["authenticate"].clone();
+    node["kind"] = json!("event_handler");
+    node["context"] = json!("new_boundary");
+    node["intent"] = json!("");
+    let event = before.model["nodes"].as_object().unwrap().iter().find(|(_, n)| n["kind"] == "event").unwrap().0.clone();
+    let input = json!({"revision":context_saved["revision"],"id":"added_handler","file":"fragment.k","node":node,"links":{"added_subscription":{"from":event,"to":"added_handler","label":{"en":"Handles","ja":"処理する"}}}});
+    let saved_files = read_files(&app).await.unwrap();
+    let (status, preview) = request(app.clone(), "POST", "/api/concepts/create/preview", input.clone()).await;
+    assert_eq!(status, StatusCode::OK, "{preview}");
+    assert_eq!(read_files(&app).await.unwrap(), saved_files);
+    let (status, saved) = request(app.clone(), "POST", "/api/concepts/create/save", input.clone()).await;
+    assert_eq!(status, StatusCode::OK, "{saved}");
+    let mut expected = context_saved["model"].clone();
+    expected["nodes"]["added_handler"] = node;
+    expected["links"]["added_subscription"] = input["links"]["added_subscription"].clone();
+    assert_eq!(saved["model"], expected);
+    assert_eq!(preview["model"], expected);
+    assert!(saved["files"]["fragment.k"].as_str().unwrap().starts_with("# Keep this module comment\nmodel: Project {"));
+    for (file, text) in before.files.iter().filter(|(file, _)| file.as_str() != "fragment.k") {
+        assert_eq!(saved["files"][file], *text);
+    }
+    assert_eq!(request(app.clone(), "POST", "/api/concepts/create/save", input).await.0, StatusCode::CONFLICT);
+}
+
+#[tokio::test]
+async fn literal_context_module_accepts_first_relationship_without_other_changes() {
+    let (_dir, app) = fixture().await;
+    let source = "# Keep context declarations\nmodel: Project {contexts: {}}\n";
+    tokio::fs::write(app.root.join("models/links-fragment.k"), source).await.unwrap();
+    let before = snapshot(&app).await.unwrap();
+    let input = json!({"revision":before.revision,"id":"added_link","file":"links-fragment.k","from":"patient","to":"authenticate","label":{"en":"Requests","ja":"依頼する"}});
+    let (status, preview) = request(app.clone(), "POST", "/api/relationships/create/preview", input.clone()).await;
+    assert_eq!(status, StatusCode::OK, "{preview}");
+    assert_eq!(read_files(&app).await.unwrap(), before.files);
+    let (status, saved) = request(app.clone(), "POST", "/api/relationships/create/save", input).await;
+    assert_eq!(status, StatusCode::OK, "{saved}");
+    let mut expected = before.model.clone();
+    expected["links"]["added_link"] = json!({"from":"patient","to":"authenticate","label":{"en":"Requests","ja":"依頼する"}});
+    assert_eq!(saved["model"], expected);
+    assert_eq!(preview["model"], expected);
+    assert!(saved["files"]["links-fragment.k"].as_str().unwrap().contains("contexts: {}"));
+    for (file, text) in before.files.iter().filter(|(file, _)| file.as_str() != "links-fragment.k") {
+        assert_eq!(saved["files"][file], *text);
+    }
+}

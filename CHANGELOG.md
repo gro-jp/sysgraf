@@ -2,6 +2,11 @@
 
 Versions are sequential release numbers, not semantic-version compatibility promises. Each entry describes what users can do differently and what still needs work.
 
+## v0.0.60 — 2026-12-13
+
+- Create contexts, concepts and relationships in existing literal KCL modules even when their top-level collection has not been declared yet. A context-only module can now grow concepts and event subscriptions through the same reviewed creation commands.
+- Existing literal maps are reused, comments and neighboring declarations are preserved, and computed or ambiguous ownership still fails explicitly. Preview isolation, full-model validation, backups and stale-revision protection remain in place.
+
 ## v0.0.59 — 2026-12-13
 
 - CLI, MCP and WebMCP can create UI concepts with declarative screen sketches. Previously, the tool catalog advertised sketches but rejected every nonempty sketch before model validation.

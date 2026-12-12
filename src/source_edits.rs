@@ -41,7 +41,7 @@ pub fn apply(request: Request) -> Result<Value, String> {
     let mut modules = BTreeMap::new();
     for edit in request.edits {
         let path: Vec<&str> = edit.path.iter().map(String::as_str).collect();
-        files = set_cached(&files, &path, &edit.value, &mut modules)?;
+        files = set_cached(&files, &path, &edit.value, &mut modules, false)?;
     }
     // Validation builds its own AST; release edit-only trees before that work.
     drop(modules);
@@ -168,7 +168,30 @@ pub(crate) fn set(
     path: &[&str],
     value: &Value,
 ) -> Result<BTreeMap<String, String>, String> {
-    set_cached(files, path, value, &mut BTreeMap::new())
+    set_cached(files, path, value, &mut BTreeMap::new(), false)
+}
+
+// Creation commands may add a missing collection to one literal model declaration.
+// An existing computed collection must never be replaced by this fallback.
+pub(crate) fn set_collection_entry(
+    files: &BTreeMap<String, String>,
+    collection: &str,
+    id: &str,
+    value: &Value,
+) -> Result<BTreeMap<String, String>, String> {
+    if !matches!(collection, "contexts" | "nodes" | "links") {
+        return Err("edit_target".into());
+    }
+    match set(files, &[collection, id], value) {
+        Err(error) if error == "edit_target" => set_cached(
+            files,
+            &[collection],
+            &serde_json::json!({id: value}),
+            &mut BTreeMap::new(),
+            true,
+        ),
+        result => result,
+    }
 }
 
 // Cache only within one edit request. Changed modules are invalidated so later
@@ -178,6 +201,7 @@ fn set_cached(
     path: &[&str],
     value: &Value,
     modules: &mut BTreeMap<String, kcl_ast::ast::Module>,
+    insert_only: bool,
 ) -> Result<BTreeMap<String, String>, String> {
     if path.is_empty() {
         return Err("edit_target".into());
@@ -271,8 +295,8 @@ fn set_cached(
         modules.remove(file);
         return Ok(result);
     }
-    if matches.len() != 1 {
-        return Err(if matches.is_empty() {
+    if matches.len() != 1 || insert_only {
+        return Err(if matches.len() <= 1 {
             "edit_target"
         } else {
             "edit_ambiguous"
@@ -727,6 +751,49 @@ mod tests {
                 after["domain.k"]
             );
         }
+    }
+    #[test]
+    fn collection_creation_preserves_literal_source_and_prefers_existing_maps() {
+        for collection in ["contexts", "nodes", "links"] {
+            let source = "# Keep\nmodel: Project {\n    name: {en: \"Keep\"} # comment\n}\n";
+            let files = BTreeMap::from([("domain.k".into(), source.into())]);
+            let changed =
+                set_collection_entry(&files, collection, "added", &json!({"en":"追加"})).unwrap();
+            let insertion = format!("\"{collection}\": {{\"added\": {{\"en\": \"追加\"}}}},\n    ");
+            assert!(changed["domain.k"].contains(&insertion));
+            assert_eq!(changed["domain.k"].replacen(&insertion, "", 1), source);
+            assert!(
+                kcl_parser::parse_file_force_errors("domain.k", Some(changed["domain.k"].clone()))
+                    .is_ok()
+            );
+            let source = format!("model: Project {{{collection}: {{}}}}\nmodel: Project {{}}\n");
+            let files = BTreeMap::from([("domain.k".into(), source)]);
+            let changed =
+                set_collection_entry(&files, collection, "added", &json!({"en":"追加"})).unwrap();
+            assert!(changed["domain.k"].ends_with("\nmodel: Project {}\n"));
+        }
+    }
+    #[test]
+    fn collection_creation_rejects_computed_and_ambiguous_parents() {
+        for collection in ["contexts", "nodes", "links"] {
+            for source in [
+                format!("values = {{}}\nmodel: Project {{{collection}: values}}\n"),
+                format!(
+                    "values = {{}}\nmodel: Project {{{collection}: values}}\nmodel: Project {{}}\n"
+                ),
+                "model: Project {}\nmodel: Project {}\n".into(),
+                "value = Project {}\nmodel = value\n".into(),
+            ] {
+                let files = BTreeMap::from([("domain.k".into(), source.clone())]);
+                assert!(
+                    set_collection_entry(&files, collection, "added", &json!({"en":"No"})).is_err(),
+                    "{source}"
+                );
+            }
+        }
+        let files = BTreeMap::from([("domain.k".into(), "model: Project {}\n".into())]);
+        assert!(set_collection_entry(&files, "scenarios", "added", &json!({})).is_err());
+        assert!(set(&files, &["nodes", "missing", "name", "en"], &json!("No")).is_err());
     }
     #[test]
     fn existing_leaf_wins_over_other_partial_parent_declarations() {

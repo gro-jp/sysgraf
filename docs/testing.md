@@ -210,3 +210,7 @@ This characterizes existing behavior, not retrospective test-first implementatio
 ## Sketch creation through automation
 
 Rust catalog validation and a browser regression first failed because nonempty sketches were rejected as invalid arguments. The catalog now publishes the supported sketch fields. The browser check creates a screen through CLI, both MCP protocols, native WebMCP and fallback, verifies preview isolation, KCL default values, source preservation, rendered literal text, reload and stale-save rejection. Duplicate element identifiers must still fail model validation without changing source. This uses isolated synthetic projects and the real KCL worker; no provider call is required and it does not establish complete automation coverage.
+
+## Growing literal modules
+
+An API regression first reproduced `context_owner` when creating a context in an existing empty literal model declaration. Creation now adds absent context/concept/relationship maps without replacing computed collections. Source tests preserve comments and Unicode, prefer existing literal maps and reject ambiguous/computed parents and unsupported paths. API tests cover preview isolation, atomic handler subscriptions, relationship creation, exact model effects, unrelated source and revision conflicts. A five-transport browser regression grows one module, checks actual graph nodes, source preservation and reload. This extends literal authoring; computed or ambiguous declarations still require source editing.
