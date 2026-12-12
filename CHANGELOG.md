@@ -2,6 +2,11 @@
 
 Versions are sequential release numbers, not semantic-version compatibility promises. Each entry describes what users can do differently and what still needs work.
 
+## v0.0.53 — 2026-12-13
+
+- The workspace language selector's accessible name follows the selected interface language, including Japanese-first bilingual mode and reloads.
+- Offline reconnection messages refer to the assistant rather than naming Codex, so they also apply when AGY or Claude is selected.
+
 ## v0.0.52 — 2026-12-13
 
 - Offline projects show a persistent status message above the model, including on narrow touch screens where the header status is hidden. The message supports all four language modes and clears after a successful reconnection. Source drafts remain editable; validation and saving require the local server.

@@ -181,3 +181,7 @@ Pure viewport geometry and accessible-name tests first failed on missing exports
 ## Batched authored-field parsing
 
 A parser-call regression test first observed twelve parses for four sequential edits across three modules, then verifies six after request-local reuse. It checks exact source preservation and Japanese insertion/replacement after shifted offsets. The source-edit suite also covers computed ownership, ambiguous declarations, literal escaping and a complete bilingual sketch batch. Final candidate evaluation and semantic validation still run on the whole project. Private timing measurements are evidence for their fixture only, not CI latency guarantees.
+
+## Localized accessible names and assistant copy
+
+Language-selector regression tests assert the computed accessible name in all four locale modes before and after reload. Japanese modes first failed because a fixed English ARIA label overrode the translated associated label. Shared assistant-copy unit coverage also includes the offline reconnection message; provider dispatch remains covered by the assistant engine tests.

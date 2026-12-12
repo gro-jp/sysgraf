@@ -39,7 +39,7 @@ pub async fn index() -> Markup {
       a .brand href="/" aria-label="SysGraf" {span .brand-mark aria-hidden="true" {"s"} "sysgraf" span .beta {(t("local","LOCAL"))}}
       div .breadcrumb {span {"◈"} span id="workspace-name" {"Care, connected"} span .crumb-separator {"/"} span {(t("architecture","Architecture"))}}
       div .top-actions {span #connection hx-get="/fragments/status" hx-trigger="load, every 30s" {"…"}
-       label .sr-only for="locale" {(t("language","Language"))} select #locale disabled aria-label="Language" {option value="en" {"English"} option value="ja" {"日本語"} option value="en-ja" {"English → 日本語"} option value="ja-en" {"日本語 → English"}}
+       label .sr-only for="locale" {(t("language","Language"))} select #locale disabled {option value="en" {"English"} option value="ja" {"日本語"} option value="en-ja" {"English → 日本語"} option value="ja-en" {"日本語 → English"}}
        (button("open-preferences","preferences","Preferences"))
        (button("export","export","Export KCL"))
       }
