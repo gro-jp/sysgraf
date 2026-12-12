@@ -200,3 +200,9 @@ JS tests exercise immutable ordered edits, stable IDs, bilingual content preserv
 Unit/API fixtures locate `sgf-model` beside the active Cargo profile's test artifacts, including custom target directories and instrumented coverage builds. They do not fall back to an ordinary `target/debug` worker. Build binaries before running library-only tests (`cargo build --bins --locked`); the full check script already does this. `cargo llvm-cov --all-targets` builds the instrumented executable as part of the test targets.
 
 A regression relocates the test executable and worker to a separate target tree, checks both core fixtures and loads a model through that worker. It first failed because the fixtures selected the repository's ordinary debug worker. Path tests also cover Cargo's `deps` and `build/.../out` layouts and custom profiles. This corrects subprocess attribution in Rust coverage; it does not include browser execution or generated applications in that report, or establish complete test coverage.
+
+## Source-authoring transport parity
+
+The source-authoring browser test runs 95 checks across CLI, both supported MCP protocol paths, native Chromium WebMCP and fallback. Each path creates an isolated project, previews two dependent modules without saving, publishes them together, reloads, cancels a deletion, deletes a module, restores its historical source as a draft, exports that draft and explicitly saves it. Persisted source and actual graph nodes are checked. A concurrent write then forces a stale-save rejection while preserving both the external change and the browser draft. Original project source files remain unchanged.
+
+This characterizes existing behavior, not retrospective test-first implementation. It uses the real KCL worker and actual adapter/browser execution without calling an AI provider. Other tests cover localization, touch and accessibility; this check does not establish complete feature parity or physical-device acceptance.
