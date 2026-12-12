@@ -79,7 +79,7 @@ At mobile widths, the workspace heading occupies the full content width and its 
 
 The graph uses positioned semantic buttons and SVG edges. Bounded-context filtering reduces visible elements; an all-context overview offsets groups to avoid overlap. This is not viewport virtualization. Pan/zoom are transient view state; saved node positions come from KCL. The outline uses a semantic table.
 
-Service-worker caching is network-first for a fixed shell allowlist, excluding API calls and writes. The last loaded model is browser storage, not an API cache. Draft editing can continue offline; validating, saving and generating proposals require the local server. No write queue replays mutations on reconnect.
+Service-worker caching is network-first for a fixed shell allowlist, excluding API calls and writes. The last loaded snapshot (model, source and revision) is stored in IndexedDB database `sysgraf-snapshots`, version 1, object store `projects`, keyed by project ID. Writes are captured and queued per page; transaction completion acknowledges persistence. Save/refresh callers await the cache outcome. A persistent localized cache-failure status (cleared after a successful cache write) does not turn server publication into a failed save. Startup reads IndexedDB first, then migrates the legacy project-scoped localStorage snapshot (or historical demo fallback), removing legacy data only after a committed write. Browser quota/policy/eviction still apply. Preferences and drafts retain their existing storage. This is not an API cache. Draft editing can continue offline; validating, saving and generating proposals require the local server. No write queue replays mutations on reconnect.
 
 ## Scale-up design
 

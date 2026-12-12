@@ -2,6 +2,11 @@
 
 Versions are sequential release numbers, not semantic-version compatibility promises. Each entry describes what users can do differently and what still needs work.
 
+## v0.0.43 — 2026-12-12
+
+- Keep large loaded models available offline using project-scoped IndexedDB snapshots. Migrate older browser snapshots only after a successful cache write, and preserve full source and model content.
+- Report browser storage failures without treating a successful server save as failed. Browser quota and eviction still apply; drafts remain in their existing browser storage.
+
 ## v0.0.42 — 2026-12-12
 
 - Add DDD concepts through a bilingual, keyboard-accessible form with source review. Choose a bounded context, inherit or change the focused intent, and create event handlers together with an event subscription.

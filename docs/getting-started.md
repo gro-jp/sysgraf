@@ -188,3 +188,7 @@ A scenario can reuse a screen, command or other concept from another use case. W
 In a populated project, choose **Add concept**. Select its DDD type and bounded context, then enter its English and Japanese name and description. The current intent is selected initially; choose **Shared concept** when it belongs to no single intent. Event handlers require a subscription event. **Validate changes** shows the source to review; **Create concept** saves it with a revision check and backup. Resolve source drafts and proposal previews first.
 
 An empty project needs a bounded context from its assistant or KCL source before direct concept creation. The advanced fields control the stable ID and source module. Properties remain editable through **Edit card** after creation.
+
+The last loaded project is cached in IndexedDB for offline viewing, including its KCL source. Older browser snapshots migrate automatically. If browser storage is unavailable or full, SysGraf reports that the model could not be cached; server files remain saved. Browser storage can be cleared or evicted, so keep server-side files and backups.
+
+![Offline cache warning](screenshots/offline-cache-warning.png)

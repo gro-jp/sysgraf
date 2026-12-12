@@ -67,3 +67,5 @@ ADRs record choices, alternatives, and consequences. Current mechanics belong in
 - [0035 — Large-project discussion retrieval](0035-large-project-discussion-retrieval.md)
 
 - [0036 — Atomic concept creation](0036-concept-creation.md)
+
+- [0037 — IndexedDB snapshots for large projects](0037-large-offline-snapshots.md)
