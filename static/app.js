@@ -1,3 +1,4 @@
+import {browserSnapshotCache} from './snapshot-cache.js';
 import {clearProposalDrafts} from './changes.js';
 import {
   t,
@@ -11,6 +12,7 @@ const $ = (s) => document.querySelector(s);
 export const projectId = decodeURIComponent(location.pathname.match(/^\/projects\/([^/]+)$/)?.[1] || "demo");
 export const apiPath = path => path.startsWith('/api/') ? `/api/projects/${encodeURIComponent(projectId)}/${path.slice(5)}` : path;
 const storageKey = key => `sysgraf.project.${projectId}.${key.replace(/^sysgraf\./, '')}`;
+const snapshotCache=browserSnapshotCache(projectId,()=>storageGet('sysgraf.snapshot'),()=>{localStorage.removeItem(storageKey('sysgraf.snapshot'));if(projectId==='demo')localStorage.removeItem('sysgraf.snapshot');});
 export const state = {
   snapshot: null,
   model: null,
@@ -131,7 +133,6 @@ export function setSnapshot(snapshot) {
   if(state.context !== 'all' && !Object.hasOwn(snapshot.model.contexts,state.context))state.context='all';
   if(!Object.hasOwn({...snapshot.files,...state.drafts},state.file))state.file=Object.keys(snapshot.files).find(file=>file!=='schema.k')||'workspace.k';
   state.proposal = null;
-  storageSet("sysgraf.snapshot", snapshot);
   render();
   $(".workspace").setAttribute("aria-busy", "false");
   for (const id of [
@@ -149,6 +150,7 @@ export function setSnapshot(snapshot) {
     "cards-tab",
   ])
     $("#" + id).disabled = false;
+  return snapshotCache.save(snapshot).then(saved=>{$("#offline-cache-warning").hidden=saved;});
 }
 export async function openSource(file = state.file) {
   state.file = file;
@@ -754,7 +756,7 @@ async function start() {
       if(proposal.kind!=='interview')clearProposalDrafts(state.drafts,proposal);
       storageSet("sysgraf.drafts", state.drafts);
       state.file = Object.hasOwn(s.files,file)?file:Object.keys(proposal.changes||{}).find(name=>Object.hasOwn(s.files,name))??"workspace.k";
-      setSnapshot(s);
+      await setSnapshot(s);
       await interviews?.applied();
       if(proposal.conversation)await refinement?.conversations.refresh();
       fitView();
@@ -786,19 +788,19 @@ async function start() {
       $("#search").focus();
     }
   });
-  const cached = storageGet("sysgraf.snapshot");
+  const cached = await snapshotCache.load();
   if(cached) {
-    setSnapshot(cached);
+    await setSnapshot(cached);
     for(const id of ["open-source","new-module","export"]) $("#"+id).disabled=true;
     $(".workspace").setAttribute("aria-busy","true");
   }
   try {
-    setSnapshot(await api("/api/workspace"));
+    await setSnapshot(await api("/api/workspace"));
   } catch (error) {
-    const saved = storageGet("sysgraf.snapshot");
+    const saved = await snapshotCache.load();
     if (saved) {
       state.offline = true;
-      setSnapshot(saved);
+      await setSnapshot(saved);
     }
     toast(error.message);
   }
@@ -834,7 +836,7 @@ async function start() {
     try {
       const snap = await api("/api/workspace");
       state.offline = false;
-      if (!state.proposal) setSnapshot(snap);
+      if (!state.proposal) await setSnapshot(snap);
       else render();
       await connectFeatures();
     } catch {}
@@ -910,7 +912,7 @@ export async function control(args) {
     case 'new_story': requireValue(Boolean(interviews));await interviews.newStory();break;
     case 'story_review': {const session=await api(`/api/interviews/${encodeURIComponent(args.id)}`);requireValue(session.status==='ready');(await ensureRefinement()).review(session);break;}
     case 'story_open': requireValue(Boolean(interviews));await interviews.open(args.id);break;
-    case 'refresh': setSnapshot(await api('/api/workspace')); fitView(); break;
+    case 'refresh': await setSnapshot(await api('/api/workspace')); fitView(); break;
     case 'locale':
       requireValue(['en','ja','en-ja','ja-en'].includes(value));
       $('#locale').value=value; $('#locale').dispatchEvent(new Event('change')); break;
@@ -949,7 +951,7 @@ export async function control(args) {
     case 'module_delete':
     case 'module_restore': await openSource(file);editor.markDeletion(action==='module_delete',file);break;
     case 'draft_validate': {requireValue(!state.drafts[file]?.deleted);const result=await api('/api/preview',edit(file));preview(result.model,{id:null});return result;}
-    case 'draft_save': {requireValue(!state.drafts[file]?.deleted);const result=await api('/api/save',edit(file));delete state.drafts[file];saveDrafts();setSnapshot(result);fitView();if($('#source-dialog').open)await openSource(file);return result;}
+    case 'draft_save': {requireValue(!state.drafts[file]?.deleted);const result=await api('/api/save',edit(file));delete state.drafts[file];saveDrafts();await setSnapshot(result);fitView();if($('#source-dialog').open)await openSource(file);return result;}
     case 'history_open': await openSource(file);await editor.showHistory();break;
     case 'history_restore': {const files=await api(`/api/history/${encodeURIComponent(args.revision)}`);requireValue(Object.hasOwn(files,file));saveDraft(file,files[file]);await openSource(file);return edit(file);}
     case 'chat_open': openChat();break;

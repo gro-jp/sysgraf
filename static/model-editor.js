@@ -127,7 +127,7 @@ async function save() {
   setBusy(true);status(t('working'));
   try {
     const result=await ctx.api('/api/changes/save',{revision:candidate.revision,changes:candidate.changes});
-    ctx.setSnapshot(result);$('#model-edit-dialog').close();ctx.toast(t('model_edits_saved'));
+    await ctx.setSnapshot(result);$('#model-edit-dialog').close();ctx.toast(t('model_edits_saved'));
   }catch(error){status(error.message);}
   finally{setBusy(false);}
 }

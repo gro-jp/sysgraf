@@ -1,4 +1,5 @@
 export const messages = {
+  offline_cache_failed: ["This model could not be cached for offline use. Your saved server files are unchanged.", "このモデルをオフライン用に保存できませんでした。サーバーに保存済みのファイルは変更されていません。"],
   add_concept: ["Add concept", "概念を追加"],
   create_concept: ["Create concept", "概念を作成"],
   concept_type: ["Concept type", "概念の種類"],

@@ -92,7 +92,7 @@ async function perform(save) {
       try {
         ctx.storageSet("sysgraf.drafts", ctx.state.drafts);
       } catch {}
-      ctx.setSnapshot(data);
+      await ctx.setSnapshot(data);
       $("#validation-result").textContent = ctx.t("saved");
       ctx.toast(ctx.t("saved"));
     } else {
@@ -132,7 +132,7 @@ export async function runBatch(save) {
     if(save){
       clearSavedDrafts(ctx.state.drafts,sent);
       ctx.storageSet('sysgraf.drafts',ctx.state.drafts);
-      ctx.setSnapshot(result);open(ctx);
+      await ctx.setSnapshot(result);open(ctx);
       $('#validation-result').textContent=ctx.t('changes_saved');
       ctx.toast(ctx.t('changes_saved'));
     }else{
