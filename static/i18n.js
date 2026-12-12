@@ -1,4 +1,10 @@
 export const messages = {
+  scenario_find: ["Find a scenario", "シナリオを検索"],
+  scenario_search_hint: ["ID, name, use case or context", "ID・名前・ユースケース・コンテキスト"],
+  scenario_search_clear: ["Clear", "クリア"],
+  scenario_current: ["Current scenario", "現在のシナリオ"],
+  scenario_matches: ["{n} of {total} scenarios", "{total}件中{n}件のシナリオ"],
+  scenario_no_matches: ["No matching scenarios. Your current flow is unchanged.", "一致するシナリオはありません。現在のフローは変更されません。"],
   offline_cache_failed: ["This model could not be cached for offline use. Your saved server files are unchanged.", "このモデルをオフライン用に保存できませんでした。サーバーに保存済みのファイルは変更されていません。"],
   edit_context: ["Edit context", "コンテキストを編集"],
   add_context: ["Add context", "コンテキストを追加"],

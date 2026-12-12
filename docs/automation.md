@@ -103,6 +103,8 @@ Native WebMCP failures set `isError: true` and retain a readable, translated mes
 | Edit card form | `browser_card_edit_set`, `browser_card_edit_property` | Field ID from form state and `value` / new property key in `id` and `value` |
 | Validate/save/close card form | `browser_card_edit_validate`, `browser_card_edit_save`, `browser_card_edit_close` | None; saving requires validation after the last edit |
 | Inspect element | `browser_select`, `browser_details_close` | Node ID in `value` / none |
+| Find scenarios | `browser_scenario_search` | Search text in `value`; empty text clears. Returns `scenarioSearchOpen`, `scenarioSearch` and matching IDs in `scenarioMatches` through browser state; keeps the current flow unchanged |
+| Close scenario search | `browser_scenario_search_close` | None; closes and clears the query, preserving the current flow |
 | Switch model view | `browser_view` | `value`: `graph` (Map), `list` (Outline), `swimlane`, `tree`, or `cards` |
 | Show/hide relationship labels | `browser_labels` | `value`: `true` or `false` as strings |
 | Navigate canvas | `browser_fit`, `browser_zoom`, `browser_pan` | None / `value`: `in`/`out` / numeric `x`, `y` screen deltas |
@@ -208,4 +210,4 @@ Choose the project on the outer operation request. Nested project overrides are 
 
 `concept_create_preview` and `concept_create_save` take the current `revision`, a new stable `id`, target `file`, complete `node`, and optional `links`. The node uses the app's DomainNode fields; incident links use `from`, `to` and localized `label`. Event handlers need an incoming event link in the same request. Existing IDs cannot be replaced. Both operations support `operation_start` and project scoping.
 
-For browser interaction, call `browser_concept_create_open`, inspect `browser_card_edit_state`, set fields using `browser_card_edit_set`, then validate and save with `browser_card_edit_validate` and `browser_card_edit_save`. Closing the form discards its pending values. The form offers existing bounded contexts and intents; creating a context or deleting a concept still uses source or assistant proposals.
+For browser interaction, call `browser_concept_create_open`, inspect `browser_card_edit_state`, set fields using `browser_card_edit_set`, then validate and save with `browser_card_edit_validate` and `browser_card_edit_save`. Closing the form discards its pending values. The form offers existing bounded contexts and intents. Create a context with **Add context**; deleting a concept still uses source or assistant proposals.

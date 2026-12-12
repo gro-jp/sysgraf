@@ -40,6 +40,8 @@ pub const ACTIONS: &[&str] = &[
     "card_edit_close",
     "view",
     "scenario",
+    "scenario_search",
+    "scenario_search_close",
     "tree_expand",
     "labels",
     "fit",
@@ -708,6 +710,14 @@ pub fn catalog() -> Vec<Value> {
             "scenario" => (
                 "Select an authored scenario ID in value and show its swimlane occurrences; empty value shows dependency flow. IDs are in workspace_get.model.scenarios and browser_state.scenarios.",
                 vec!["value"],
+            ),
+            "scenario_search" => (
+                "Filter scenario choices by value across IDs, translated names/descriptions, owning use cases and contexts. Empty value clears the filter. Preserves the current flow; browser_state.scenarioSearch and scenarioMatches expose the query and matching IDs.",
+                vec!["value"],
+            ),
+            "scenario_search_close" => (
+                "Close scenario search and clear its query without changing the current flow. Restores focus to its toggle if focus was inside the search panel.",
+                vec![],
             ),
             "tree_expand" => (
                 "Expand or collapse tree groups. value is true or false; optional id comes from browser_state.treeGroups. Omit id for all visible groups. Requires tree view.",

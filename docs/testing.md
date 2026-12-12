@@ -20,6 +20,7 @@ Write and run a failing test, implement the behavior, then refactor with checks 
 
 | Concern | Automated evidence |
 |---|---|
+| Scenario search | JS matching/normalization/source-preservation tests; thousand-scenario browser fixture, current-selection preservation, keyboard type-ahead, four language modes, touch, axe, offline reload and actual CLI/MCP/native WebMCP execution. This fixture tests navigation, not whole-project compilation latency. |
 | Bounded-context name editing | Rust native preview/save preserves IDs, references, comments and other translations; stale-save rejection; Playwright source review/reload, four language modes, touch, axe, focus return and literal labels |
 | Bounded-context creation | Rust preview/save, stale revision, duplicate/invalid input, source preservation, computed-effect and queued catalog tests; JS operation routing; Playwright empty-project creation, reload, concept handoff, four language modes, touch, axe and literal labels |
 | Background model operations | Rust queue/project/conflict/cancellation tests; CLI/MCP polling transport tests; JS routing/polling tests; Playwright cached-model, cancellation and touch/accessibility checks |
