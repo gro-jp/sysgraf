@@ -2,6 +2,11 @@
 
 Versions are sequential release numbers, not semantic-version compatibility promises. Each entry describes what users can do differently and what still needs work.
 
+## v0.0.48 — 2026-12-12
+
+- Batch field edits reuse parsed source for unchanged modules, avoiding a full-project reparse for every field. Changed modules are reparsed before later edits so inserted bilingual labels and shifted source positions remain correct.
+- The reuse lasts only for one request and is released before final validation. Complete KCL/schema validation, ambiguity checks, revision conflicts and source preservation remain required; this does not establish a large-project latency guarantee.
+
 ## v0.0.47 — 2026-12-12
 
 - Edit a bounded context’s English and Japanese names from the context navigation, review the exact KCL changes, and save without changing IDs or references. Additional authored translations and unrelated source remain intact.
