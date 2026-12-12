@@ -179,6 +179,8 @@ pub(crate) const TOOLS: &[&str] = &[
     "model_edits_preview",
     "model_edits_save",
     "scope_preview",
+    "context_create_preview",
+    "context_create_save",
     "concept_create_preview",
     "concept_create_save",
     "relationship_create_preview",

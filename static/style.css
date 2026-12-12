@@ -1796,3 +1796,5 @@ dialog::backdrop {
 .assistant-context-evidence summary { min-height: 44px; padding-block: 12px; cursor: pointer; }
 
 .cache-warning {margin:8px 16px;padding:12px 16px;border:1px solid #c4aa70;border-radius:8px;background:#fff7df;color:#594318;line-height:1.5;overflow-wrap:anywhere;}
+
+.nav-item.create-context { min-height: 44px; }

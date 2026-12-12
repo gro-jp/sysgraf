@@ -24,3 +24,8 @@ test('concept creation runs through the model operation queue with exact argumen
   const body={revision:'r',id:'new',node:{kind:'command'},file:'new.k',links:{}};
   for(const phase of ['preview','save'])assert.deepEqual(operationFor(`/api/concepts/create/${phase}`,body),{tool:`concept_create_${phase}`,arguments:body});
 });
+
+test('context creation uses cancellable project operations',()=>{
+ const body={revision:'base',id:'billing',file:'contexts.k',name:{en:'Billing',ja:'請求'}};
+ for(const phase of ['preview','save'])assert.deepEqual(operationFor(`/api/contexts/create/${phase}`,body),{tool:`context_create_${phase}`,arguments:body});
+});

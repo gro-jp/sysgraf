@@ -7,6 +7,7 @@ export function operationFor(path, body) {
     '/api/changes/preview':'model_changes_preview','/api/changes/save':'model_changes_save',
     '/api/edits/preview':'model_edits_preview','/api/edits/save':'model_edits_save',
     '/api/scope':'scope_preview',
+    '/api/contexts/create/preview':'context_create_preview','/api/contexts/create/save':'context_create_save',
     '/api/concepts/create/preview':'concept_create_preview','/api/concepts/create/save':'concept_create_save',
   };
   let tool=simple[path];

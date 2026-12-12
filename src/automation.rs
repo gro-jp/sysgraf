@@ -19,6 +19,7 @@ pub const ACTIONS: &[&str] = &[
     "details_close",
     "behavior_open",
     "behavior_close",
+    "context_create_open",
     "concept_create_open",
     "card_edit_open",
     "relationship_edit_open",
@@ -199,6 +200,18 @@ pub fn catalog() -> Vec<Value> {
             "Edit authored KCL fields by model path. Preview returns validated source changes; save rechecks revision and publishes atomically with backup. Ambiguous or computed ownership is rejected.",
             json!({"revision":string,"edits":{"type":"array","minItems":1,"maxItems":256,"items":{"type":"object","properties":{"path":{"type":"array","minItems":1,"items":{"type":"string"}},"value":{}},"required":["path","value"],"additionalProperties":false}}}),
             vec!["revision", "edits"],
+            read,
+        );
+    }
+    for (name, read) in [
+        ("context_create_preview", true),
+        ("context_create_save", false),
+    ] {
+        add(
+            name,
+            "Create one bounded context in a literal KCL module. Preview returns validated source without publishing; save checks revision, preserves unrelated model semantics and backs up source.",
+            json!({"revision":string,"id":string,"file":string,"name":{"type":"object","required":["en"],"additionalProperties":{"type":"string"}}}),
+            vec!["revision", "id", "file", "name"],
             read,
         );
     }
@@ -630,6 +643,10 @@ pub fn catalog() -> Vec<Value> {
             "transition_edit_open" => (
                 "Open a scenario transition editor. Scenario ID in id, transition ID in value. Endpoint options are occurrence IDs; use shared card_edit tools for the form.",
                 vec!["id", "value"],
+            ),
+            "context_create_open" => (
+                "Open bounded-context creation. Shared card_edit tools enter bilingual names, review source and save; works in empty projects.",
+                vec![],
             ),
             "concept_create_open" => (
                 "Open the concept creation form in the current context. Shared card_edit tools inspect fields, choose DDD type and event subscription, review and save.",
@@ -1176,6 +1193,21 @@ pub(crate) fn dispatch<'a>(
                 serde_json::to_value(persist(app, serde_json::from_value(args).map_err(io)?).await?)
                     .map_err(io)
             }
+            "context_create_preview" => Ok(context_actions::create_preview(
+                State(app.clone()),
+                Json(serde_json::from_value(args).map_err(io)?),
+            )
+            .await?
+            .0),
+            "context_create_save" => serde_json::to_value(
+                context_actions::create_save(
+                    State(app.clone()),
+                    Json(serde_json::from_value(args).map_err(io)?),
+                )
+                .await?
+                .0,
+            )
+            .map_err(io),
             "concept_create_preview" => Ok(concept_actions::create_preview(
                 State(app.clone()),
                 Json(serde_json::from_value(args).map_err(io)?),
