@@ -2,6 +2,11 @@
 
 Versions are sequential release numbers, not semantic-version compatibility promises. Each entry describes what users can do differently and what still needs work.
 
+## v0.0.56 — 2026-12-13
+
+- Regression checks now exercise occurrence-removal review, combined draft preview, decision review, generation selection/closing, specification input selection and specification pagination through CLI, both MCP protocol paths, native WebMCP and fallback. They verify actual dialog state, selection, keyboard focus and saved-model preservation.
+- These checks use synthetic assistant and generator-runtime fixtures. They do not establish real-provider/compiler behavior or complete coverage of every automation tool; application behavior is unchanged.
+
 ## v0.0.55 — 2026-12-13
 
 - Create screen sketches and independent occurrence overrides from the inspector. Add, remove, change type and reorder text, field and action illustrations with keyboard/touch controls and bilingual editing.
