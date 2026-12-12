@@ -61,7 +61,7 @@ Scoped proposals accept an optional `engine`. If omitted, the last recorded disc
 
 A new contextual discussion infers scope from the displayed authored scenario/use case, selected concept, bounded context, then project. Existing discussions restore their recorded scope. Navigation displays a mismatch notice; starting a discussion about the current view is explicit. The scope manifest remains the authority for included/editable/read-only/omitted source and conservative project fallbacks. Engine selection never grants wider editing permission.
 
-The same preferences and engine controls are in the shared CLI/MCP/WebMCP catalog. See ADR 0031 for rationale.
+The same preferences and engine controls are in the shared CLI/MCP/WebMCP catalog. The project-entry screen supports `browser_preferences_open` and `browser_preferences_close` before a project is selected, using the same lazy controller as its Preferences button. Opening or closing the dialog does not change the preferred engine. See ADR 0031 for rationale.
 
 ## Assistant proposal protocol
 

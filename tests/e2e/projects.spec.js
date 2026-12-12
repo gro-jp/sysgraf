@@ -192,3 +192,46 @@ test('failed interview retries with its diagnostic and preserves answers across 
   expect(saved.model.description).toEqual(original.model.description);
   expect(saved.model.contexts.tasks.en).toBe('Tasks');
 });
+
+test('project entry preferences support browser automation before opening a project',async({page,request})=>{
+  await page.goto('/');
+  await page.waitForFunction(()=>Boolean(window.sysgraf));
+  const before=await (await request.get('/api/preferences')).json();
+  for(const locale of ['en','ja','en-ja','ja-en']) {
+    await page.evaluate(value=>window.sysgraf.call('browser_locale',{value}),locale);
+    await page.evaluate(()=>window.sysgraf.call('browser_preferences_open'));
+    await expect(page.locator('#preferences-dialog')).toBeVisible();
+    await expect(page.locator('#preferred-engine')).toHaveValue(before.engine);
+    await expect(page.locator('#preferred-engine')).toBeFocused();
+    const client=await page.evaluate(()=>window.sysgraf.client);
+    const response=await request.post('/api/tools/call',{data:{name:'browser_preferences_close',arguments:{client}}});
+    expect(response.ok(),await response.text()).toBe(true);
+    await expect(page.locator('#preferences-dialog')).not.toBeVisible();
+  }
+  // Manual and automated opens share one initialized preference controller.
+  await page.locator('#open-preferences').click();
+  await expect(page.locator('#preferred-engine')).toHaveValue(before.engine);
+  await page.evaluate(()=>window.sysgraf.call('browser_preferences_close'));
+  expect(await (await request.get('/api/preferences')).json()).toEqual(before);
+  await expect(page).toHaveURL(/\/$/);
+});
+
+test('native WebMCP opens project-entry preferences without a selected project',async({baseURL})=>{
+  const {chromium}=await import('@playwright/test');
+  const browser=await chromium.launch({args:['--enable-features=WebMCP,WebMCPTesting']});
+  try {
+    const page=await browser.newPage();await page.goto(baseURL+'/');
+    await expect.poll(()=>page.evaluate(()=>window.sysgraf?.native)).toBe(true);
+    for(const name of ['browser_preferences_open','browser_preferences_close']) {
+      const result=await page.evaluate(async name=>{
+        const native=document.modelContext||navigator.modelContext;
+        const tool=(await native.getTools()).find(tool=>tool.name===name);
+        return native.executeTool(tool,{});
+      },name);
+      expect(JSON.parse(result).isError).not.toBe(true);
+      if(name.endsWith('_open'))await expect(page.locator('#preferences-dialog')).toBeVisible();
+      else await expect(page.locator('#preferences-dialog')).not.toBeVisible();
+    }
+    await expect(page).toHaveURL(/\/$/);
+  } finally {await browser.close();}
+});
