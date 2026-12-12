@@ -2,6 +2,10 @@
 
 Versions are sequential release numbers, not semantic-version compatibility promises. Each entry describes what users can do differently and what still needs work.
 
+## v0.0.49 — 2026-12-12
+
+- Browser agents can open and close Preferences from the project-entry screen before opening a project. The commands use the same dialog as the manual button, support all four language modes, and leave the saved assistant preference unchanged.
+
 ## v0.0.48 — 2026-12-12
 
 - Batch field edits reuse parsed source for unchanged modules, avoiding a full-project reparse for every field. Changed modules are reparsed before later edits so inserted bilingual labels and shifted source positions remain correct.

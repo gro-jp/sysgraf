@@ -41,6 +41,12 @@ async function control(args){
     if(!['en','ja','en-ja','ja-en'].includes(args.value))throw new Error(t('invalid_arguments'));
     setLocale(args.value);render();return viewState();
   }
+  if(args.action==='preferences_open'){
+    await(await ensurePreferences()).open();return viewState();
+  }
+  if(args.action==='preferences_close'){
+    $('#preferences-dialog').close();return viewState();
+  }
   if(args.action==='project_open'){
     const data=await api('/api/projects');
     if(!data.projects.some(project=>project.id===args.value))throw new Error(t('project_not_found'));
@@ -50,10 +56,10 @@ async function control(args){
 }
 import('./automation.js').then(module=>module.connect({control,viewState,api,apiPath:path=>path,setSnapshot:()=>{},toast:message=>{$('#project-status').textContent=message;},t,onResult:async name=>{if(name==='project_create')await load();}})).catch(()=>{});
 
+function ensurePreferences(){
+  preferencesReady??=import('./assistant-engines.js').then(module=>preferences=module.create({t,toast:message=>{$('#project-error').textContent=message;},api}));
+  return preferencesReady;
+}
 $('#open-preferences').addEventListener('click',async()=>{
-  preferencesReady??=import('./assistant-engines.js').then(module=>preferences=module.create({t,toast:message=>{$('#project-error').textContent=message;},api:async(path,body)=>{
-    const response=await fetch(path,{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});
-    const result=await response.json();if(!response.ok)throw new Error(t(result.error));return result;
-  }}));
-  try{await(await preferencesReady).open();}catch(error){$('#project-error').textContent=error.message;}
+  try{await(await ensurePreferences()).open();}catch(error){$('#project-error').textContent=error.message;}
 });
