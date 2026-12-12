@@ -49,7 +49,7 @@ All application JavaScript is vanilla ES modules, loaded dynamically where usefu
 
 Choose English, Japanese, English → Japanese, or Japanese → English. Bilingual cards place both languages side by side while the first language controls interface labels.
 
-Choose **Add context** to create a bounded context, including in an empty project. Enter bilingual names, review the KCL, then save. Choose **Add concept** to create a card in that context. The form follows the current intent and accepts both languages. Event handlers include an event subscription before validation. Review the KCL, then save.
+Choose **Add context** to create a bounded context, including in an empty project. Enter bilingual names, review the KCL, then save. Select a context and choose **Edit context** to change its names while preserving references. Choose **Add concept** to create a card in that context. The form follows the current intent and accepts both languages. Event handlers include an event subscription before validation. Review the KCL, then save.
 
 ![Create a bilingual bounded context with source review](docs/screenshots/context-authoring.png)
 

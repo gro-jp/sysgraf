@@ -226,6 +226,10 @@ export function render() {
   );
   const addContext=navButton(t('add_context'),false,async()=>{modelEditor=await import('./model-editor.js');modelEditor.open({state,api,setSnapshot,toast,selectContext:selectCreatedContext},'','context_create');},'', '+');
   addContext.id='add-context';addContext.classList.add('create-context');addContext.removeAttribute('aria-pressed');addContext.querySelector('.nav-symbol').setAttribute('aria-hidden','true');contexts.append(addContext);
+  if(Object.hasOwn(state.model.contexts,state.context)){
+    const editContext=navButton(t('edit_context'),false,async()=>{modelEditor=await import('./model-editor.js');modelEditor.open({state,api,setSnapshot,toast},state.context,'context');},'', '✎');
+    editContext.id='edit-context';editContext.classList.add('create-context');editContext.removeAttribute('aria-pressed');editContext.querySelector('.nav-symbol').setAttribute('aria-hidden','true');contexts.append(editContext);
+  }
   for (const [id, name] of Object.entries(state.model.contexts))
     contexts.append(
       navButton(
@@ -858,7 +862,8 @@ export async function control(args) {
   const {action,value,file=state.file}=args;
   const requireValue=(condition)=>{if(!condition)throw new Error(t('invalid_arguments'));};
   const saveDrafts=()=>storageSet('sysgraf.drafts',state.drafts);
-  if(action.startsWith('card_edit_')||['context_create_open','concept_create_open','relationship_edit_open','relationship_create_open','relationship_remove_open','step_edit_open','transition_edit_open','step_create_open','step_remove_open','transition_create_open','transition_remove_open'].includes(action)) {
+  if(action.startsWith('card_edit_')||['context_create_open','context_edit_open','concept_create_open','relationship_edit_open','relationship_create_open','relationship_remove_open','step_edit_open','transition_edit_open','step_create_open','step_remove_open','transition_create_open','transition_remove_open'].includes(action)) {
+    if(action==='context_edit_open'){requireValue(Object.hasOwn(state.snapshot.model.contexts,value));changeContext(value);}
     if(action==='card_edit_open'){
       requireValue(Object.hasOwn(state.snapshot.model.nodes,value));select(value);
     }

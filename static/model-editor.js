@@ -159,6 +159,7 @@ export function open(context,id,targetKind='node',scope='') {
   const creating=creates(targetKind),scenarioType=scenarioKind(targetKind),scenario=model.scenarios?.[scope];
   let node;
   if(targetKind==='context_create')node={name:{en:'',ja:''}};
+  else if(targetKind==='context')node=Object.hasOwn(model.contexts,id)?{name:model.contexts[id]}:null;
   else if(targetKind==='node_create'){
     const focusedIntent=model.nodes[ctx.state.intent]?.kind==='intent'?model.nodes[ctx.state.intent]:null;
     const context=focusedIntent?.context??(Object.hasOwn(model.contexts,ctx.state.context)?ctx.state.context:Object.keys(model.contexts)[0]);
@@ -178,6 +179,7 @@ export function open(context,id,targetKind='node',scope='') {
     $('#model-edit-dialog').addEventListener('close',()=>{
       if($('#model-edit-dialog').open)return;
       if(kind==='context_create'){$('#add-context')?.focus();return;}
+      if(kind==='context'){$('#edit-context')?.focus();return;}
       if(kind==='node_create'){$('#add-concept')?.focus();return;}
       if(['link_create','link_remove'].includes(kind)){
         const remove=[...document.querySelectorAll('[data-remove-link]')].find(button=>button.dataset.removeLink===nodeId);
@@ -200,7 +202,7 @@ export function open(context,id,targetKind='node',scope='') {
   const values=$('#model-edit-values'),properties=$('#model-edit-properties');
   values.replaceChildren();properties.replaceChildren();
   const languages=locale.startsWith('ja')?['ja','en']:['en','ja'];
-  $('#model-edit-title').dataset.i18n={context_create:'add_context',node_create:'add_concept',link_create:'add_relationship',link_remove:'remove_relationship',step:'edit_step',step_create:'add_step',step_remove:'remove_step',transition:'edit_transition',transition_create:'add_transition',transition_remove:'remove_transition',link:'edit_relationship'}[kind]??'edit_card';
+  $('#model-edit-title').dataset.i18n={context:'edit_context',context_create:'add_context',node_create:'add_concept',link_create:'add_relationship',link_remove:'remove_relationship',step:'edit_step',step_create:'add_step',step_remove:'remove_step',transition:'edit_transition',transition_create:'add_transition',transition_remove:'remove_transition',link:'edit_relationship'}[kind]??'edit_card';
   $('#model-edit-save').dataset.i18n={context_create:'create_context',node_create:'create_concept',link_create:'create_relationship',link_remove:'remove_relationship',step_create:'add_step',step_remove:'remove_step',transition_create:'add_transition',transition_remove:'remove_transition'}[kind]??'save_model_edits';
   $('#model-edit-validate').dataset.i18n=removes(kind)?'review_removal':'validate_model_edits';
   $('#model-edit-fields .property-add').hidden=kind!=='node';
@@ -223,12 +225,12 @@ export function open(context,id,targetKind='node',scope='') {
     const options=scenarioKind(kind)==='transition'?Object.entries(base.model.scenarios[scope].steps).map(([id,step])=>[id,`${step.order} · ${label(base.model.nodes[step.node].name)} · ${id}`]):Object.entries(base.model.nodes).map(([id,node])=>[id,`${label(node.name)} · ${id}`]);
     for(const key of ['from','to'])field(values,creates(kind)?[key]:kind==='transition'?['scenarios',scope,'transitions',id,key]:['links',id,key],t(`${key}_${scenarioKind(kind)==='transition'?'occurrence':'element'}`),node[key],false,null,options);
   }
-  for(const key of kind==='context_create'?['name']:removes(kind)?[]:scenarioKind(kind)==='step'?['description']:['link','link_create','transition','transition_create'].includes(kind)?['label']:['name','description']){
+  for(const key of ['context','context_create'].includes(kind)?['name']:removes(kind)?[]:scenarioKind(kind)==='step'?['description']:['link','link_create','transition','transition_create'].includes(kind)?['label']:['name','description']){
     const group=document.createElement('div');group.className='model-edit-languages';values.append(group);
     for(const lang of languages){
       const column=document.createElement('div');column.dataset.lang=lang;group.append(column);
-      field(column,creates(kind)?[key,lang]:['step','transition'].includes(kind)?['scenarios',scope,kind==='step'?'steps':'transitions',id,key,lang]:[kind==='link'?'links':'nodes',id,key,lang],`${t(key==='label'?'relationship_label':key)} · ${lang==='en'?'English':'日本語'}`,node[key]?.[lang],key==='description',lang);
-      if(kind==='context_create'&&lang==='en')fields.at(-1).input.required=true;
+      field(column,creates(kind)?[key,lang]:kind==='context'?['contexts',id,lang]:['step','transition'].includes(kind)?['scenarios',scope,kind==='step'?'steps':'transitions',id,key,lang]:[kind==='link'?'links':'nodes',id,key,lang],`${t(key==='label'?'relationship_label':key)} · ${lang==='en'?'English':'日本語'}`,node[key]?.[lang],key==='description',lang);
+      if(['context','context_create'].includes(kind)&&lang==='en')fields.at(-1).input.required=true;
     }
   }
   if(kind==='context_create'){
@@ -276,7 +278,7 @@ export function formState() {
 export async function control(context,action,args) {
   if(action==='card_edit_state')return formState();
   if(busy)throw new Error(t('working'));
-  const openKinds={context_create_open:'context_create',concept_create_open:'node_create',card_edit_open:'node',relationship_edit_open:'link',relationship_create_open:'link_create',relationship_remove_open:'link_remove',step_edit_open:'step',transition_edit_open:'transition',step_create_open:'step_create',step_remove_open:'step_remove',transition_create_open:'transition_create',transition_remove_open:'transition_remove'};
+  const openKinds={context_edit_open:'context',context_create_open:'context_create',concept_create_open:'node_create',card_edit_open:'node',relationship_edit_open:'link',relationship_create_open:'link_create',relationship_remove_open:'link_remove',step_edit_open:'step',transition_edit_open:'transition',step_create_open:'step_create',step_remove_open:'step_remove',transition_create_open:'transition_create',transition_remove_open:'transition_remove'};
   if(Object.hasOwn(openKinds,action)){
     ctx=context;const reason=blocked();if(reason)throw new Error(t(reason));
     const kind=openKinds[action];open(context,args.value,kind,scenarioKind(kind)?args.id:'');return formState();
@@ -338,7 +340,7 @@ export function localize() {
   for(const field of fields){
     if(field.labelKey)field.label.textContent=t(field.labelKey);
     if(field.input.lang){
-      const lang=field.input.lang;const key=field.path.at(-2);field.label.textContent=`${t(field.sketchLabel??(key==='label'?'relationship_label':key))} · ${lang==='en'?'English':'日本語'}`;
+      const lang=field.input.lang;const key=kind==='context'?'name':field.path.at(-2);field.label.textContent=`${t(field.sketchLabel??(key==='label'?'relationship_label':key))} · ${lang==='en'?'English':'日本語'}`;
     }
   }
   for(const field of fields.filter(field=>field.options)){

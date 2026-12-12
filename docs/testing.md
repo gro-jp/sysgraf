@@ -20,6 +20,7 @@ Write and run a failing test, implement the behavior, then refactor with checks 
 
 | Concern | Automated evidence |
 |---|---|
+| Bounded-context name editing | Rust native preview/save preserves IDs, references, comments and other translations; stale-save rejection; Playwright source review/reload, four language modes, touch, axe, focus return and literal labels |
 | Bounded-context creation | Rust preview/save, stale revision, duplicate/invalid input, source preservation, computed-effect and queued catalog tests; JS operation routing; Playwright empty-project creation, reload, concept handoff, four language modes, touch, axe and literal labels |
 | Background model operations | Rust queue/project/conflict/cancellation tests; CLI/MCP polling transport tests; JS routing/polling tests; Playwright cached-model, cancellation and touch/accessibility checks |
 | Assistant preferences, stale updates, per-session routing, immutable turn attribution, CLI envelopes and bounded subprocesses | Rust unit/API/subprocess tests; optional installed-CLI check |
