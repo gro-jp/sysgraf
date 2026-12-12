@@ -29,3 +29,10 @@ test('context creation uses cancellable project operations',()=>{
  const body={revision:'base',id:'billing',file:'contexts.k',name:{en:'Billing',ja:'請求'}};
  for(const phase of ['preview','save'])assert.deepEqual(operationFor(`/api/contexts/create/${phase}`,body),{tool:`context_create_${phase}`,arguments:body});
 });
+
+test('concept removal queues the captured revision and ID without introducing cascades',()=>{
+ const body={revision:'reviewed',id:'unused'};
+ for(const phase of ['preview','save'])assert.deepEqual(operationFor(`/api/concepts/remove/${phase}`,body),{tool:`concept_remove_${phase}`,arguments:body});
+ assert.equal(operationFor('/api/concepts/remove/save'),null);
+ assert.equal(operationFor('/api/concepts/remove/all',body),null);
+});

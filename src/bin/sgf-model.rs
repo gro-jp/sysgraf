@@ -19,6 +19,9 @@ fn run() -> Result<(), String> {
     } else if mode.as_deref() == Some("--context-candidate") {
         let request = serde_json::from_slice(&input).map_err(|e| e.to_string())?;
         sysgraf::context_edits::candidate(request)?
+    } else if mode.as_deref() == Some("--concept-remove-candidate") {
+        let request = serde_json::from_slice(&input).map_err(|e| e.to_string())?;
+        sysgraf::concept_removal::candidate(request)?
     } else if mode.as_deref() == Some("--concept-candidate") {
         let request = serde_json::from_slice(&input).map_err(|e| e.to_string())?;
         sysgraf::concept_edits::candidate(request)?

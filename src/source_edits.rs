@@ -427,7 +427,7 @@ pub(crate) fn remove(
 ) -> Result<BTreeMap<String, String>, String> {
     if !matches!(
         path,
-        ["links", _] | ["scenarios", _, "steps" | "transitions", _]
+        ["nodes" | "links", _] | ["scenarios", _, "steps" | "transitions", _]
     ) {
         return Err("edit_target".into());
     }

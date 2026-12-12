@@ -2,6 +2,12 @@
 
 Versions are sequential release numbers, not semantic-version compatibility promises. Each entry describes what users can do differently and what still needs work.
 
+## v0.0.62 — 2026-12-13
+
+- Remove unused concepts through an accessible, bilingual source-review dialog or CLI/MCP/WebMCP. Cancellation preserves the model; saves retain history and reject stale revisions.
+- See which relationships, concepts, scenarios or behavior cases still reference a concept. Referenced or ambiguously authored concepts require reference edits or coordinated source changes; removal never silently cascades.
+- Native/facade removal refreshes all model views and recovers selection and keyboard focus.
+
 ## v0.0.61 — 2026-12-13
 
 - Read-only automation polling no longer covers the model with notifications. Successful external actions receive a localized acknowledgement without raw tool names, including in Japanese views.

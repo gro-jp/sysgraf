@@ -130,6 +130,8 @@ export function setSnapshot(snapshot, { sourceReady = true } = {}) {
   if(!state.snapshot && Object.hasOwn(snapshot.model.scenarios||{},state.scenario)){state.context="all";state.intent=snapshot.model.scenarios[state.scenario].intent;}
   state.snapshot = snapshot;
   state.model = snapshot.model;
+  if(state.selected&&!Object.hasOwn(snapshot.model.nodes,state.selected))state.selected=null;
+  if(state.intent&&!Object.hasOwn(snapshot.model.nodes,state.intent))state.intent="";
   if(state.context !== 'all' && !Object.hasOwn(snapshot.model.contexts,state.context))state.context='all';
   if(!Object.hasOwn({...snapshot.files,...state.drafts},state.file))state.file=Object.keys(snapshot.files).find(file=>file!=='schema.k')||'workspace.k';
   state.proposal = null;
@@ -520,6 +522,8 @@ function renderDetails() {
     modelEditor.open({state,api,setSnapshot,toast},state.selected);
   });
   body.append(editCard);
+  const removeCard=element('button','',t('remove_concept'));removeCard.type='button';removeCard.id='remove-concept';removeCard.disabled=state.offline;
+  removeCard.addEventListener('click',async()=>{modelEditor=await import('./model-editor.js');modelEditor.open({state,api,setSnapshot,toast},state.selected,'node_remove');});body.append(removeCard);
   const actions = element("div", "detail-section"),
     file = graphModule.moduleForNode(state.selected, state.snapshot.files);
   if (file) {
@@ -861,9 +865,9 @@ export async function control(args) {
   const {action,value,file=state.file}=args;
   const requireValue=(condition)=>{if(!condition)throw new Error(t('invalid_arguments'));};
   const saveDrafts=()=>storageSet('sysgraf.drafts',state.drafts);
-  if(action.startsWith('card_edit_')||['context_create_open','context_edit_open','concept_create_open','relationship_edit_open','relationship_create_open','relationship_remove_open','step_edit_open','transition_edit_open','step_create_open','step_remove_open','transition_create_open','transition_remove_open'].includes(action)) {
+  if(action.startsWith('card_edit_')||['context_create_open','context_edit_open','concept_create_open','concept_remove_open','relationship_edit_open','relationship_create_open','relationship_remove_open','step_edit_open','transition_edit_open','step_create_open','step_remove_open','transition_create_open','transition_remove_open'].includes(action)) {
     if(action==='context_edit_open'){requireValue(Object.hasOwn(state.snapshot.model.contexts,value));changeContext(value);}
-    if(action==='card_edit_open'){
+    if(['card_edit_open','concept_remove_open'].includes(action)){
       requireValue(Object.hasOwn(state.snapshot.model.nodes,value));select(value);
     }
     if(action==='relationship_create_open'){requireValue(Object.hasOwn(state.snapshot.model.nodes,value));select(value);}
