@@ -35,6 +35,7 @@ pub const ACTIONS: &[&str] = &[
     "card_edit_state",
     "card_edit_set",
     "card_edit_property",
+    "card_edit_sketch",
     "card_edit_validate",
     "card_edit_save",
     "card_edit_close",
@@ -676,12 +677,16 @@ pub fn catalog() -> Vec<Value> {
                 vec!["value"],
             ),
             "card_edit_state" => (
-                "Read the open card form, field IDs, model paths, values and validation status.",
+                "Read the open card form, field IDs, model paths, values and validation status. The sketch object includes its draft value and stable element IDs for structure actions.",
                 vec![],
             ),
             "card_edit_set" => (
                 "Set field id from card_edit_state to string value; invalidates the reviewed candidate.",
                 vec!["id", "value"],
+            ),
+            "card_edit_sketch" => (
+                "Change the open screen sketch: value is create, add, remove, up or down. For add, id is an optional new element ID; remove/up/down require the existing element id. Changes require card_edit_validate and card_edit_save. Creating an occurrence override copies its inherited sketch.",
+                vec!["value"],
             ),
             "card_edit_property" => (
                 "Add a new property with key in id and string value to the open card form.",

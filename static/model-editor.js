@@ -1,7 +1,9 @@
 import {t,translate,locale,label} from './i18n.js';
+import {changeSketch} from './sketch-edit.js';
 import {conceptPosition} from './concept-position.js';
 const $=selector=>document.querySelector(selector);
 let ctx,base,nodeId,scenarioId='',kind='node',fields=[],candidate=null,busy=false,initialized=false;
+let sketchDraft=null,fieldSequence=0;
 const scenarioKind=value=>value.startsWith('step')?'step':value.startsWith('transition')?'transition':null;
 const creates=value=>['context_create','node_create','link_create','step_create','transition_create'].includes(value);
 const removes=value=>['link_remove','step_remove','transition_remove'].includes(value);
@@ -55,7 +57,7 @@ function invalidate() {
 function field(parent,path,title,value,multiline=false,lang=null,options=null) {
   const label=document.createElement('label');
   const input=document.createElement(options?'select':multiline?'textarea':'input');
-  input.id=`model-field-${fields.length}`;
+  input.id=`model-field-${fieldSequence++}`;
   if(options)for(const [id,name] of options){const option=document.createElement('option');option.value=id;option.textContent=name;input.append(option);}
   input.value=value??'';
   if(lang)input.lang=lang;
@@ -64,27 +66,62 @@ function field(parent,path,title,value,multiline=false,lang=null,options=null) {
   parent.append(label,input);
   fields.push({path,input,label,original:value,options});
 }
-function sketchFields(parent,sketch,path,languages) {
-  const section=document.createElement('section');section.className='sketch-edit-section';
-  const title=document.createElement('h3');title.dataset.i18n='ui_sketch';title.textContent=t('ui_sketch');section.append(title);
-  const help=document.createElement('p');help.dataset.i18n=kind==='step'?'sketch_edit_occurrence':'sketch_edit_shared';help.textContent=t(help.dataset.i18n);section.append(help);
+function readSketch() {
+  if(!sketchDraft?.current)return null;
+  const value=structuredClone(sketchDraft.current);
+  for(const field of fields.filter(field=>field.sketch)){
+    const path=field.path.slice(sketchDraft.path.length);let target=value;
+    for(const key of path.slice(0,-1))target=target[key]??=(key==='elements'?[]:{});
+    target[path.at(-1)]=field.input.value;
+  }
+  return value;
+}
+function sketchChange(action,id) {
+  if(!sketchDraft||busy)throw new Error(t('invalid_arguments'));
+  if(action==='create'){
+    if(sketchDraft.current)throw new Error(t('invalid_arguments'));
+    sketchDraft.current=structuredClone(sketchDraft.inherited??{title:sketchDraft.title,elements:[]});
+  }else{
+    if(!sketchDraft.current)throw new Error(t('invalid_arguments'));
+    try{sketchDraft.current=changeSketch(readSketch(),action,id??`element_${crypto.randomUUID().replaceAll('-','')}`);}
+    catch(error){throw new Error(t(error.message));}
+  }
+  sketchDraft.structural=true;invalidate();renderSketch();localize();
+  const target=action==='add'?sketchDraft.host.querySelector('fieldset:last-of-type select'):sketchDraft.host.querySelector('button:not(:disabled)');
+  target?.focus();
+}
+function renderSketch() {
+  const {host,path,current:sketch}=sketchDraft;
+  fields=fields.filter(field=>!field.sketch);host.replaceChildren();
+  const title=document.createElement('h3');title.dataset.i18n='ui_sketch';title.textContent=t('ui_sketch');host.append(title);
+  const help=document.createElement('p');help.dataset.i18n=kind==='step'?'sketch_edit_occurrence':'sketch_edit_shared';help.textContent=t(help.dataset.i18n);host.append(help);
+  function button(parent,key,action,id,disabled=false){
+    const control=document.createElement('button');control.type='button';control.dataset.i18n=key;control.textContent=t(key);control.disabled=disabled;
+    control.addEventListener('click',()=>{try{sketchChange(action,id);}catch(error){status(error.message);}});parent.append(control);
+  }
+  if(!sketch){button(host,'sketch_create','create');return;}
   function bilingual(parent,path,key,value) {
     const group=document.createElement('div');group.className='model-edit-languages';parent.append(group);
-    for(const lang of languages){
+    for(const lang of (locale.startsWith('ja')?['ja','en']:['en','ja'])){
       const column=document.createElement('div');column.dataset.lang=lang;group.append(column);
       field(column,[...path,lang],`${t(key)} · ${lang==='en'?'English':'日本語'}`,value?.[lang],true,lang);
-      fields.at(-1).sketchLabel=key;fields.at(-1).input.rows=2;
+      Object.assign(fields.at(-1),{sketch:true,sketchLabel:key});fields.at(-1).input.rows=2;
     }
   }
-  bilingual(section,[...path,'title'],'sketch_title',sketch.title);
+  bilingual(host,[...path,'title'],'sketch_title',sketch.title);
   for(const [index,item] of sketch.elements.entries()){
     const group=document.createElement('fieldset');group.className='sketch-edit-element';
-    const legend=document.createElement('legend');legend.textContent=`${index+1} · ${item.id}`;group.append(legend);section.append(group);
+    const legend=document.createElement('legend');legend.dataset.sketchIndex=String(index+1);legend.textContent=t('sketch_element_number',{n:index+1});group.append(legend);host.append(group);
     const itemPath=[...path,'elements',String(index)];
+    field(group,[...itemPath,'kind'],t('sketch_element_kind'),item.kind,false,null,['text','field','action'].map(id=>[id,t('sketch_kind_'+id)]));
+    Object.assign(fields.at(-1),{sketch:true,sketchOption:true});
     bilingual(group,[...itemPath,'label'],'sketch_label',item.label);
     bilingual(group,[...itemPath,'value'],'sketch_value',item.value);
+    const controls=document.createElement('div');controls.className='sketch-edit-actions';group.append(controls);
+    button(controls,'sketch_move_up','up',item.id,index===0);button(controls,'sketch_move_down','down',item.id,index===sketch.elements.length-1);button(controls,'sketch_remove_element','remove',item.id);
   }
-  parent.append(section);
+  button(host,'sketch_add_element','add',undefined,sketch.elements.length>=32);
+  const limit=document.createElement('p');limit.dataset.i18n='sketch_structure_help';limit.textContent=t('sketch_structure_help');host.append(limit);
 }
 function setBusy(value) {
   busy=value;
@@ -94,8 +131,10 @@ function setBusy(value) {
 }
 function status(message) {$('#model-edit-status').textContent=message;}
 function edits() {
-  return fields.filter(({input,original,created})=>created||input.value!==String(original??''))
+  const result=fields.filter(field=>!(field.sketch&&sketchDraft?.structural)).filter(({input,original,created})=>created||input.value!==String(original??''))
     .map(({path,input})=>({path,value:input.type==='number'?Number(input.value):input.value}));
+  if(sketchDraft?.structural)result.push({path:sketchDraft.path,value:readSketch()});
+  return result;
 }
 function relationshipInput() {
   if(kind==='link_remove')return {id:nodeId};
@@ -172,7 +211,7 @@ export function open(context,id,targetKind='node',scope='') {
   else if(scenarioType)node=scenario?.[scenarioType==='step'?'steps':'transitions'][id];
   else node=model[['link','link_remove'].includes(targetKind)?'links':'nodes'][id];
   if(!node)return;
-  kind=targetKind;scenarioId=scope;
+  kind=targetKind;scenarioId=scope;sketchDraft=null;fieldSequence=0;
   base=ctx.state.snapshot;nodeId=creating?`${targetKind==='context_create'?'context':targetKind==='node_create'?'concept':scenarioType??'link'}_${crypto.randomUUID().replaceAll('-','')}`:id;fields=[];
   if(!initialized){
     initialized=true;
@@ -264,7 +303,11 @@ export function open(context,id,targetKind='node',scope='') {
     const summary=document.createElement('p');summary.id='relationship-remove-summary';
     const help=document.createElement('p');help.dataset.i18n='relationship_remove_help';help.textContent=t('relationship_remove_help');values.append(summary,help);
   }
-  if(node.sketch&&['node','step'].includes(kind))sketchFields(values,node.sketch,kind==='step'?['scenarios',scope,'steps',id,'sketch']:['nodes',id,'sketch'],languages);
+  if((kind==='node'&&node.kind==='view')||(kind==='step'&&model.nodes[node.node]?.kind==='view')){
+    const host=document.createElement('section');host.className='sketch-edit-section';values.append(host);
+    const concept=kind==='step'?model.nodes[node.node]:node;
+    sketchDraft={host,path:kind==='step'?['scenarios',scope,'steps',id,'sketch']:['nodes',id,'sketch'],current:node.sketch?structuredClone(node.sketch):null,inherited:kind==='step'?concept.sketch:null,title:concept.name,structural:false};renderSketch();
+  }
   for(const [key,value] of Object.entries(kind==='node'?node.properties||{}:{}))field(properties,['nodes',id,'properties',key],key,value);
   $('#model-edit-key').value='';$('#model-edit-value').value='';
   invalidate();setBusy(false);
@@ -273,6 +316,7 @@ export function open(context,id,targetKind='node',scope='') {
 
 export function formState() {
   return {open:$('#model-edit-dialog').open,node:kind==='node'?nodeId??null:null,target:{kind,id:creates(kind)?(fields.find(field=>field.path.length===1&&field.path[0]==='id')?.input.value??nodeId):nodeId??null,...(scenarioId?{scenario:scenarioId}:{})},revision:base?.revision??null,busy,ready:$('#model-edit-dialog').open&&Boolean(candidate),status:$('#model-edit-status').textContent,
+    sketch:sketchDraft?{path:sketchDraft.path,value:readSketch(),structural:sketchDraft.structural}:null,
     fields:fields.map(({path,input,options})=>({id:input.id,path,value:input.value,...(options?{options:[...input.options].map(option=>({value:option.value,label:option.textContent}))}:{})}))};
 }
 export async function control(context,action,args) {
@@ -291,6 +335,7 @@ export async function control(context,action,args) {
       if(!field||(field.options&&!field.options.some(([id])=>id===args.value)))throw new Error(t('invalid_arguments'));
       field.input.value=args.value;invalidate();break;
     }
+    case 'card_edit_sketch':sketchChange(args.value,args.id);break;
     case 'card_edit_property':{
       if(kind!=='node')throw new Error(t('invalid_arguments'));
       $('#model-edit-key').value=args.id;$('#model-edit-value').value=args.value;
@@ -316,6 +361,7 @@ export async function control(context,action,args) {
 export function localize() {
   if(!$('#model-edit-dialog').open)return;
   translate($('#model-edit-dialog'));
+  for(const legend of document.querySelectorAll('[data-sketch-index]'))legend.textContent=t('sketch_element_number',{n:legend.dataset.sketchIndex});
   if(kind==='link_remove'){
     const link=base.model.links[nodeId];
     $('#relationship-remove-summary').textContent=`${label(base.model.nodes[link.from]?.name)} → ${label(base.model.nodes[link.to]?.name)} · ${label(link.label)}`;
@@ -344,6 +390,7 @@ export function localize() {
     }
   }
   for(const field of fields.filter(field=>field.options)){
+    if(field.sketchOption){field.label.textContent=t('sketch_element_kind');for(const option of field.input.options)option.textContent=t('sketch_kind_'+option.value);continue;}
     if(field.conceptOption){
       field.label.textContent=t(field.labelKey);
       for(const option of field.input.options){

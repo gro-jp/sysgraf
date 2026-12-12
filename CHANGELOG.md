@@ -2,6 +2,12 @@
 
 Versions are sequential release numbers, not semantic-version compatibility promises. Each entry describes what users can do differently and what still needs work.
 
+## v0.0.55 — 2026-12-13
+
+- Create screen sketches and independent occurrence overrides from the inspector. Add, remove, change type and reorder text, field and action illustrations with keyboard/touch controls and bilingual editing.
+- Review and validate source before saving. Shared screens and other occurrences retain their content; an empty override intentionally displays an empty screen. CLI/MCP source edits and browser automation expose the same operations.
+- Structural edits replace the selected sketch value, including any expressions/comments inside it. Removing the optional sketch to restore inheritance still uses source or assistant editing. Sketches remain illustrations, not executable forms.
+
 ## v0.0.54 — 2026-12-13
 
 - Code-generation planning and implementation now receive the original interview decisions and structured behavior cases captured with the reviewed specification, including alternatives, recommendations, actual answers and proposed/accepted status. The evidence also remains available during repairs.

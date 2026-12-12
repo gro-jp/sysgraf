@@ -189,3 +189,7 @@ Language-selector regression tests assert the computed accessible name in all fo
 ## Captured generation evidence
 
 Three prompt regressions first failed when planning/implementation omitted original decision and behavior records. They now check exact alternatives and actual-choice preservation, proposed case status, captured revision, legacy empty collections, raw-source exclusion and explicit context-limit failure for oversized answers. Repair paths compose these same bounded prompts. These checks establish provider-input preservation, not semantic correctness of generated code.
+
+## Sketch structure editing
+
+JS tests exercise immutable ordered edits, stable IDs, bilingual content preservation, invalid moves, duplicate IDs and the 32-element limit. Playwright covers explicit creation, type/label edits, keyboard reordering, candidate invalidation, element removal, inherited-to-independent occurrence overrides, intentional empty overrides, unchanged shared concepts and unrelated flows, safe literal markup, reload, four language modes and mobile axe checks. The new browser test first failed on the missing create control. Its preservation assertion uses the compiled pre-edit snapshot so schema defaults are included. Existing source-edit tests continue to cover validation, ambiguous ownership and revision boundaries. Manual assistive-technology and physical-touch review remain outstanding.
