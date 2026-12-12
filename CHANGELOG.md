@@ -2,6 +2,11 @@
 
 Versions are sequential release numbers, not semantic-version compatibility promises. Each entry describes what users can do differently and what still needs work.
 
+## v0.0.61 — 2026-12-13
+
+- Read-only automation polling no longer covers the model with notifications. Successful external actions receive a localized acknowledgement without raw tool names, including in Japanese views.
+- Failed requests no longer announce success, and pending actions wait for execution before acknowledgement. Background jobs retain their separate progress status.
+
 ## v0.0.60 — 2026-12-13
 
 - Create contexts, concepts and relationships in existing literal KCL modules even when their top-level collection has not been declared yet. A context-only module can now grow concepts and event subscriptions through the same reviewed creation commands.

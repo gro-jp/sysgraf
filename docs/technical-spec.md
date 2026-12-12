@@ -115,7 +115,7 @@ Native WebMCP failures preserve localized text in `content` and set `isError`. C
 
 See [automation](automation.md) for the catalog, arguments, and transports. `src/automation.rs` owns tool definitions, schema validation, domain dispatch and browser queues. `sgf` is both CLI and stdio MCP entry point; domain tools reuse the application functions. The Rust MCP SDK handles protocol negotiation. Browser registration/poll/ack endpoints share the loopback security middleware. Commands expire after 15 seconds without acknowledgement; idle tabs expire after 30 seconds. Limits: 32 registered tabs and 32 pending commands per tab. No arbitrary script evaluation is offered.
 
-`static/automation.js` loads dynamically, registers native WebMCP when available, and services the local bridge. Model-changing WebMCP calls refresh that tab's snapshot. External CLI/MCP model mutations can be followed by `browser_refresh`; they do not silently overwrite another tab's proposal or drafts.
+`static/automation.js` loads dynamically, registers native WebMCP when available, and services the local bridge. Read-only calls do not emit automation toasts; generic `browser_control` calls inherit the concrete action's read-only annotation. Successful action requests receive one localized acknowledgement after browser execution or API handling, without internal tool names. Rejected requests receive no success acknowledgement. An accepted background request is not a completed background job; its operation/job status remains the source of progress. Model-changing WebMCP calls refresh that tab's snapshot. External CLI/MCP model mutations can be followed by `browser_refresh`; they do not silently overwrite another tab's proposal or drafts.
 
 ## Projects and guided interviews
 

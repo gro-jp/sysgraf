@@ -1,6 +1,8 @@
 # Automate SysGraf
 
-The app, `sgf` CLI, SysGraf MCP server, and WebMCP share one tool catalog. Model operations use the same KCL validation, revision checks, and backups as the UI. Browser operations control an actual open tab and wait for its acknowledgement.
+The app, `sgf` CLI, SysGraf MCP server, and WebMCP share one tool catalog. Model operations use the same KCL validation, revision checks, and backups as the UI. Browser operations control an actual open tab and wait for its acknowledgement. Read-only requests stay quiet. A successful external action shows a localized acknowledgement; background work still has its own progress state. Internal tool names stay in the automation protocol rather than the user-facing notice.
+
+![A localized external-action acknowledgement in the Japanese–English view](screenshots/automation-notice-ja-en.png)
 
 ## Terminal
 

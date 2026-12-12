@@ -23,11 +23,17 @@ export async function connect({control,viewState,api,apiPath,setSnapshot,toast,t
     if(!definition)throw failure('invalid_arguments');
     // All entry points validate the same published schema before touching the UI.
     if(!validArguments(definition.inputSchema,args))throw failure('invalid_arguments');
-    toast(t('automation_action',{name}));
+    // Generic bridge commands inherit the concrete action's read-only annotation.
+    const actionDefinition=name==='browser_control'
+      ?tools.find(tool=>tool.name===`browser_${args.action}`):definition;
+    const acknowledge=()=>{
+      if(actionDefinition?.annotations?.readOnlyHint!==true)toast(t('automation_action'));
+    };
     if(name.startsWith('browser_')&&name!=='browser_list') {
       if(args.project&&args.project!==viewState().project)throw failure('browser_unavailable');
       if(args.client&&args.client!==client)throw failure('browser_unavailable');
       const result=await control({...args,action:name==='browser_control'?args.action:name.slice(8)});
+      acknowledge();
       if(result.navigate&&!options.deferNavigation)setTimeout(()=>location.assign(result.navigate),100);
       return result;
     }
@@ -48,6 +54,7 @@ export async function connect({control,viewState,api,apiPath,setSnapshot,toast,t
     }else result=await request(name,args);
     if((name==='model_save'||name==='model_changes_save'||name==='model_edits_save'||name==='context_create_save'||name==='concept_create_save'||name==='relationship_create_save'||name==='relationship_remove_save'||['scenario_step_create_save','scenario_step_remove_save','scenario_transition_create_save','scenario_transition_remove_save'].includes(name)||name==='proposal_apply'||name==='interview_apply')&&(!args.project||args.project===viewState().project))await setSnapshot(result);
     await onResult(name,result);
+    acknowledge();
     return result;
   };
   const facade={get client(){return client;},tools,call,native:false};
