@@ -18,6 +18,7 @@ In another terminal:
 ./sgf preferences_get
 ./sgf browser_list
 ./sgf browser_locale --json '{"value":"en-ja"}'
+./sgf browser_view --json '{"value":"swimlane"}'
 ./sgf browser_context --json '{"value":"identity"}'
 ./sgf browser_source_open --json '{"value":"identity.k"}'
 ```
@@ -50,6 +51,8 @@ Run the local app, then configure your MCP client with an absolute binary path:
 ```
 
 Client configuration formats differ; the process command is always `sgf mcp`. It speaks MCP over stdio; stdout contains protocol messages only. The Rust SDK handles current MCP and legacy initialization. Opening an MCP connection does not start the app or apply a proposal.
+
+Native WebMCP failures set `isError: true` and retain a readable, translated message in `content`. When a stable error code is available, `structuredContent` contains `{error, detail}` and, for a failed background operation, `operation_id`. Use the code (for example, `conflict`) for programmatic handling and `operation_get` to inspect the retained operation. Uncoded failures, such as a network exception, remain text-only; do not assume every failure has a structured code.
 
 ## Feature reference
 
@@ -100,7 +103,8 @@ Client configuration formats differ; the process command is always `sgf mcp`. It
 | Edit card form | `browser_card_edit_set`, `browser_card_edit_property` | Field ID from form state and `value` / new property key in `id` and `value` |
 | Validate/save/close card form | `browser_card_edit_validate`, `browser_card_edit_save`, `browser_card_edit_close` | None; saving requires validation after the last edit |
 | Inspect element | `browser_select`, `browser_details_close` | Node ID in `value` / none |
-| Map/outline, labels | `browser_view`, `browser_labels` | `value`: `graph`/`list`, or `true`/`false` as strings |
+| Switch model view | `browser_view` | `value`: `graph` (Map), `list` (Outline), `swimlane`, `tree`, or `cards` |
+| Show/hide relationship labels | `browser_labels` | `value`: `true` or `false` as strings |
 | Navigate canvas | `browser_fit`, `browser_zoom`, `browser_pan` | None / `value`: `in`/`out` / numeric `x`, `y` screen deltas |
 | Source panel | `browser_source_open`, `browser_source_close` | Filename in `value` / none |
 | Browser drafts | `browser_draft_get`, `browser_draft_set`, `browser_draft_discard` | `file`; setter also `source` |

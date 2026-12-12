@@ -13,16 +13,20 @@ export async function connect({control,viewState,api,apiPath,setSnapshot,toast,t
   window.addEventListener('pagehide',disconnect,{once:true});
   window.addEventListener('beforeunload',disconnect,{once:true});
   window.addEventListener('pageshow',event=>{if(event.persisted)location.reload();});
+  const failure=(code,detail='')=>{
+    const error=new Error(t(code)+(detail?'\n'+detail:''));
+    error.code=code;error.detail=detail;return error;
+  };
   const call=async(name,args={},options={})=>{
     options.signal?.throwIfAborted();
     const definition=tools.find(tool=>tool.name===name);
-    if(!definition)throw new Error(t('invalid_arguments'));
+    if(!definition)throw failure('invalid_arguments');
     // All entry points validate the same published schema before touching the UI.
-    if(!validArguments(definition.inputSchema,args))throw new Error(t('invalid_arguments'));
+    if(!validArguments(definition.inputSchema,args))throw failure('invalid_arguments');
     toast(t('automation_action',{name}));
     if(name.startsWith('browser_')&&name!=='browser_list') {
-      if(args.project&&args.project!==viewState().project)throw new Error(t('browser_unavailable'));
-      if(args.client&&args.client!==client)throw new Error(t('browser_unavailable'));
+      if(args.project&&args.project!==viewState().project)throw failure('browser_unavailable');
+      if(args.client&&args.client!==client)throw failure('browser_unavailable');
       const result=await control({...args,action:name==='browser_control'?args.action:name.slice(8)});
       if(result.navigate&&!options.deferNavigation)setTimeout(()=>location.assign(result.navigate),100);
       return result;
@@ -30,7 +34,7 @@ export async function connect({control,viewState,api,apiPath,setSnapshot,toast,t
     const request=async(tool,argumentsValue)=>{
       const response=await fetch(apiPath('/api/tools/call'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:tool,arguments:argumentsValue}),signal:options.signal});
       const result=await response.json();
-      if(!response.ok){const error=new Error(t(result.error)+'\n'+result.detail);error.code=result.error;throw error;}
+      if(!response.ok)throw failure(result.error,typeof result.detail==='string'?result.detail:'');
       return result;
     };
     const queued=tools.find(tool=>tool.name==='operation_start')?.inputSchema.properties.tool.enum.includes(name);
@@ -56,7 +60,14 @@ export async function connect({control,viewState,api,apiPath,setSnapshot,toast,t
         annotations:{readOnlyHint:tool.annotations.readOnlyHint},
         execute:async(args,options={})=>{
           try {return {content:[{type:'text',text:JSON.stringify(await call(tool.name,args,options))}]};}
-          catch(error){return {isError:true,content:[{type:'text',text:error.message}]};}
+          catch(error){
+            const result={isError:true,content:[{type:'text',text:error.message}]};
+            if(typeof error.code==='string')result.structuredContent={
+              error:error.code,detail:error.detail||'',
+              ...(typeof error.operationId==='string'?{operation_id:error.operationId}:{}),
+            };
+            return result;
+          }
         },
       },{signal:lifetime.signal});
       facade.native=true;

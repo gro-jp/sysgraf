@@ -105,6 +105,8 @@ Locale modes are `en`, `ja`, `en-ja` and `ja-en`. The first language selects int
 
 ## Automation contract
 
+Native WebMCP failures preserve localized text in `content` and set `isError`. Coded API, argument-validation and background-operation errors additionally expose `structuredContent: {error, detail}`, with `operation_id` when the operation client retained an ID. These values preserve the original machine-readable code and diagnostic detail; localization changes only the readable message. Uncoded exceptions retain the text-only result. Successful tool results are unchanged.
+
 See [automation](automation.md) for the catalog, arguments, and transports. `src/automation.rs` owns tool definitions, schema validation, domain dispatch and browser queues. `sgf` is both CLI and stdio MCP entry point; domain tools reuse the application functions. The Rust MCP SDK handles protocol negotiation. Browser registration/poll/ack endpoints share the loopback security middleware. Commands expire after 15 seconds without acknowledgement; idle tabs expire after 30 seconds. Limits: 32 registered tabs and 32 pending commands per tab. No arbitrary script evaluation is offered.
 
 `static/automation.js` loads dynamically, registers native WebMCP when available, and services the local bridge. Model-changing WebMCP calls refresh that tab's snapshot. External CLI/MCP model mutations can be followed by `browser_refresh`; they do not silently overwrite another tab's proposal or drafts.
