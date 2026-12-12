@@ -493,3 +493,13 @@ test('automation covers draft authoring, history, proposals, navigation and pane
   await call('browser_refresh');
   expect((await call('model_export')).revision).toBe(saved.revision);
 });
+
+for (const [locale, name] of [["en", "Language"], ["ja", "言語"], ["en-ja", "Language"], ["ja-en", "言語"]]) {
+  test(`language selector accessible name follows ${locale} and survives reload`, async ({ page }) => {
+    await page.locator("#locale").selectOption(locale);
+    await expect(page.locator("#locale")).toHaveAccessibleName(name);
+    await page.reload();
+    await expect(page.locator("#locale")).toHaveValue(locale);
+    await expect(page.locator("#locale")).toHaveAccessibleName(name);
+  });
+}

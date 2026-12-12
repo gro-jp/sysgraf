@@ -1,6 +1,6 @@
 [package]
 name = "sysgraf"
-version = "0.0.52"
+version = "0.0.53"
 edition = "2024"
 default-run = "sysgraf"
 rust-version = "1.100"

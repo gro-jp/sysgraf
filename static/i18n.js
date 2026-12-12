@@ -611,8 +611,8 @@ export const messages = {
     "アプリのスキーマは読み取り専用です。",
   ],
   offline_write: [
-    "Reconnect to the local server to validate, save, or use Codex.",
-    "検証、保存、Codex の利用にはローカルサーバーへの再接続が必要です。",
+    "Reconnect to the local server to validate, save, or use the assistant.",
+    "検証、保存、アシスタントの利用にはローカルサーバーへの再接続が必要です。",
   ],
   failed: [
     "Something went wrong. Please try again.",
