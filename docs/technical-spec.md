@@ -265,7 +265,7 @@ The pinned KCL source-position dependency uses a local, licensed patch recorded 
 
 ## KCL config normalization
 
-The pinned semantic compiler uses the [documented local ownership patch](kcl-sema-upstream.md). Recursive config normalization consumes entries already owned by the merge pass, preserving retained subtrees rather than deep-cloning them at every level. Filtering redundant statements retains the remaining statement allocations in order. Initial merge collection, bucket ordering, override/union/insertion rules, node IDs, source metadata and type resolution remain unchanged. This reduces avoidable copying; it does not add incremental compilation or change worker limits.
+The pinned semantic compiler uses the [documented local ownership patch](kcl-sema-upstream.md). Recursive config normalization consumes entries already owned by the merge pass, preserving retained subtrees rather than deep-cloning them at every level. Filtering redundant statements retains the remaining statement allocations in order. Initial merge collection, bucket ordering, override/union/insertion rules, node IDs, source metadata and type resolution remain unchanged. This reduces avoidable copying; it does not add incremental compilation or change worker limits. Subtype checks also borrow union members through an internal accessor, retaining member order, short-circuit behavior, recursive flags and the original invalid-type diagnostic. The owned accessor remains available for callers that require a copy.
 
 ## Outline relationship lookup
 

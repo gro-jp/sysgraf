@@ -12,12 +12,12 @@ pub fn subsume(ty_lhs: TypeRef, ty_rhs: TypeRef, check_left_any: bool) -> bool {
     if (check_left_any && ty_lhs.is_any()) || (ty_rhs.is_any() || ty_lhs.is_none()) {
         true
     } else if ty_lhs.is_union() {
-        let types = ty_lhs.union_types();
+        let types = ty_lhs.union_types_ref();
         types
             .iter()
             .all(|ty| subsume(ty.clone(), ty_rhs.clone(), false))
     } else if ty_rhs.is_union() {
-        let types = ty_rhs.union_types();
+        let types = ty_rhs.union_types_ref();
         types
             .iter()
             .any(|ty| subsume(ty_lhs.clone(), ty.clone(), false))
