@@ -226,11 +226,17 @@ pub fn catalog() -> Vec<Value> {
         let text =
             json!({"type":"object","required":["en"],"additionalProperties":{"type":"string"}});
         let link = json!({"type":"object","properties":{"from":string,"to":string,"label":text},"required":["from","to","label"],"additionalProperties":false});
+        let sketch = json!({"type":"object","properties":{
+            "title":text,
+            "elements":{"type":"array","maxItems":32,"items":{"type":"object","properties":{
+                "id":string,"kind":{"type":"string","enum":["text","field","action"]},"label":text,"value":text
+            },"required":["id","kind","label"],"additionalProperties":false}}
+        },"required":["title","elements"],"additionalProperties":false});
         let node = json!({"type":"object","properties":{
             "kind":{"type":"string","enum":["principal","intent","command","event","service","aggregate","entity","api","view","policy","read_model","value_object","external_system","event_handler"]},
             "name":text,"description":text,"context":string,"intent":string,
             "x":{"type":"number","minimum":0,"maximum":100000},"y":{"type":"number","minimum":0,"maximum":100000},
-            "properties":{"type":"object","additionalProperties":{"type":"string"}},"sketch":{"type":"object"}},
+            "properties":{"type":"object","additionalProperties":{"type":"string"}},"sketch":sketch},
             "required":["kind","name","description","context","intent","x","y","properties"],"additionalProperties":false});
         add(
             name,
@@ -1738,6 +1744,46 @@ pub async fn serve_mcp(client: Client) -> std::result::Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn concept_tools_accept_declarative_sketches_and_reject_malformed_shapes() {
+        let sketch = json!({"title":{"en":"Tasks","ja":"タスク"},"elements":[
+            {"id":"name","kind":"field","label":{"en":"Name","ja":"名前"}},
+            {"id":"add","kind":"action","label":{"en":"Add"},"value":{"en":"<script>literal</script>"}}
+        ]});
+        let input = json!({"revision":"base","id":"screen","file":"screen.k","node":{
+            "kind":"view","name":{"en":"Screen"},"description":{"en":"Preview"},
+            "context":"tasks","intent":"","x":0,"y":0,"properties":{},"sketch":sketch
+        }});
+        for tool in ["concept_create_preview", "concept_create_save"] {
+            assert!(
+                validate(tool, &input).is_ok(),
+                "{tool}: nonempty sketch rejected"
+            );
+            let mut legacy = input.clone();
+            legacy["node"].as_object_mut().unwrap().remove("sketch");
+            assert!(validate(tool, &legacy).is_ok());
+            for count in [0, 32, 33] {
+                let mut bounded = input.clone();
+                bounded["node"]["sketch"]["elements"] = json!(
+                    (0..count)
+                        .map(|id| json!({"id":id.to_string(),"kind":"text","label":{"en":"Text"}}))
+                        .collect::<Vec<_>>()
+                );
+                assert_eq!(validate(tool, &bounded).is_ok(), count <= 32);
+            }
+            for invalid in [
+                json!("markup"),
+                json!({}),
+                json!({"title":{"en":"X"},"elements":{}}),
+                json!({"title":{"en":"X"},"elements":[{"id":"x","kind":"script","label":{"en":"X"}}]}),
+                json!({"title":{"en":"X"},"elements":[],"html":"<div>"}),
+            ] {
+                let mut malformed = input.clone();
+                malformed["node"]["sketch"] = invalid;
+                assert!(validate(tool, &malformed).is_err(), "{tool}: {malformed}");
+            }
+        }
+    }
     fn app() -> App {
         let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
         App {

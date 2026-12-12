@@ -2,6 +2,11 @@
 
 Versions are sequential release numbers, not semantic-version compatibility promises. Each entry describes what users can do differently and what still needs work.
 
+## v0.0.59 — 2026-12-13
+
+- CLI, MCP and WebMCP can create UI concepts with declarative screen sketches. Previously, the tool catalog advertised sketches but rejected every nonempty sketch before model validation.
+- The shared input schema now describes bilingual titles, ordered text/field/action elements and optional example values. Regression checks cover preview isolation, persistence/reload, stale writes, literal text rendering and rejection of duplicate element identifiers across all five adapter paths. Sketches remain illustrations, not executable forms.
+
 ## v0.0.58 — 2026-12-13
 
 - Regression checks now exercise coordinated module authoring, deletion/restore, historical source recovery and stale-draft preservation through CLI, both MCP protocol paths, native WebMCP and fallback. They verify saved files, graph changes and browser drafts.
