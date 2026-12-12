@@ -2,6 +2,11 @@
 
 Versions are sequential release numbers, not semantic-version compatibility promises. Each entry describes what users can do differently and what still needs work.
 
+## v0.0.58 — 2026-12-13
+
+- Regression checks now exercise coordinated module authoring, deletion/restore, historical source recovery and stale-draft preservation through CLI, both MCP protocol paths, native WebMCP and fallback. They verify saved files, graph changes and browser drafts.
+- These checks use isolated synthetic projects and the real KCL worker. Application behavior is unchanged; complete automation coverage and absence of all possible regressions are not claimed.
+
 ## v0.0.57 — 2026-12-13
 
 - Rust API tests now launch the KCL worker from their active build directory. Coverage runs record worker-side execution instead of silently using an uninstrumented debug binary; custom target/profile tests use the corresponding worker too.
