@@ -45,6 +45,7 @@ Write and run a failing test, implement the behavior, then refactor with checks 
 | Bilingual ordering, missing translations, wider card layout | JS unit tests and Playwright meeting/mobile/axe checks |
 | Shared tool catalog, argument validation, loopback client, CLI JSON/errors | Rust integration tests |
 | Current and legacy MCP stdio discovery and failures | Real `sgf mcp` subprocess protocol tests |
+| Seven browser action aliases | Playwright exercises removal review, combined draft preview, decisions, generation selection/closing, specification input selection and pagination through CLI, both MCP versions, native WebMCP and fallback; asserts actual DOM/state, focus and saved-model preservation. Existing behavior characterization with synthetic provider/runtime fixtures, not historical TDD or real compiler coverage. |
 | Browser bridge acknowledgements, missing/ambiguous/stale tabs | Rust bridge tests and Playwright actual view controls |
 | Native WebMCP registration and execution adapter | Browser registration/execution tests; native Chromium verification |
 | Project isolation, route parameters and shared runtime ownership | Rust project tests and Playwright separate drafts/source |
