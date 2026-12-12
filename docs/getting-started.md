@@ -22,6 +22,8 @@ After the interview, select **Review model**, inspect the graph and KCL, then **
 
 Select **Decisions** to review the ADRs derived from your answers, including every option and its tradeoff. **Export ADRs** downloads Markdown; CLI/MCP also provide JSON. Older saved interviews appear here automatically. These records are inputs for later behavior specs and tests; they do not claim that tests have already been generated.
 
+To start manually, choose **Add context**, enter English and Japanese names, select **Validate changes**, review the KCL, and choose **Create context**. The workspace selects your new boundary. Use **Add concept** to add the first domain element.
+
 ![Project entry screen](screenshots/projects.png)
 
 ## 2. Explore the example

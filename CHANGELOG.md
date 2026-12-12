@@ -2,6 +2,12 @@
 
 Versions are sequential release numbers, not semantic-version compatibility promises. Each entry describes what users can do differently and what still needs work.
 
+## v0.0.46 — 2026-12-12
+
+- Create bounded contexts directly, including in an empty project. Enter English/Japanese names, review the KCL, and save; the workspace focuses the new context so you can add concepts immediately.
+- Use the same creation through `sgf`, MCP, WebMCP and cancellable model operations. Reject duplicate IDs, stale revisions, unsafe filenames and changes to unrelated model data while preserving source comments and backups.
+- Context creation supports keyboard focus return, all four language modes and touch layouts. Context removal and richer contract editing remain source/assistant workflows.
+
 ## v0.0.45 — 2026-12-12
 
 - Keep relationship labels clear of adjacent cards in dependency and authored swimlanes. Horizontal gaps accommodate the displayed language text; vertical labels sit between rows, including bilingual meetings and narrow screens.

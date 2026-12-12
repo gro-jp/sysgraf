@@ -42,7 +42,7 @@ export async function connect({control,viewState,api,apiPath,setSnapshot,toast,t
       try {result=await runOperation((tool,value)=>request(tool,{...value,...(project?{project}:{})}),input);}
       catch(error){if(error.code)error.message=t(error.code)+(error.detail?'\n'+error.detail:'');throw error;}
     }else result=await request(name,args);
-    if((name==='model_save'||name==='model_changes_save'||name==='model_edits_save'||name==='concept_create_save'||name==='relationship_create_save'||name==='relationship_remove_save'||['scenario_step_create_save','scenario_step_remove_save','scenario_transition_create_save','scenario_transition_remove_save'].includes(name)||name==='proposal_apply'||name==='interview_apply')&&(!args.project||args.project===viewState().project))await setSnapshot(result);
+    if((name==='model_save'||name==='model_changes_save'||name==='model_edits_save'||name==='context_create_save'||name==='concept_create_save'||name==='relationship_create_save'||name==='relationship_remove_save'||['scenario_step_create_save','scenario_step_remove_save','scenario_transition_create_save','scenario_transition_remove_save'].includes(name)||name==='proposal_apply'||name==='interview_apply')&&(!args.project||args.project===viewState().project))await setSnapshot(result);
     await onResult(name,result);
     return result;
   };

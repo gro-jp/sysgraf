@@ -15,3 +15,5 @@ Expose the command through HTTP, the shared CLI/MCP catalog, queued model operat
 ## Consequences
 
 Manual creation follows the same reference and DDD rules as assistant output. Users review the exact source before saving. Computed or ambiguous source ownership remains an explicit error rather than triggering whole-model serialization. An empty project needs a bounded context from its assistant or source workflow before this form can add a concept. Existing properties can be edited after creation; the native command accepts a complete node and multiple incident links.
+
+Follow-up: bounded-context creation now uses the same candidate/publication boundary; see the [bounded-context contract](../technical-spec.md#bounded-context-creation). The original concept-creation decision remains unchanged.
