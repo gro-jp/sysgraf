@@ -46,6 +46,14 @@ impl Type {
             _ => bug!("invalid {} into union type", self.ty_str()),
         }
     }
+    /// Borrow union members for read-only traversal without copying the vector.
+    #[inline]
+    pub(crate) fn union_types_ref(&self) -> &[TypeRef] {
+        match &self.kind {
+            TypeKind::Union(types) => types,
+            _ => bug!("invalid {} into union type", self.ty_str()),
+        }
+    }
     /// Into schema type.
     #[inline]
     pub fn into_schema_type(&self) -> SchemaType {

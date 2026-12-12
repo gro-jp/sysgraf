@@ -81,6 +81,23 @@ export function layoutNodes(nodes, context, mode = "en") {
     },
   ]);
 }
+export function cardIntersectsViewport(node, metrics, view, padding = 120) {
+  if (view.width <= 0 || view.height <= 0) return false;
+  const left = view.x + node.x * view.scale;
+  const top = view.y + node.y * view.scale;
+  return left <= view.width + padding && top <= view.height + padding &&
+    left + metrics.width * view.scale >= -padding &&
+    top + (node.cardHeight ?? metrics.height) * view.scale >= -padding;
+}
+export function cardAccessibleName(node) {
+  const parts = languages().length === 1
+    ? [t(node.kind), label(node.name), label(node.description)]
+    : languages().flatMap(lang => [tFor(node.kind, lang),
+      node.name?.[lang] ?? tFor("missing_translation", lang), node.description?.[lang] ?? ""]);
+  if (node.kind === "read_model")
+    parts.push(...Object.entries(node.properties || {}).slice(0, 2).map(([key, value]) => `${key}: ${value}`));
+  return parts.filter(Boolean).join(" · ");
+}
 export function moduleForNode(id, files) {
   const escaped = id.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const re = new RegExp(`(?:"${escaped}"|\\b${escaped})\\s*[:=]\\s*\\{`);
@@ -118,7 +135,7 @@ function svg(tag, attrs = {}) {
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
   return el;
 }
-export function createNodeCard(id, node, {metrics=cardMetrics(locale), selected=null, diff=null, onSelect=()=>{}}={}) {
+export function createNodeCard(id, node, {metrics=cardMetrics(locale), selected=null, diff=null, onSelect=()=>{},deferDetails=false}={}) {
   const bilingual=languages().length===2;
   const b = element(
     "button",
@@ -134,6 +151,14 @@ export function createNodeCard(id, node, {metrics=cardMetrics(locale), selected=
   if (id === selected) b.classList.add("selected");
   if (diff?.nodes.added.includes(id)) b.classList.add("added");
   if (diff?.nodes.changed.includes(id)) b.classList.add("changed");
+  if (deferDetails) b.setAttribute("aria-label", cardAccessibleName(node));
+  else appendNodeDetails(b, node);
+  b.addEventListener("click",()=>onSelect(id));
+  return b;
+}
+
+function appendNodeDetails(b, node) {
+  const bilingual = languages().length === 2;
   const kind = element("span", "node-type");
   kind.append(
     element("span", "node-icon", icons[node.kind] || "◇"),
@@ -193,8 +218,6 @@ export function createNodeCard(id, node, {metrics=cardMetrics(locale), selected=
     b.append(data);b.classList.add('with-data');
     for(const description of b.querySelectorAll('.node-description'))description.classList.add('sr-only');
   }
-  b.addEventListener("click",()=>onSelect(id));
-  return b;
 }
 
 // Decorative model previews: no authored HTML or interactive form controls.
@@ -309,6 +332,9 @@ export function createGraph({ onSelect }) {
     world = document.querySelector("#graph-world");
   let metrics = cardMetrics(locale);
   let viewport = null;
+  let viewSize = {width: 0, height: 0};
+  let cards = [];
+  let deferDetails = false;
   let nodes = [],
     scale = 1,
     x = 0,
@@ -328,6 +354,31 @@ export function createGraph({ onSelect }) {
   function transform() {
     world.style.transform = `translate(${x}px,${y}px) scale(${scale})`;
     out.textContent = `${Math.round(scale * 100)}%`;
+    updateDetails();
+  }
+  function updateDetails() {
+    if (!deferDetails) return;
+    const view = {...viewSize, x, y, scale};
+    const focused = document.activeElement;
+    for (const card of cards) {
+      const wanted = card.id === selected || card.element === focused ||
+        cardIntersectsViewport(card.node, metrics, view);
+      if (wanted === card.detailed) continue;
+      if (wanted) appendNodeDetails(card.element, card.node);
+      else {
+        card.element.replaceChildren();
+        card.element.classList.remove('with-data');
+      }
+      card.detailed = wanted;
+    }
+  }
+  function revealFocus() {
+    const card = cards.find(card => card.element === document.activeElement);
+    if (!card || cardIntersectsViewport(card.node, metrics, {...viewSize, x, y, scale}, 0)) return;
+    x = viewSize.width / 2 - (card.node.x + metrics.width / 2) * scale;
+    y = viewSize.height / 2 - (card.node.y + metrics.height / 2) * scale;
+    canvas.scrollLeft = canvas.scrollTop = 0;
+    transform();
   }
   function zoom(
     factor,
@@ -343,6 +394,7 @@ export function createGraph({ onSelect }) {
   function fit() {
     if (!nodes.length) return;
     const {width, height} = viewport ?? {width: canvas.clientWidth, height: canvas.clientHeight};
+    viewSize = {width, height};
     viewport = null;
     const minX = Math.min(...nodes.map(([, n]) => n.x)),
       minY = Math.min(...nodes.map(([, n]) => n.y));
@@ -361,6 +413,7 @@ export function createGraph({ onSelect }) {
     x = (width - (maxX - minX) * scale) / 2 - minX * scale;
     y = (height - (maxY - minY) * scale) / 2 - minY * scale - 12;
     transform();
+    revealFocus();
   }
   function select(id) {
     selected = id;
@@ -369,23 +422,33 @@ export function createGraph({ onSelect }) {
       el.classList.toggle("selected", active);
       el.setAttribute("aria-pressed", String(active));
     });
+    updateDetails();
   }
   function render(model, filters, diff) {
     metrics = cardMetrics(locale);
-    const bilingual = languages().length === 2;
     nodes = layoutNodes(visibleNodes(model, filters), filters.context, locale);
+    cards = [];
+    deferDetails = nodes.length > 250;
     world.replaceChildren();
     // Measure before inserting cards to avoid laying out the unscaled graph.
     viewport = {width: canvas.clientWidth, height: canvas.clientHeight};
+    viewSize = viewport;
     minus.setAttribute("aria-label", t("zoom_out"));
     plus.setAttribute("aria-label", t("zoom_in"));
     const {layer,links}=createLinks(model,nodes,metrics,{showLabels:document.querySelector("#show-labels").checked});
     world.append(layer);
     const fragment = document.createDocumentFragment();
-    for (const [id,node] of nodes) fragment.append(createNodeCard(id,node,{
-      metrics,selected,diff,onSelect:(value)=>{select(value);onSelect(value);}
-    }));
+    for (const [id,node] of nodes) {
+      const element = createNodeCard(id,node,{
+        metrics,selected,diff,deferDetails,onSelect:(value)=>{select(value);onSelect(value);}
+      });
+      const card = {id,node,element,detailed:!deferDetails};
+      cards.push(card);
+      element.addEventListener('focus',()=>{revealFocus();updateDetails();});
+      fragment.append(element);
+    }
     world.append(fragment);
+    updateDetails();
     document.querySelector("#empty-state").hidden = nodes.length > 0;
     return { nodes: nodes.length, links: links.length };
   }
@@ -440,5 +503,5 @@ export function createGraph({ onSelect }) {
     if (e.key === "0") fit();
   });
   new ResizeObserver(() => { viewport = null; fit(); }).observe(canvas);
-  return { render, fit, select, clear() {viewport=null;nodes=[];world.replaceChildren();}, pan(dx,dy) { x+=dx; y+=dy; transform(); } };
+  return { render, fit, select, clear() {viewport=null;nodes=[];cards=[];world.replaceChildren();}, pan(dx,dy) { x+=dx; y+=dy; transform(); } };
 }

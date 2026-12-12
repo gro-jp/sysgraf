@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 cargo fmt --check
 cargo fmt --manifest-path vendor/rustc_span/Cargo.toml -- --check
 cargo test -p rustc_span --lib --locked
-rustfmt --edition 2024 --check vendor/kcl-sema/src/pre_process/config.rs
+rustfmt --edition 2024 --check vendor/kcl-sema/src/pre_process/config.rs vendor/kcl-sema/src/ty/into.rs vendor/kcl-sema/src/ty/unify.rs vendor/kcl-sema/src/ty/union_tests.rs
 cargo test -p kcl-sema --lib --locked
 cargo clippy --all-targets --no-deps --locked -- -D warnings
 cargo build --bins --locked

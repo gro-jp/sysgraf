@@ -570,3 +570,6 @@ pub struct Parameter {
     pub default_value: Option<String>,
     pub range: Range,
 }
+
+#[cfg(test)]
+mod union_tests;

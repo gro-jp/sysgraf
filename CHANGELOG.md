@@ -2,6 +2,13 @@
 
 Versions are sequential release numbers, not semantic-version compatibility promises. Each entry describes what users can do differently and what still needs work.
 
+## v0.0.44 — 2026-12-12
+
+- Render large-map card details near the viewport while retaining every concept button, accessible name and connector. Panning and keyboard focus reveal details; selected cards remain populated. Other views retain their existing rendering.
+
+- Reduce temporary allocations during KCL union subtype checks. A local thousand-use-case fixture compiled approximately 10–16% faster in two comparisons with identical output; cold compilation remains substantial and still evaluates the whole workspace.
+- Preserve model validation, source diagnostics and revision checks, with allocation regression tests and comparisons against the original subtype checker.
+
 ## v0.0.43 — 2026-12-12
 
 - Keep large loaded models available offline using project-scoped IndexedDB snapshots. Migrate older browser snapshots only after a successful cache write, and preserve full source and model content.
