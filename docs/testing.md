@@ -185,3 +185,7 @@ A parser-call regression test first observed twelve parses for four sequential e
 ## Localized accessible names and assistant copy
 
 Language-selector regression tests assert the computed accessible name in all four locale modes before and after reload. Japanese modes first failed because a fixed English ARIA label overrode the translated associated label. Shared assistant-copy unit coverage also includes the offline reconnection message; provider dispatch remains covered by the assistant engine tests.
+
+## Captured generation evidence
+
+Three prompt regressions first failed when planning/implementation omitted original decision and behavior records. They now check exact alternatives and actual-choice preservation, proposed case status, captured revision, legacy empty collections, raw-source exclusion and explicit context-limit failure for oversized answers. Repair paths compose these same bounded prompts. These checks establish provider-input preservation, not semantic correctness of generated code.
