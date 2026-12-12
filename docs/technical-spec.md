@@ -249,9 +249,11 @@ Occurrence sketches replace the whole default sketch, including when their eleme
 
 Source APIs and their shared `sgf`/MCP tools can author, validate, save and inspect this contract without a separate sketch store. Browser agents select scenarios/cards through existing WebMCP functions. Specification bundles retain sketches as part of their captured nodes/scenarios; generated prose still requires human review.
 
-### Editing sketch values
+### Editing sketches
 
-The card/occurrence inspector exposes existing sketch titles, element labels and example values as ordered bilingual fields. It distinguishes shared concept sketches from authored occurrence overrides. Missing default example maps can be materialized when edited; the editor does not create sketches, elements or overrides implicitly. All edits retain the existing draft/proposal guards, source preview, revalidation after input changes and revision-checked save. Form state makes every field available through the existing browser automation tools.
+The card/occurrence inspector exposes titles, element kinds, labels and example values. View concepts can create a sketch; view occurrences can explicitly create an independent override by copying the inherited sketch. Add, remove, move-up and move-down controls preserve element IDs and support keyboard/touch use. Removing every element creates an explicit empty screen; it does not restore inheritance. The 32-element bound applies in the form and immutable model validation.
+
+Text/type-only changes target their authored fields. Structural changes replace the selected sketch value through the existing source-edit path, so expressions or comments inside that value may be replaced; the UI explains this and requires source review. Surrounding source and unrelated occurrences remain untouched. Removing the optional sketch itself still uses source or assistant editing. All edits retain draft/proposal guards, invalidation after changes, full model validation and revision-checked save. `browser_card_edit_sketch` operates the shared form; `model_edits_preview/save` also accept the whole sketch at its model path through HTTP, CLI and MCP. No separate sketch store is introduced.
 
 The KCL AST editor accepts canonical zero-based list indices only when all entries are literal object maps, preserving comments, whitespace and unrelated list entries. It rejects computed entries, comprehensions, unpacking, ambiguous ownership, invalid indices and out-of-range targets. A missing bilingual `value` map may be inserted only into the identified literal sketch element. The shared API/tool batch limit is 256 edits, sufficient for all labels and example values in a 32-element bilingual sketch in one reviewed transaction.
 

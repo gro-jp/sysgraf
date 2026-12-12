@@ -204,3 +204,13 @@ An offline status message stays visible above the model on desktop and touch scr
 ![Offline model on a narrow screen](screenshots/mobile-offline.png)
 
 ![Offline cache warning](screenshots/offline-cache-warning.png)
+
+## Sketch a screen without editing KCL
+
+Select a **UI view** concept, open **Edit card**, and choose **Create screen sketch**. Add text, field or action elements, enter English/Japanese labels and example values, and use **Move up**, **Move down** or **Remove element** to change the illustrated screen. Select **Validate changes**, review the proposed source, then **Save changes**.
+
+To show a different screen state at one point in a flow, edit that scenario occurrence and create its sketch. This copies the inherited screen into an independent override. Removing all its elements intentionally shows an empty screen; restoring inheritance requires removing the optional sketch through source or the assistant. Sketches illustrate intended screens; their controls do not execute application behavior. Structural edits replace the selected sketch value, so review any authored expressions or comments inside it before saving.
+
+![Bilingual screen-sketch editor with element types and ordering controls](screenshots/sketch-editor-desktop.png)
+
+![Japanese-first screen-sketch editing on a narrow viewport](screenshots/sketch-editor-mobile.png)

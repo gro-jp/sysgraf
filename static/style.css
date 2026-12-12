@@ -1806,3 +1806,5 @@ dialog::backdrop {
 #scenario-search {flex:1 1 180px;min-width:0;min-height:44px;}
 #scenario-search-clear {min-height:44px;}
 #scenario-search-status {flex-basis:100%;margin:0;color:var(--muted);font-size:12px;}
+
+.sketch-edit-actions {display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;}
