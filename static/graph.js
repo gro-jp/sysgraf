@@ -245,7 +245,7 @@ export function createSketch(sketch,{preview=false}={}) {
   root.append(columns);return root;
 }
 
-export function createLinks(model,nodes,metrics,{markerId="arrow",showLabels=true}={}) {
+export function createLinks(model,nodes,metrics,{markerId="arrow",showLabels=true,labelOffsets=null}={}) {
   const bilingual=languages().length===2;
   const nodeMap = new Map(nodes);
   const links = Object.entries(model.links).filter(
@@ -270,7 +270,7 @@ export function createLinks(model,nodes,metrics,{markerId="arrow",showLabels=tru
   marker.append(svg("path", { d: "M 0 0 L 10 5 L 0 10 z", fill: "#9cab97" }));
   defs.append(marker);
   layer.append(defs);
-  for (const [, link] of links) {
+  for (const [id, link] of links) {
     const a = nodeMap.get(link.from),
       b = nodeMap.get(link.to);
     const ah=a.cardHeight??metrics.height,bh=b.cardHeight??metrics.height;
@@ -303,7 +303,7 @@ export function createLinks(model,nodes,metrics,{markerId="arrow",showLabels=tru
     if (showLabels) {
       const text = svg("text", {
         x: (ax + bx) / 2 + (link.from === link.to ? 40 : ax === bx ? 9 : 0),
-        y: (ay + by) / 2 - 8,
+        y: (ay + by) / 2 - 8 + (labelOffsets?.get(id)??0),
         "text-anchor": ax === bx ? "start" : "middle",
         class: "link-label",
       });

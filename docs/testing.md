@@ -38,6 +38,7 @@ Write and run a failing test, implement the behavior, then refactor with checks 
 | Translation parity, fallback, interpolation, accessible names | JS unit tests and Japanese browser checks |
 | Keyboard, dialogs, mobile layout, contrast | Playwright and axe WCAG A/AA checks |
 | Draft recovery, export, service-worker exclusions, offline reload, and slow-start readiness | Playwright |
+| Swimlane relationship label spacing | JS spacing invariants; Playwright checks complete labels against same-row and different-row card bounds in dependency/authored timelines, four language modes and desktop/mobile widths; source revision remains unchanged |
 | Bilingual ordering, missing translations, wider card layout | JS unit tests and Playwright meeting/mobile/axe checks |
 | Shared tool catalog, argument validation, loopback client, CLI JSON/errors | Rust integration tests |
 | Current and legacy MCP stdio discovery and failures | Real `sgf mcp` subprocess protocol tests |

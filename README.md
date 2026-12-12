@@ -59,6 +59,10 @@ Swimlanes place element types on rows and logical flow steps on columns. Try the
 
 ![Event-modeling swimlanes with UI, commands, events and read models](docs/screenshots/swimlanes.png)
 
+Relationship labels reserve space between adjacent cards, including bilingual timelines.
+
+![Bilingual relationship labels between swimlane cards](docs/screenshots/swimlane-labels.png)
+
 ## Choose your architecture assistant
 
 ![Choose a preferred local assistant CLI](docs/screenshots/preferences.png)

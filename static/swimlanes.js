@@ -18,12 +18,35 @@ export function createSwimlanes({onSelect}) {
     current=[model,filters,diff,selected,scenario];lastAxis=axisWidth();
     root.style.setProperty('--timeline-axis',`${lastAxis}px`);
     const visible=visibleNodes(model,scenario?{...filters,intent:''}:filters);
-    const layout=scenario?scenarioLayout(model,visible,scenario,locale,lastAxis):swimlaneLayout(model,visible,locale,lastAxis);
+    const project=spacing=>scenario?scenarioLayout(model,visible,scenario,locale,lastAxis,spacing):swimlaneLayout(model,visible,locale,lastAxis,spacing);
+    let layout=project();
     const left=root.scrollLeft,top=root.scrollTop;
     root.replaceChildren();
     if(!layout.nodes.length) {
       root.append(element('p','swimlane-empty',t('empty')));
       return {nodes:0,links:0};
+    }
+    // Measure the actual localized SVG text before inserting card descendants.
+    // Reserve gutters for complete labels rather than clipping their content.
+    const labelOffsets=new Map();
+    if(document.querySelector('#show-labels').checked) {
+      const {layer,links}=createLinks(layout.links?{links:layout.links}:model,layout.nodes,layout.card,{markerId:'swimlane-measure'});
+      layer.style.visibility='hidden';root.append(layer);
+      let columnGap=48,rowGap=24;
+      const placed=new Map(layout.nodes);
+      try {
+        for(const [index,text] of [...layer.querySelectorAll('.link-label')].entries()) {
+          const box=text.getBBox(),[id,link]=links[index];
+          const a=placed.get(link.from),b=placed.get(link.to);
+          if(!box.width&&!box.height)continue;
+          if(Math.abs(a.y-b.y)<90)columnGap=Math.max(columnGap,Math.ceil(box.width)+64);
+          else {
+            rowGap=Math.max(rowGap,Math.ceil(box.height)+12);
+            labelOffsets.set(id,8-box.height/2-(box.y-Number(text.getAttribute('y'))));
+          }
+        }
+      } finally {layer.remove();}
+      layout=project({columnGap,rowGap});
     }
     const content=element('div','swimlane-content');
     content.style.width=`${layout.width}px`;
@@ -38,7 +61,7 @@ export function createSwimlanes({onSelect}) {
       step.style.width=`${layout.card.width}px`;header.append(step);
     }
     content.append(header);
-    const {layer,links}=createLinks(layout.links?{links:layout.links}:model,layout.nodes,layout.card,{markerId:'swimlane-arrow',showLabels:document.querySelector('#show-labels').checked});
+    const {layer,links}=createLinks(layout.links?{links:layout.links}:model,layout.nodes,layout.card,{markerId:'swimlane-arrow',showLabels:document.querySelector('#show-labels').checked,labelOffsets});
     layer.setAttribute('width',layout.width);layer.setAttribute('height',layout.height);
     for(const [index,lane] of layout.lanes.entries()) {
       const background=document.createElementNS('http://www.w3.org/2000/svg','rect');

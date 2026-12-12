@@ -2,6 +2,11 @@
 
 Versions are sequential release numbers, not semantic-version compatibility promises. Each entry describes what users can do differently and what still needs work.
 
+## v0.0.45 — 2026-12-12
+
+- Keep relationship labels clear of adjacent cards in dependency and authored swimlanes. Horizontal gaps accommodate the displayed language text; vertical labels sit between rows, including bilingual meetings and narrow screens.
+- Preserve compact timelines when labels do not need extra room. Long horizontal labels can widen the scrollable timeline; arbitrary crossing relationships are not automatically rerouted.
+
 ## v0.0.44 — 2026-12-12
 
 - Render large-map card details near the viewport while retaining every concept button, accessible name and connector. Panning and keyboard focus reveal details; selected cards remain populated. Other views retain their existing rendering.
