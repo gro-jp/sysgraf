@@ -273,5 +273,6 @@ test('bilingual mobile headings leave room for the diagram and touch actions',as
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   }
   expect((await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21aa']).analyze()).violations).toEqual([]);
+  await expect(page.locator('#toast')).not.toBeVisible({timeout:10000});
   await page.screenshot({path:'docs/screenshots/mobile-workspace.png'});
 });

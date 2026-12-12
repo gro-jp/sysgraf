@@ -2,6 +2,11 @@
 
 Versions are sequential release numbers, not semantic-version compatibility promises. Each entry describes what users can do differently and what still needs work.
 
+## v0.0.51 — 2026-12-12
+
+- Find scenarios by ID, translated name/description, owning use case or context from a compact search control beside the scenario picker. The current flow stays selected while filtering, including when no results match. Search works with cached offline models and resets on reload without losing the selected scenario.
+- CLI, MCP and WebMCP can search or close the picker and inspect matching IDs. Keyboard, bilingual, touch and accessibility checks cover a synthetic thousand-scenario fixture; this does not establish whole-project compilation performance.
+
 ## v0.0.50 — 2026-12-12
 
 - Native WebMCP failures retain machine-readable error codes and details alongside translated messages. Failed background operations also return their operation ID, so browser agents can recognize stale revisions and inspect the original result without parsing translated prose. Uncoded failures remain text-only.

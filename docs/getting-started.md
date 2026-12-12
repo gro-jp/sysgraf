@@ -119,6 +119,10 @@ The [task scenario example](examples/task-scenario.k) shows one board three time
 
 ![Authored task scenario with repeated UI and read-model occurrences](screenshots/scenarios.png)
 
+For a large project, choose the magnifying-glass button beside **Scenario**. Search by scenario ID, name, description, owning use case or bounded context. Search checks all authored languages, so Japanese text also works in the English interface. The picker shows matching flows and retains your current selection under **Current scenario** when it does not match. Filtering never changes the diagram or saved model; choose a result to switch flows. **Clear** restores every choice. Escape closes search and returns keyboard focus to its button. Search text resets on reload, while the selected scenario remains saved. Search also works with the cached offline model.
+
+![Bilingual scenario search across a synthetic thousand-flow example](screenshots/scenario-search.png)
+
 The page heading follows your focus: an authored scenario in Swimlanes, its use case in the other views, or the selected context when you clear focus. The heading and description follow your language order.
 
 ![The active scenario named above the bilingual workspace](screenshots/focused-workspace.png)

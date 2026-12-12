@@ -240,3 +240,37 @@ fn scenario_tools_enforce_bounded_whole_orders() {
         assert!(sysgraf::automation::validate("scenario_step_create_save", &args).is_err());
     }
 }
+
+#[test]
+fn scenario_search_is_a_discoverable_browser_action_with_required_text() {
+    let tool = sysgraf::automation::catalog()
+        .into_iter()
+        .find(|tool| tool["name"] == "browser_scenario_search")
+        .expect("missing scenario search tool");
+    assert_eq!(tool["inputSchema"]["properties"]["value"]["type"], "string");
+    for value in ["", "認証", "<script>"] {
+        assert!(
+            sysgraf::automation::validate("browser_scenario_search", &json!({"value":value}))
+                .is_ok()
+        );
+        assert!(
+            sysgraf::automation::validate(
+                "browser_control",
+                &json!({"action":"scenario_search","value":value})
+            )
+            .is_ok()
+        );
+    }
+    assert!(sysgraf::automation::validate("browser_scenario_search", &json!({})).is_err());
+    assert!(sysgraf::automation::validate("browser_scenario_search", &json!({"value":1})).is_err());
+}
+
+#[test]
+fn scenario_search_can_be_closed_through_the_same_catalog() {
+    assert!(
+        sysgraf::automation::catalog()
+            .iter()
+            .any(|tool| tool["name"] == "browser_scenario_search_close")
+    );
+    assert!(sysgraf::automation::validate("browser_scenario_search_close", &json!({})).is_ok());
+}

@@ -937,6 +937,8 @@ export async function control(args) {
     case 'behavior_close':requireValue(behaviorModule.casesForNode(state.model,state.selected).some(([id])=>id===value));behaviorModule.setExpanded(value,false);break;
     case 'view': requireValue(VIEWS.includes(value));$(`#${value}-tab`).click();break;
     case 'scenario': scenarioControls.select(value);break;
+    case 'scenario_search': requireValue(typeof value==='string');scenarioControls.search(value);break;
+    case 'scenario_search_close': scenarioControls.closeSearch();break;
     case 'tree_expand': requireValue(state.view==='tree'&&['true','false'].includes(value));collections.expand(value==='true',args.id);break;
     case 'labels': requireValue(['true','false'].includes(value));$('#show-labels').checked=value==='true';render();break;
     case 'fit': fitView();break;
@@ -979,5 +981,5 @@ export async function control(args) {
   return viewState();
 }
 export function viewState() {
-  return {operations:operationPanel?.state()??[],assistantEngine:assistantEngines?.engine??null,preferredEngine:assistantEngines?.preferred??null,preferencesOpen:$('#preferences-dialog').open,decision:decisions?.selected()??null,behaviors:Object.keys(state.model?.behaviors||{}),openBehaviors:[...document.querySelectorAll('[data-behavior-id][open]')].map(item=>item.dataset.behaviorId),project:projectId,scenario:state.scenario,scenarios:Object.keys(state.model?.scenarios||{}),scope:refinement?.scope??null,conversation:refinement?.conversations.id??null,locale,context:state.context,intent:state.intent,search:state.search,selected:state.selected,file:state.file,revision:state.snapshot?.revision,proposal:state.proposal?.id??null,view:state.view,treeGroups:state.view==='tree'?collections.groups():[],offline:state.offline,sourceOpen:$('#source-dialog').open,chatOpen:!$('#chat-panel').hidden};
+  return {...scenarioControls?.searchState(),operations:operationPanel?.state()??[],assistantEngine:assistantEngines?.engine??null,preferredEngine:assistantEngines?.preferred??null,preferencesOpen:$('#preferences-dialog').open,decision:decisions?.selected()??null,behaviors:Object.keys(state.model?.behaviors||{}),openBehaviors:[...document.querySelectorAll('[data-behavior-id][open]')].map(item=>item.dataset.behaviorId),project:projectId,scenario:state.scenario,scenarios:Object.keys(state.model?.scenarios||{}),scope:refinement?.scope??null,conversation:refinement?.conversations.id??null,locale,context:state.context,intent:state.intent,search:state.search,selected:state.selected,file:state.file,revision:state.snapshot?.revision,proposal:state.proposal?.id??null,view:state.view,treeGroups:state.view==='tree'?collections.groups():[],offline:state.offline,sourceOpen:$('#source-dialog').open,chatOpen:!$('#chat-panel').hidden};
 }

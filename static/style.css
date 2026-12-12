@@ -1592,7 +1592,7 @@ dialog::backdrop {
 @media(max-width:700px){
   #scenario-controls {padding:8px 14px;gap:8px;}
   #scenario-controls label {position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;}
-  #scenario {flex:1 1 120px;width:120px;}
+  #scenario {flex:1 1 96px;width:96px;}
   #scenario-add-step {flex:0 0 auto;min-height:44px;}
   #scenario-help {flex-basis:100%;}
 }
@@ -1798,3 +1798,11 @@ dialog::backdrop {
 .cache-warning {margin:8px 16px;padding:12px 16px;border:1px solid #c4aa70;border-radius:8px;background:#fff7df;color:#594318;line-height:1.5;overflow-wrap:anywhere;}
 
 .nav-item.create-context { min-height: 44px; }
+
+#scenario-search-toggle {flex:0 0 44px;width:44px;height:44px;padding:11px;}
+#scenario-search-toggle svg {width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;}
+#scenario-search-toggle[aria-expanded="true"] {background:var(--accent);}
+#scenario-search-panel {display:flex;flex-wrap:wrap;align-items:center;gap:8px;flex:1 1 100%;min-width:0;}
+#scenario-search {flex:1 1 180px;min-width:0;min-height:44px;}
+#scenario-search-clear {min-height:44px;}
+#scenario-search-status {flex-basis:100%;margin:0;color:var(--muted);font-size:12px;}
