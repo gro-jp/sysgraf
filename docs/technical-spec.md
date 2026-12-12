@@ -146,6 +146,8 @@ Browser navigation sends an idempotent unregister request. The server enforces t
 
 `static/projections.js` ranks the filtered dependency graph after condensing strongly connected components. `static/swimlanes.js` renders type rows with sticky labels, native scrolling, shared bilingual cards and SVG relationships. The scroll container reserves the sticky header height and the current responsive lane-label width plus focus clearance through native scroll padding. Keyboard focus and native scroll-to-card operations use these insets; manual panning remains native. These coordinates are view-only. UI screens use `view`; query projections use `read_model`. The `browser_view` enum adds `swimlane`; view preference is project-scoped.
 
+Swimlane rendering measures localized SVG relationship text before inserting card descendants. Horizontal relationships reserve enough column spacing for complete labels; other relationships reserve row spacing and center their text block vertically between endpoints. Hidden labels retain default spacing. The same spacing applies to dependency and authored timelines without changing source coordinates or revisions. This does not provide general obstacle routing for crossing relationships.
+
 Source snapshots expose the app-owned `schema.k` embedded in the running version, without overwriting stored schema copies. Compiler-contract upgrades therefore change the revision and reject proposals created against an older contract.
 
 ## Tree and card projections

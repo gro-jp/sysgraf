@@ -65,19 +65,19 @@ export function flowRanks(nodes,links) {
   return new Map(ids.map(id=>[id,rank[component.get(id)]]));
 }
 
-export function swimlaneLayout(model,nodes,mode='en',axisWidth=140) {
-  return rankedLayout(nodes,mode,flowRanks(nodes,model.links),axisWidth);
+export function swimlaneLayout(model,nodes,mode='en',axisWidth=140,spacing={}) {
+  return rankedLayout(nodes,mode,flowRanks(nodes,model.links),axisWidth,spacing);
 }
-function rankedLayout(nodes,mode,ranks,axisWidth=140) {
-  const card={...cardMetrics(mode)},headerHeight=44,columnWidth=card.width+48,columnInset=20;
+function rankedLayout(nodes,mode,ranks,axisWidth=140,{columnGap=48,rowGap=24}={}) {
+  const card={...cardMetrics(mode)},headerHeight=44,columnWidth=card.width+columnGap,columnInset=20;
   let y=headerHeight,maxRank=0;
   const placed=[],lanes=[];
   for(const lane of typeLanes(nodes)) {
     const slots=new Map();let maxDepth=0;
     for(const [id,node] of lane.nodes) {
       const rank=ranks.get(id),offset=slots.get(rank)||0,cardHeight=card.height+(node.sketch?240:0);
-      slots.set(rank,offset+cardHeight+24);maxDepth=Math.max(maxDepth,offset+cardHeight+24);maxRank=Math.max(maxRank,rank);
-      placed.push([id,{...node,cardHeight,x:axisWidth+columnInset+rank*columnWidth,y:y+12+offset}]);
+      slots.set(rank,offset+cardHeight+rowGap);maxDepth=Math.max(maxDepth,offset+cardHeight+rowGap);maxRank=Math.max(maxRank,rank);
+      placed.push([id,{...node,cardHeight,x:axisWidth+columnInset+rank*columnWidth,y:y+rowGap/2+offset}]);
     }
     const height=maxDepth;
     lanes.push({id:lane.id,y,height});y+=height;
@@ -106,7 +106,7 @@ export function contextTree(model, nodes) {
 }
 
 // Occurrence IDs identify timeline positions; concept IDs keep shared selection.
-export function scenarioLayout(model,visible,scenarioId,mode='en',axisWidth=140) {
+export function scenarioLayout(model,visible,scenarioId,mode='en',axisWidth=140,spacing={}) {
   const scenario=Object.hasOwn(model.scenarios||{},scenarioId)?model.scenarios[scenarioId]:null;
   if(!scenario)throw new Error('invalid_scenario');
   const allowed=new Set(visible.map(([id])=>id));
@@ -116,7 +116,7 @@ export function scenarioLayout(model,visible,scenarioId,mode='en',axisWidth=140)
   const ranks=new Map(nodes.map(([id,node])=>[id,columns.get(node.order)]));
   const ids=new Set(nodes.map(([id])=>id));
   const links=Object.fromEntries(Object.entries(scenario.transitions).filter(([,link])=>ids.has(link.from)&&ids.has(link.to)));
-  return {...rankedLayout(nodes,mode,ranks,axisWidth),columnLabels,links};
+  return {...rankedLayout(nodes,mode,ranks,axisWidth,spacing),columnLabels,links};
 }
 
 export function legendKinds(model,nodes,scenarioId='') {
