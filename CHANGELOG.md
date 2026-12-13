@@ -2,6 +2,10 @@
 
 Versions are sequential release numbers, not semantic-version compatibility promises. Each entry describes what users can do differently and what still needs work.
 
+## v0.0.64 — 2026-12-13
+
+- Expanded regression checks for assistant session overrides across CLI, both MCP protocol versions, native WebMCP and fallback. The checks verify response attribution, unchanged application defaults and reopening the same discussion after reload, using isolated Codex/AGY/Claude fixtures.
+
 ## v0.0.63 — 2026-12-13
 
 - Inspect every blocker when a widely shared concept cannot be removed. Long reference lists now have localized page controls, counts and exact paths, available through the UI, CLI, MCP and WebMCP.
