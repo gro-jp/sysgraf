@@ -2,6 +2,10 @@
 
 Versions are sequential release numbers, not semantic-version compatibility promises. Each entry describes what users can do differently and what still needs work.
 
+## v0.0.67 — 2026-12-13
+
+- Added a session handoff with the delivered baseline, unfinished reliability work, pending milestones, definitions of done and restart instructions. Application behavior remains that of v0.0.66; the unverified operation-retention change is not included.
+
 ## v0.0.66 — 2026-12-13
 
 - Remove a screen sketch through the reviewed editor, or remove an occurrence override to restore the shared sketch. Undo pending removal without losing unsaved form changes; independent overrides remain intact.

@@ -1,0 +1,75 @@
+# Session handoff — 2026-12-13
+
+## Resume here
+
+The owner requested a stopping point after two days of work. Application behavior is frozen at [v0.0.66](https://github.com/gro-jp/sysgraf/releases/tag/v0.0.66), commit `5cb3a8873eb4135ce1ffc46a57325386a628896d`. This handoff and the associated version/changelog update are documentation-only. They do **not** complete the full product vision. The next sequential release packages the same application behavior.
+
+Read [intent](../intent.md), [PRD](prd.md), [product direction](product-direction.md), [technical specification](technical-spec.md), [testing](testing.md), and [AGENTS.md](../AGENTS.md). This document owns sequencing, completion evidence and restart instructions; requirements remain in the PRD, implementation contracts in the specification, and decision rationale in ADRs. **KCL supersedes CUE**, including any stale external goal text. Do not restart the project or migrate back to CUE.
+
+Ask the owner which milestone to resume before starting another extended work session. Ask design questions one at a time, with all practical options and a recommendation explained. Agree a bounded stopping point; do not continuously add refinements to the current milestone.
+
+## Delivered baseline and its limits
+
+- Project-scoped local app using pinned Rust stable, Axum, Maud, HTMX and vanilla ES modules; native KCL evaluation and source-preserving reviewed changes. No React/JSX.
+- Map, Outline, Swimlanes, Tree and Cards share model identity, selection and scope. Authored scenarios represent repeated occurrences and logical time; sketches, behaviors, DDD roles and event relationships have supported projections.
+- English, Japanese, English→Japanese and Japanese→English; keyboard/touch browser checks, offline snapshots and draft preservation. Physical-device and manual assistive-technology acceptance are not complete.
+- Persistent interviews preserve question alternatives, recommendations, actual choices and decision references. Focused/project discussions, selectable Codex/AGY/Claude defaults and per-session overrides are implemented. Installed-engine and browser override evidence was collected locally; CI uses deterministic fixtures.
+- Reviewed multi-file proposals, source history, revision conflicts, direct editing/creation/removal within documented limits, specification export, and an initial isolated Rust/HARM red/green generator/profile boundary.
+- `sgf`, MCP, native WebMCP and fallback/browser bridge expose a shared catalog. Multiple actual transport workflows are tested; catalog equality alone does not prove every feature's behavioral parity.
+- MIT OR Apache-2.0, documentation/screenshots, sequential releases and Linux/macOS packages are present. The hosted experience at [sysgraf.com](https://sysgraf.com) is planned, not verified deployed.
+
+The initial scaffold predates the TDD requirement. Do not claim historical 100% TDD, 100% coverage, or that green CI proves absence of all regressions. Large-model navigation fixtures are not proof of whole-project compile/refinement latency. Rich typed contracts, comprehensive generation and full clinical model reconciliation remain unfinished.
+
+## Unmerged work: recover before redesigning
+
+[PR #67](https://github.com/gro-jp/sysgraf/pull/67), head `ae2039d6cadb6a68ecbcc1d60c08ded695aeabfc`, attempted to retain unread background-operation results. **Do not merge that head.** CI run `49059945078` passed Rust/docs, generated-code conformance and all package jobs, but failed 10/157 browser tests. The complete local check exited 1 with 8/157 browser failures. Targeted tests had passed; full-suite failures supersede that limited evidence.
+
+The intended fix protects delayed save/read results from unrelated project traffic. Its implementation protects fresh unread terminal records for five minutes in an eight-record global registry. CI explicitly reported `operation_busy`; other failures included initialization timeouts and missing graph nodes. Browser metadata sync ignores previously unknown completed operations. Abandoned callers filling protected slots is a hypothesis to reproduce, not a proven explanation for every failure.
+
+Preserve delayed-result safety **and** recovery from navigation, closed callers, reload and multiple projects. Do not merely raise capacity, silently retry mutations, acknowledge unseen results, shorten tests, or rerun until green. Start a new short-lived branch from current main and selectively recover the useful tests/implementation from the preserved patch/PR. Reconcile its old version/changelog entry with the next available release number. Do not reuse the old merge/cutover scripts without reviewing their pinned commits, baseline revisions and test assumptions.
+
+A separate mobile scenario-entry issue was reproduced on the v0.0.66 package with a public synthetic fixture: at 390×844 the first chronological command card was outside the viewport in all four language modes. The unused implementation branch was removed; no fix was made. Preserve sticky lane/time axes, manual pan, keyboard focus and selected occurrences when implementing initial reveal. Existing DOM/axe checks did not establish viewport visibility.
+
+## Pending milestones and definitions of done
+
+Every row is pending or partial, not an assertion that nothing exists. Follow the dependency order; separate PRs may subdivide a milestone. Completion requires the evidence in the last column, plus the common delivery gate below.
+
+| Milestone / PRD | Remaining outcome | Definition of done / required evidence |
+|---|---|---|
+| M1 — Operation reliability (P04, P08, P10) | Recover delayed results without starving new work | Reproduce the full-suite queue failure with a minimal deterministic regression; test delayed success/failure, abandoned callers, reload, cross-project isolation, capacity/cancellation and result expiry. Prove no duplicate save and no lost acknowledged source revision. Local full check and every required CI job pass on the exact final head; verify the packaged workflow. |
+| M2 — First-use and mobile workflow (P06, P09, P17, P19) | Make scenario entry and core authoring comfortable | First chronological occurrence is visible on entry at agreed narrow viewports in four language modes; axes remain legible and focus/pan are preserved appropriately. Keyboard, touch, reduced motion, offline return, all five views and actual device/manual AT review have recorded results. Owner completes create→interview→review→edit→export without agent intervention. Update screenshots. |
+| M3 — Canonical rich contracts (P15, P16) | Typed, modular artifacts beyond generic properties | Resolve the representation decision below and record an ADR. Validate database fields/keys/indexes/constraints, UI attributes/states, command/event payloads, producers/handlers/listeners, endpoints/auth/errors, suggested GraphQL schema, valid/invalid examples and test data. Positive/negative fixtures cover references, ownership, migrations and round-trip source preservation. Generated and manual changes use identical validators. |
+| M4 — Complete interview-to-design loop (P13–P16, P23–P24) | Generate complete artifacts from recorded decisions | Realistic story interviews ask one question at a time with options/recommendation and preserve every alternative/choice after reload/export. Generated contracts/behaviors link to the correct decisions; unanswered matters remain explicit. Test rejection, repair, cancel, provider failure, scoped/project conversation and default-X/session-Y attribution for all three engines. Never silently adopt a proposal. |
+| M5 — Dependency-aware refinement and scale (P18, P22) | Practical hundreds/thousands-of-use-case projects | Agree fixture sizes, hardware, time/memory targets first. Measure cold/warm load, navigation, compile, edit, scoped prompt size, proposal and save. Implement dependency closure/invalidation and batching as needed; preserve unrelated authored modules and reject incomplete context instead of silent truncation. Publish reproducible synthetic benchmarks and measured limits. |
+| M6 — Complete reviewed editing/projections (P17, P19) | Edit supported artifacts without mandatory code/node drawing | Inventory missing contract/value/sequence/relationship editing against M3. Shared IDs/revisions stay consistent across views; changes are previewed, validated, conflict-checked and persisted. Removal/reference handling is explicit, never silent cascade. Cover keyboard/touch/four languages and reload across every supported edit. |
+| M7 — Complete automation parity (P12) | Every shipped capability usable from UI, CLI and MCP/WebMCP | Maintain a feature-to-operation matrix, including preferences, sessions, interviews, source/history, edits, projections, specs and generation. Exercise actual `sgf`, both supported MCP protocols, native WebMCP and fallback/bridge outcomes, failures, cancellation and stale revisions; catalog enumeration alone is insufficient. Mark UI-only state versus model mutations explicitly. |
+| M8 — Traceable specification completeness (P20) | Export all reviewed design artifacts coherently | Export from an immutable identified revision, including M3 contracts, decisions, behaviors, examples and unresolved questions. References resolve; cross-context dependencies and batch boundaries remain complete. Preview/download/reload and all transports produce equivalent evidence; provider failure/stale source cannot publish misleading specs. |
+| M9 — Rust/HARM generation and plugin readiness (P21) | Generate useful complete projects from reviewed specs | For representative end-to-end specifications, generated tests fail for the intended missing behavior, implementation passes unchanged acceptance tests, and fresh isolated builds/run checks succeed. Preserve exact files, provenance, bounded repair/cancel/error evidence and review/export. Verify profile capability boundaries and large-output batching. Additional production languages/frameworks remain a later plugin milestone; do not claim the initial profile proves general extensibility. |
+| M10 — Private clinical modeling acceptance (P13–P22) | Reconcile the local reference system fully | Resume the ignored local context audit, map every source context/use case to proposed scenarios/contracts/behaviors and supporting source/tests. Distinguish observed behavior, analyst proposal and owner decision. Reconcile contradictions one question at a time; every context has explicit reviewed coverage/gaps before closure. Run full local app workflows at actual model size. Obtain owner acceptance. No source-derived model, evidence or screenshots enter Git or public CI. |
+| M11 — Test/quality completion (P06, P07, P10) | Meet the requested coverage ambition honestly | Inventory uncovered requirements/branches and build meaningful test-first unit/API/JS coverage plus Playwright where DOM/device behavior requires it. Track coverage and exclusions with rationale; last earlier report was 93.92%, not a current 100% claim. Test localization key parity, safe text rendering, accessibility and failure recovery. Document manual checks and initial-scaffold exception. No assertion weakening; all required checks green. |
+| M12 — Hosted trial and easy distribution (P09) | A working public trial at sysgraf.com | Establish hosting, TLS, deployment/recovery and privacy/isolation contracts; implement an explicit safe local-CLI bridge or clearly separated hosted engine. A web page cannot directly execute a visitor's CLI. Verify public create→model→quick-spec workflow, update ordinary-user installation instructions, release assets/licenses/checksums and screenshots, and state supported platforms/signing limits honestly. |
+| M13 — Final acceptance and bounded maintenance | Close the original scope with evidence | Audit every PRD P01–P24 requirement and original requested artifact against current code, actual UI and tests. Close or explicitly owner-defer each remaining milestone; validate private/public boundaries and installation. Owner approves the complete workflow. Record exact release/evidence and remaining accepted limitations; only then claim the full goal complete. |
+
+## First unresolved architecture question
+
+Canonical contract representation is still awaiting an owner decision. Present one question with these options before implementing M3:
+
+1. **Recommended: JSON Schema 2020-12 contract structures authored inside KCL.** Standardized interoperability and validation vocabulary; KCL remains the authored modular source. Confirm the mapping to database/API/GraphQL projections and compatibility costs.
+2. Native KCL contracts with export-time translation. Strong native composition, but requires explicit translation semantics and tooling.
+3. SysGraf-specific typed contract records. Product-specific ergonomics, but introduces a custom schema vocabulary and migration burden.
+
+This is a recorded recommendation, **not approval**. Do not duplicate this decision across the PRD/spec/ADR; update each only for its own responsibility.
+
+## Local-only restart information
+
+The machine's ignored `.sysgraf/local-research/` holds detailed evidence and the private handoff appendix. Start with `session-handoff-2026-12-13.md`, `goal-audit-v065/README.md`, `context-reconciliation/`, `operation-result-retention/`, `scenario-entry-visibility/`, and `release-upgrades/v0.0.66/`. These paths are local evidence pointers, not files to add to this repository. Temporary scripts under `/tmp` are conveniences, not durable evidence or authorization.
+
+At handoff the packaged v0.0.66 server was running on loopback port 3202. Revalidate the listener/command and workspace before reuse; do not stop an unrelated process or overwrite its model. Back up the private workspace before any upgrade. Read current model/revision rather than reusing an old checkpoint. The local appendix identifies the private source, model, preservation hashes and study results. Public fixtures must remain synthetic.
+
+The owner uses multiple GitHub accounts. Scope `gro-jp` credentials to this repository only; never change their global/default account. Preserve private artifacts and browser drafts, do not log credentials/prompts, and do not send Slack/email.
+
+## Common delivery gate
+
+For each behavior change: smallest meaningful failing test → observed failure → implementation → relevant green suite → self-review/fixes → `./scripts/check.sh` → PR with every required check green → squash merge and delete branch → sequential release at the exact main commit → verify release assets and affected packaged behavior. Keep only main long-lived. Follow [release numbering](releases.md); never reuse a published tag. Archive failed experiments locally before retiring their branches.
+
+Record the exact head, test command/result, coverage scope and known limitations. Run only necessary new checks; do not repeat successful work without a changed dependency or unresolved concern. Stop at the agreed milestone and report a usable local URL/release, rather than silently extending the session.
