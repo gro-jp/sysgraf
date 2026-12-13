@@ -865,7 +865,7 @@ export async function control(args) {
   const {action,value,file=state.file}=args;
   const requireValue=(condition)=>{if(!condition)throw new Error(t('invalid_arguments'));};
   const saveDrafts=()=>storageSet('sysgraf.drafts',state.drafts);
-  if(action.startsWith('card_edit_')||['context_create_open','context_edit_open','concept_create_open','concept_remove_open','relationship_edit_open','relationship_create_open','relationship_remove_open','step_edit_open','transition_edit_open','step_create_open','step_remove_open','transition_create_open','transition_remove_open'].includes(action)) {
+  if(action.startsWith('card_edit_')||['context_create_open','context_edit_open','concept_create_open','concept_remove_open','concept_references_page','relationship_edit_open','relationship_create_open','relationship_remove_open','step_edit_open','transition_edit_open','step_create_open','step_remove_open','transition_create_open','transition_remove_open'].includes(action)) {
     if(action==='context_edit_open'){requireValue(Object.hasOwn(state.snapshot.model.contexts,value));changeContext(value);}
     if(['card_edit_open','concept_remove_open'].includes(action)){
       requireValue(Object.hasOwn(state.snapshot.model.nodes,value));select(value);

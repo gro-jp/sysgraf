@@ -10,6 +10,7 @@ export function operationFor(path, body) {
     '/api/contexts/create/preview':'context_create_preview','/api/contexts/create/save':'context_create_save',
     '/api/concepts/create/preview':'concept_create_preview','/api/concepts/create/save':'concept_create_save',
     '/api/concepts/remove/preview':'concept_remove_preview','/api/concepts/remove/save':'concept_remove_save',
+    '/api/concepts/references':'concept_references',
   };
   let tool=simple[path];
   const relationship=path.match(/^\/api\/relationships\/(create|remove)\/(preview|save)$/);

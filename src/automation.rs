@@ -23,6 +23,7 @@ pub const ACTIONS: &[&str] = &[
     "context_edit_open",
     "concept_create_open",
     "concept_remove_open",
+    "concept_references_page",
     "card_edit_open",
     "relationship_edit_open",
     "relationship_create_open",
@@ -247,13 +248,20 @@ pub fn catalog() -> Vec<Value> {
             read,
         );
     }
+    add(
+        "concept_references",
+        "Read all semantic references to a concept in stable pages at an exact model revision. Offset defaults to 0; limit defaults to 50 and is at most 100. Returns total and model-key paths. Removal errors contain only a bounded diagnostic sample; use this tool for the full report.",
+        json!({"revision":string,"id":string,"offset":{"type":"integer","minimum":0},"limit":{"type":"integer","minimum":1,"maximum":100}}),
+        vec!["revision", "id"],
+        true,
+    );
     for (name, read) in [
         ("concept_remove_preview", true),
         ("concept_remove_save", false),
     ] {
         add(
             name,
-            "Remove one unreferenced concept from literal KCL source. References block removal and return model paths in the error detail. Preview reviews the exact source without publishing; save checks revision, preserves unrelated semantics and creates a backup. No cascade.",
+            "Remove one unreferenced concept from literal KCL source. References block removal; error detail is a bounded sample of model paths. Use concept_references to inspect every reference. Preview reviews the exact source without publishing; save checks revision, preserves unrelated semantics and creates a backup. No cascade.",
             json!({"revision":string,"id":string}),
             vec!["revision", "id"],
             read,
@@ -679,6 +687,10 @@ pub fn catalog() -> Vec<Value> {
                 "Review removing the concept ID in value. Referenced concepts report blockers. Shared card_edit tools validate exact source and save with revision protection.",
                 vec!["value"],
             ),
+            "concept_references_page" => (
+                "Move to the next or previous reference page in the open concept-removal dialog. card_edit_state exposes the revision, total and current paths. Paging rejects stale revisions and never saves changes.",
+                vec!["value"],
+            ),
             "concept_create_open" => (
                 "Open the concept creation form in the current context. Shared card_edit tools inspect fields, choose DDD type and event subscription, review and save.",
                 vec![],
@@ -942,6 +954,7 @@ pub fn catalog() -> Vec<Value> {
             "view" => Some(json!(["graph", "list", "swimlane", "tree", "cards"])),
             "labels" | "tree_expand" => Some(json!(["true", "false"])),
             "zoom" => Some(json!(["in", "out"])),
+            "concept_references_page" => Some(json!(["next", "previous"])),
             "specification_download" => Some(json!(["markdown", "json"])),
             "generation_download" => Some(json!(["tar", "json"])),
             _ => None,
@@ -1251,6 +1264,12 @@ pub(crate) fn dispatch<'a>(
                 .0,
             )
             .map_err(io),
+            "concept_references" => Ok(concept_removal_actions::references(
+                State(app.clone()),
+                Json(serde_json::from_value(args).map_err(io)?),
+            )
+            .await?
+            .0),
             "concept_remove_preview" => Ok(concept_removal_actions::preview(
                 State(app.clone()),
                 Json(serde_json::from_value(args).map_err(io)?),

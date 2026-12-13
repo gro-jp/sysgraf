@@ -67,6 +67,25 @@ pub fn references(model: &Value, id: &str) -> Vec<Vec<String>> {
     paths
 }
 
+/// A valid JSON prefix for bounded error diagnostics. Use the paginated read
+/// endpoint to inspect the complete reference set at the same revision.
+pub fn reference_diagnostic(paths: &[Vec<String>]) -> String {
+    let mut result = String::from("[");
+    for path in paths {
+        let entry = serde_json::to_string(path).expect("string paths serialize");
+        let comma = usize::from(result.len() > 1);
+        if result.len() + comma + entry.len() + 1 > 16 * 1024 {
+            break;
+        }
+        if comma != 0 {
+            result.push(',');
+        }
+        result.push_str(&entry);
+    }
+    result.push(']');
+    result
+}
+
 pub fn expected(mut model: Value, id: &str) -> Result<Value, String> {
     if model["nodes"].get(id).is_none() {
         return Err("concept_missing".into());

@@ -128,3 +128,26 @@ fn removing_a_concept_rejects_unrelated_computed_metadata_changes() {
     );
     assert_eq!(apply(&files, "unused").unwrap_err(), "concept_effect");
 }
+
+#[test]
+fn diagnostic_samples_preserve_complete_paths_and_unicode_with_a_byte_bound() {
+    let paths: Vec<Vec<String>> = (0..400)
+        .map(|index| {
+            vec![
+                "links".into(),
+                format!("{index}_{}\"quoted", "参照".repeat(15)),
+                "from".into(),
+            ]
+        })
+        .collect();
+    let text = sysgraf::concept_removal::reference_diagnostic(&paths);
+    assert!(text.len() <= 16 * 1024);
+    let sample: Vec<Vec<String>> = serde_json::from_str(&text).unwrap();
+    assert!(!sample.is_empty() && sample.len() < paths.len());
+    assert_eq!(sample, paths[..sample.len()]);
+    assert_eq!(sysgraf::concept_removal::reference_diagnostic(&[]), "[]");
+    assert_eq!(
+        sysgraf::concept_removal::reference_diagnostic(&[vec!["x".repeat(20_000)]]),
+        "[]"
+    );
+}

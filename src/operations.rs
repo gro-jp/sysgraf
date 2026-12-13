@@ -184,6 +184,7 @@ pub(crate) const TOOLS: &[&str] = &[
     "concept_create_preview",
     "concept_create_save",
     "concept_remove_preview",
+    "concept_references",
     "concept_remove_save",
     "relationship_create_preview",
     "relationship_create_save",

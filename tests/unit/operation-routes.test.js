@@ -36,3 +36,8 @@ test('concept removal queues the captured revision and ID without introducing ca
  assert.equal(operationFor('/api/concepts/remove/save'),null);
  assert.equal(operationFor('/api/concepts/remove/all',body),null);
 });
+
+test('reference pagination uses the same cancellable operation boundary as other reads',()=>{
+ const body={revision:'r',id:'shared',offset:50,limit:50};
+ assert.deepEqual(operationFor('/api/concepts/references',body),{tool:'concept_references',arguments:body});
+});

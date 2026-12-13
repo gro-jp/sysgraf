@@ -73,3 +73,5 @@ ADRs record choices, alternatives, and consequences. Current mechanics belong in
 - [0038 — Viewport-dependent map card details](0038-map-card-details.md)
 
 - [0039 — Unreferenced concept removal](0039-unreferenced-concept-removal.md)
+
+- [0040 — Paged concept reference reports](0040-paged-concept-references.md)

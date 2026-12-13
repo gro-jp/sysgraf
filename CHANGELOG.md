@@ -2,6 +2,12 @@
 
 Versions are sequential release numbers, not semantic-version compatibility promises. Each entry describes what users can do differently and what still needs work.
 
+## v0.0.63 — 2026-12-13
+
+- Inspect every blocker when a widely shared concept cannot be removed. Long reference lists now have localized page controls, counts and exact paths, available through the UI, CLI, MCP and WebMCP.
+- Large removal errors retain valid JSON summaries instead of truncating a reference list mid-string. Complete reports use revision-checked reads; stale reports never authorize a save.
+- Strengthened rejection tests for computed side effects and unavailable, failed, malformed or timed-out model workers. Referenced concepts still require explicit source/reference edits; removal does not cascade.
+
 ## v0.0.62 — 2026-12-13
 
 - Remove unused concepts through an accessible, bilingual source-review dialog or CLI/MCP/WebMCP. Cancellation preserves the model; saves retain history and reject stale revisions.
