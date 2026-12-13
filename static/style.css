@@ -1811,3 +1811,6 @@ dialog::backdrop {
 
 #concept-remove-references {overflow-wrap:anywhere;}
 #concept-reference-pages button {margin-inline-end:8px;margin-block-end:8px;}
+
+.sketch-edit-body {min-width:0;border:0;padding:0;margin-block:16px;}
+.sketch-removal-notice {margin-block:16px;padding:8px 12px;border-inline-start:3px solid var(--line);}
