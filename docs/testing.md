@@ -51,6 +51,7 @@ Write and run a failing test, implement the behavior, then refactor with checks 
 | Native WebMCP registration and execution adapter | Browser registration/execution tests; native Chromium verification |
 | Project isolation, route parameters and shared runtime ownership | Rust project tests and Playwright separate drafts/source |
 | Interview question contract, persistence, retry/interruption and stale acceptance | Rust tests with fixture Codex and real KCL |
+| Interview/decision automation lifecycle | CLI, both MCP protocols, native WebMCP and fallback preserve every alternative and the actual nonrecommended answer, export JSON/bilingual Markdown ADRs, review before applying, and retain behavior-to-decision links after reload. Synthetic fixtures characterize existing behavior. |
 | ADR projections, complete alternatives, actual/free-text choices, stable IDs and bilingual export | Rust unit tests and Playwright decision review/download |
 | Story interview, reload, explicit acceptance, bilingual touch choices | Playwright and axe |
 | Catalog-first interview, context expansion/repetition/errors, source manifests, semantic boundaries and >2 MB unrelated source | Rust unit and subprocess integration tests |
