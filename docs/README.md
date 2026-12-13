@@ -4,6 +4,7 @@ New here? Start with [what SysGraf is for](../intent.md), then [getting started]
 
 | Document | Question it answers |
 |---|---|
+| [Session handoff](handoff.md) | What is delivered, what remains, and how does the next session prove completion? |
 | [Installation](installation.md) | How do I download, launch, stop, or build it? |
 | [Getting started](getting-started.md) | How do I explore and change my first model? |
 | [Modeling guide](modeling.md) | How do KCL files and domain concepts fit together? |
