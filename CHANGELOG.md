@@ -2,6 +2,11 @@
 
 Versions are sequential release numbers, not semantic-version compatibility promises. Each entry describes what users can do differently and what still needs work.
 
+## v0.0.67 — 2026-12-13
+
+- Keep completed background results available until retrieved, even while another project loads repeatedly. Fresh unread results now protect their queue slots instead of disappearing before the next poll.
+- The queue remains bounded: unread results become eligible for eviction five minutes after completion, and a full protected queue reports busy before starting new work. Results remain temporary and do not survive a server restart.
+
 ## v0.0.66 — 2026-12-13
 
 - Remove a screen sketch through the reviewed editor, or remove an occurrence override to restore the shared sketch. Undo pending removal without losing unsaved form changes; independent overrides remain intact.

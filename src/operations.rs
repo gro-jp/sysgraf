@@ -1,11 +1,12 @@
 //! Bounded background execution for local model operations.
 use super::*;
-use std::{collections::VecDeque, future::Future};
+use std::{collections::VecDeque, future::Future, time::Instant};
 use tokio::{sync::Semaphore, task::AbortHandle};
 
 const CAPACITY: usize = 8;
 const RESULT_LIMIT: usize = 32 * 1024 * 1024;
 const DIAGNOSTIC_LIMIT: usize = 64 * 1024;
+const UNREAD_RETENTION: Duration = Duration::from_secs(300);
 
 #[derive(Clone, Debug, Serialize)]
 pub(crate) struct Record {
@@ -22,6 +23,17 @@ struct Entry {
     root: PathBuf,
     record: Record,
     abort: Option<AbortHandle>,
+    completed_at: Option<Instant>,
+    terminal_observed: bool,
+}
+impl Entry {
+    fn can_evict_at(&self, now: Instant) -> bool {
+        !matches!(self.record.status.as_str(), "queued" | "running")
+            && (self.terminal_observed
+                || self.completed_at.is_some_and(|finished| {
+                    now.saturating_duration_since(finished) >= UNREAD_RETENTION
+                }))
+    }
 }
 #[derive(Clone)]
 pub(crate) struct Registry {
@@ -49,9 +61,10 @@ impl Registry {
     {
         let mut entries = self.entries.lock().await;
         if entries.len() == CAPACITY {
+            let now = Instant::now();
             let index = entries
                 .iter()
-                .position(|e| !matches!(e.record.status.as_str(), "queued" | "running"))
+                .position(|e| e.can_evict_at(now))
                 .ok_or_else(|| fail("operation_busy", ""))?;
             entries.remove(index);
         }
@@ -68,6 +81,8 @@ impl Registry {
             root,
             record: record.clone(),
             abort: None,
+            completed_at: None,
+            terminal_observed: false,
         });
         let registry = self.clone();
         let handle = tokio::spawn(async move {
@@ -112,6 +127,7 @@ impl Registry {
             }
             entry.record.can_cancel = false;
             entry.abort = None;
+            entry.completed_at = Some(Instant::now());
             match result {
                 Ok(value) => {
                     entry.record.status = "succeeded".into();
@@ -136,13 +152,15 @@ impl Registry {
         Ok(record)
     }
     async fn get(&self, root: &std::path::Path, id: &str) -> Result<Record> {
-        self.entries
-            .lock()
-            .await
-            .iter()
+        let mut entries = self.entries.lock().await;
+        let entry = entries
+            .iter_mut()
             .find(|e| e.root == root && e.record.id == id)
-            .map(|e| e.record.clone())
-            .ok_or_else(|| fail("operation_missing", ""))
+            .ok_or_else(|| fail("operation_missing", ""))?;
+        if !matches!(entry.record.status.as_str(), "queued" | "running") {
+            entry.terminal_observed = true;
+        }
+        Ok(entry.record.clone())
     }
     async fn cancel(&self, root: &std::path::Path, id: &str) -> Result<Record> {
         let mut entries = self.entries.lock().await;
@@ -155,6 +173,9 @@ impl Registry {
         }
         entry.record.status = "cancelled".into();
         entry.record.can_cancel = false;
+        entry.completed_at = Some(Instant::now());
+        // Cancellation returns the terminal record to its caller directly.
+        entry.terminal_observed = true;
         if let Some(abort) = entry.abort.take() {
             abort.abort();
         }
@@ -374,6 +395,233 @@ mod integration_tests {
 #[cfg(test)]
 mod tests {
     use super::*;
+    async fn terminal_without_get(registry: &Registry, id: &str) {
+        tokio::time::timeout(Duration::from_secs(3), async {
+            loop {
+                if registry.entries.lock().await.iter().any(|entry| {
+                    entry.record.id == id
+                        && !matches!(entry.record.status.as_str(), "queued" | "running")
+                }) {
+                    return;
+                }
+                tokio::task::yield_now().await;
+            }
+        })
+        .await
+        .unwrap();
+    }
+
+    #[tokio::test]
+    async fn unread_results_and_failures_survive_other_project_traffic() {
+        let registry = Registry::default();
+        let result = registry
+            .enqueue("delayed".into(), "model_save".into(), false, async {
+                Ok(json!({"revision":"published-once"}))
+            })
+            .await
+            .unwrap();
+        let failure = registry
+            .enqueue("delayed".into(), "model_save".into(), false, async {
+                Err(ApiError(StatusCode::CONFLICT, "conflict", "stale".into()))
+            })
+            .await
+            .unwrap();
+        terminal_without_get(&registry, &result.id).await;
+        terminal_without_get(&registry, &failure.id).await;
+        for _ in 0..CAPACITY * 3 {
+            let next = registry
+                .enqueue("project".into(), "workspace_get".into(), true, async {
+                    Ok(json!("read"))
+                })
+                .await
+                .unwrap();
+            status(&registry, &next.id, "succeeded").await;
+        }
+        assert_eq!(
+            registry
+                .get(std::path::Path::new("delayed"), &result.id)
+                .await
+                .unwrap()
+                .result,
+            Some(json!({"revision":"published-once"}))
+        );
+        assert_eq!(
+            registry
+                .get(std::path::Path::new("delayed"), &failure.id)
+                .await
+                .unwrap()
+                .error,
+            Some(json!({"status":409,"error":"conflict","detail":"stale"}))
+        );
+        assert_eq!(registry.entries.lock().await.len(), CAPACITY);
+    }
+
+    #[tokio::test]
+    async fn unread_capacity_rejects_new_work_until_a_scoped_terminal_get() {
+        let registry = Registry::default();
+        let mut ids = Vec::new();
+        for _ in 0..CAPACITY {
+            let record = registry
+                .enqueue("project".into(), "workspace_get".into(), true, async {
+                    Ok(json!("retained"))
+                })
+                .await
+                .unwrap();
+            terminal_without_get(&registry, &record.id).await;
+            ids.push(record.id);
+        }
+        assert_eq!(
+            registry
+                .get(std::path::Path::new("other"), &ids[0])
+                .await
+                .unwrap_err()
+                .1,
+            "operation_missing"
+        );
+        let result = registry
+            .enqueue("project".into(), "model_save".into(), false, async {
+                panic!("Rejected work must never execute")
+            })
+            .await;
+        assert_eq!(result.unwrap_err().1, "operation_busy");
+        assert_eq!(
+            registry
+                .get(std::path::Path::new("project"), &ids[0])
+                .await
+                .unwrap()
+                .result,
+            Some(json!("retained"))
+        );
+        let accepted = registry
+            .enqueue("project".into(), "workspace_get".into(), true, async {
+                Ok(json!("accepted"))
+            })
+            .await
+            .unwrap();
+        assert_eq!(
+            status(&registry, &accepted.id, "succeeded").await.result,
+            Some(json!("accepted"))
+        );
+        assert!(
+            registry
+                .get(std::path::Path::new("project"), &ids[0])
+                .await
+                .is_err()
+        );
+        for id in &ids[1..] {
+            assert_eq!(
+                registry
+                    .get(std::path::Path::new("project"), id)
+                    .await
+                    .unwrap()
+                    .result,
+                Some(json!("retained"))
+            );
+        }
+    }
+
+    #[test]
+    fn unread_expiry_starts_at_completion_and_never_evicts_active_work() {
+        let finished = std::time::Instant::now();
+        let mut entry = Entry {
+            root: "project".into(),
+            record: Record {
+                id: "id".into(),
+                tool: "workspace_get".into(),
+                status: "succeeded".into(),
+                can_cancel: false,
+                result: Some(json!("result")),
+                error: None,
+            },
+            abort: None,
+            completed_at: Some(finished),
+            terminal_observed: false,
+        };
+        for state in ["succeeded", "failed", "cancelled"] {
+            entry.record.status = state.into();
+            assert!(!entry.can_evict_at(finished + Duration::from_secs(299)));
+            assert!(entry.can_evict_at(finished + Duration::from_secs(300)));
+            entry.terminal_observed = true;
+            assert!(entry.can_evict_at(finished));
+            entry.terminal_observed = false;
+        }
+        for state in ["queued", "running"] {
+            entry.record.status = state.into();
+            entry.terminal_observed = true;
+            assert!(!entry.can_evict_at(finished + Duration::from_secs(600)));
+        }
+        entry.record.status = "succeeded".into();
+        entry.terminal_observed = false;
+        entry.completed_at = None;
+        assert!(!entry.can_evict_at(finished + Duration::from_secs(600)));
+    }
+
+    #[tokio::test]
+    async fn polling_active_work_and_listing_results_does_not_acknowledge_completion() {
+        let registry = Registry::default();
+        let (finish, wait) = tokio::sync::oneshot::channel();
+        let record = registry
+            .enqueue("project".into(), "workspace_get".into(), true, async {
+                wait.await.unwrap();
+                Ok(json!("unread"))
+            })
+            .await
+            .unwrap();
+        status(&registry, &record.id, "running").await;
+        finish.send(()).unwrap();
+        terminal_without_get(&registry, &record.id).await;
+        let mut app = crate::tests::app();
+        app.root = "project".into();
+        app.operations = registry.clone();
+        assert_eq!(list(&app).await["operations"][0]["status"], "succeeded");
+        for _ in 0..CAPACITY * 2 {
+            let next = registry
+                .enqueue("project".into(), "workspace_get".into(), true, async {
+                    Ok(json!("read"))
+                })
+                .await
+                .unwrap();
+            status(&registry, &next.id, "succeeded").await;
+        }
+        assert_eq!(
+            registry.get(&app.root, &record.id).await.unwrap().result,
+            Some(json!("unread"))
+        );
+    }
+
+    #[tokio::test]
+    async fn abandoned_results_expire_under_pressure_without_growing_the_registry() {
+        let registry = Registry::default();
+        let mut first = None;
+        for _ in 0..CAPACITY {
+            let record = registry
+                .enqueue("project".into(), "workspace_get".into(), true, async {
+                    Ok(json!("unread"))
+                })
+                .await
+                .unwrap();
+            terminal_without_get(&registry, &record.id).await;
+            first.get_or_insert(record.id);
+        }
+        registry.entries.lock().await[0].completed_at = Some(Instant::now() - UNREAD_RETENTION);
+        let accepted = registry
+            .enqueue("project".into(), "workspace_get".into(), true, async {
+                Ok(json!("accepted"))
+            })
+            .await
+            .unwrap();
+        status(&registry, &accepted.id, "succeeded").await;
+        assert_eq!(registry.entries.lock().await.len(), CAPACITY);
+        assert_eq!(
+            registry
+                .get(std::path::Path::new("project"), &first.unwrap())
+                .await
+                .unwrap_err()
+                .1,
+            "operation_missing"
+        );
+    }
+
     async fn status(registry: &Registry, id: &str, expected: &str) -> Record {
         tokio::time::timeout(Duration::from_secs(3), async {
             loop {

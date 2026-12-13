@@ -49,7 +49,7 @@ export const messages = {
   operation_save_finishes: ["Saving has started; wait for its result before retrying.", "保存を開始しました。再試行する前に結果を確認してください。"],
   operation_dismiss: ["Dismiss", "閉じる"],
   operation_missing: ["This operation is no longer retained, or the server restarted. Check the current model before retrying a save.", "処理の記録が保持期間外になったか、サーバーが再起動しました。保存を再試行する前に現在のモデルを確認してください。"],
-  operation_busy: ["The operation queue is full. Wait for a result or cancel queued work.", "処理の待機枠がいっぱいです。完了を待つか、待機中の処理をキャンセルしてください。"],
+  operation_busy: ["The operation queue is full. Check completed results or cancel queued work, then try again.", "処理の待機枠がいっぱいです。完了した結果を確認するか、待機中の処理をキャンセルしてから再試行してください。"],
   operation_not_cancellable: ["This operation can no longer be cancelled. Check its result.", "この処理はキャンセルできません。結果を確認してください。"],
   operation_tool: ["This action cannot run as a model operation.", "この操作はモデルのバックグラウンド処理に対応していません。"],
   operation_result_limit: ["The operation result exceeds 32 MiB. Check the current model before retrying a save.", "処理結果が32 MiBを超えています。保存を再試行する前に現在のモデルを確認してください。"],
