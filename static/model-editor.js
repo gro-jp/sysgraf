@@ -79,6 +79,16 @@ function readSketch() {
 }
 function sketchChange(action,id) {
   if(!sketchDraft||busy)throw new Error(t('invalid_arguments'));
+  if(action==='remove_sketch'||action==='keep_sketch'){
+    if(!sketchDraft.current)throw new Error(t('invalid_arguments'));
+    sketchDraft.removing=action==='remove_sketch';
+    sketchDraft.body.disabled=sketchDraft.removing;
+    sketchDraft.toggle.dataset.i18n=sketchDraft.removing?'sketch_keep':'sketch_remove';
+    sketchDraft.toggle.textContent=t(sketchDraft.toggle.dataset.i18n);
+    sketchDraft.notice.hidden=!sketchDraft.removing;
+    invalidate();return;
+  }
+  if(sketchDraft.removing)throw new Error(t('invalid_arguments'));
   if(action==='create'){
     if(sketchDraft.current)throw new Error(t('invalid_arguments'));
     sketchDraft.current=structuredClone(sketchDraft.inherited??{title:sketchDraft.title,elements:[]});
@@ -98,9 +108,13 @@ function renderSketch() {
   const help=document.createElement('p');help.dataset.i18n=kind==='step'?'sketch_edit_occurrence':'sketch_edit_shared';help.textContent=t(help.dataset.i18n);host.append(help);
   function button(parent,key,action,id,disabled=false){
     const control=document.createElement('button');control.type='button';control.dataset.i18n=key;control.textContent=t(key);control.disabled=disabled;
-    control.addEventListener('click',()=>{try{sketchChange(action,id);}catch(error){status(error.message);}});parent.append(control);
+    control.addEventListener('click',()=>{try{sketchChange(typeof action==='function'?action():action,id);}catch(error){status(error.message);}});parent.append(control);return control;
   }
   if(!sketch){button(host,'sketch_create','create');return;}
+  sketchDraft.toggle=button(host,'sketch_remove',()=>sketchDraft.removing?'keep_sketch':'remove_sketch');
+  const notice=document.createElement('p');notice.className='sketch-removal-notice';notice.setAttribute('role','status');notice.hidden=true;notice.dataset.i18n=kind==='step'?'sketch_remove_occurrence':'sketch_remove_shared';notice.textContent=t(notice.dataset.i18n);host.append(notice);sketchDraft.notice=notice;
+  const body=document.createElement('fieldset');body.className='sketch-edit-body';
+  const legend=document.createElement('legend');legend.className='sr-only';legend.dataset.i18n='ui_sketch';legend.textContent=t('ui_sketch');body.append(legend);host.append(body);sketchDraft.body=body;
   function bilingual(parent,path,key,value) {
     const group=document.createElement('div');group.className='model-edit-languages';parent.append(group);
     for(const lang of (locale.startsWith('ja')?['ja','en']:['en','ja'])){
@@ -109,10 +123,10 @@ function renderSketch() {
       Object.assign(fields.at(-1),{sketch:true,sketchLabel:key});fields.at(-1).input.rows=2;
     }
   }
-  bilingual(host,[...path,'title'],'sketch_title',sketch.title);
+  bilingual(body,[...path,'title'],'sketch_title',sketch.title);
   for(const [index,item] of sketch.elements.entries()){
     const group=document.createElement('fieldset');group.className='sketch-edit-element';
-    const legend=document.createElement('legend');legend.dataset.sketchIndex=String(index+1);legend.textContent=t('sketch_element_number',{n:index+1});group.append(legend);host.append(group);
+    const legend=document.createElement('legend');legend.dataset.sketchIndex=String(index+1);legend.textContent=t('sketch_element_number',{n:index+1});group.append(legend);body.append(group);
     const itemPath=[...path,'elements',String(index)];
     field(group,[...itemPath,'kind'],t('sketch_element_kind'),item.kind,false,null,['text','field','action'].map(id=>[id,t('sketch_kind_'+id)]));
     Object.assign(fields.at(-1),{sketch:true,sketchOption:true});
@@ -121,7 +135,7 @@ function renderSketch() {
     const controls=document.createElement('div');controls.className='sketch-edit-actions';group.append(controls);
     button(controls,'sketch_move_up','up',item.id,index===0);button(controls,'sketch_move_down','down',item.id,index===sketch.elements.length-1);button(controls,'sketch_remove_element','remove',item.id);
   }
-  button(host,'sketch_add_element','add',undefined,sketch.elements.length>=32);
+  button(body,'sketch_add_element','add',undefined,sketch.elements.length>=32);
   const limit=document.createElement('p');limit.dataset.i18n='sketch_structure_help';limit.textContent=t('sketch_structure_help');host.append(limit);
 }
 function setBusy(value) {
@@ -157,9 +171,10 @@ async function referenceTurn(direction){
 }
 function status(message) {$('#model-edit-status').textContent=message;}
 function edits() {
-  const result=fields.filter(field=>!(field.sketch&&sketchDraft?.structural)).filter(({input,original,created})=>created||input.value!==String(original??''))
+  const result=fields.filter(field=>!(field.sketch&&(sketchDraft?.structural||sketchDraft?.removing))).filter(({input,original,created})=>created||input.value!==String(original??''))
     .map(({path,input})=>({path,value:input.type==='number'?Number(input.value):input.value}));
-  if(sketchDraft?.structural)result.push({path:sketchDraft.path,value:readSketch()});
+  if(sketchDraft?.removing){if(sketchDraft.authored)result.push({path:sketchDraft.path,remove:true});}
+  else if(sketchDraft?.structural)result.push({path:sketchDraft.path,value:readSketch()});
   return result;
 }
 function relationshipInput() {
@@ -348,7 +363,7 @@ export function open(context,id,targetKind='node',scope='') {
   if((kind==='node'&&node.kind==='view')||(kind==='step'&&model.nodes[node.node]?.kind==='view')){
     const host=document.createElement('section');host.className='sketch-edit-section';values.append(host);
     const concept=kind==='step'?model.nodes[node.node]:node;
-    sketchDraft={host,path:kind==='step'?['scenarios',scope,'steps',id,'sketch']:['nodes',id,'sketch'],current:node.sketch?structuredClone(node.sketch):null,inherited:kind==='step'?concept.sketch:null,title:concept.name,structural:false};renderSketch();
+    sketchDraft={host,path:kind==='step'?['scenarios',scope,'steps',id,'sketch']:['nodes',id,'sketch'],current:node.sketch?structuredClone(node.sketch):null,inherited:kind==='step'?concept.sketch:null,title:concept.name,structural:false,authored:Boolean(node.sketch),removing:false};renderSketch();
   }
   for(const [key,value] of Object.entries(kind==='node'?node.properties||{}:{}))field(properties,['nodes',id,'properties',key],key,value);
   $('#model-edit-key').value='';$('#model-edit-value').value='';
@@ -359,7 +374,7 @@ export function open(context,id,targetKind='node',scope='') {
 export function formState() {
   return {open:$('#model-edit-dialog').open,node:kind==='node'?nodeId??null:null,target:{kind,id:creates(kind)?(fields.find(field=>field.path.length===1&&field.path[0]==='id')?.input.value??nodeId):nodeId??null,...(scenarioId?{scenario:scenarioId}:{})},revision:base?.revision??null,busy,ready:$('#model-edit-dialog').open&&Boolean(candidate),status:$('#model-edit-status').textContent,
     references:referencePage?structuredClone(referencePage):null,
-    sketch:sketchDraft?{path:sketchDraft.path,value:readSketch(),structural:sketchDraft.structural}:null,
+    sketch:sketchDraft?{path:sketchDraft.path,value:readSketch(),structural:sketchDraft.structural,removing:sketchDraft.removing}:null,
     fields:fields.map(({path,input,options})=>({id:input.id,path,value:input.value,...(options?{options:[...input.options].map(option=>({value:option.value,label:option.textContent}))}:{})}))};
 }
 export async function control(context,action,args) {
@@ -376,7 +391,7 @@ export async function control(context,action,args) {
     case 'card_edit_close':$('#model-edit-dialog').close();break;
     case 'card_edit_set':{
       const field=fields.find(field=>field.input.id===args.id);
-      if(!field||(field.options&&!field.options.some(([id])=>id===args.value)))throw new Error(t('invalid_arguments'));
+      if(!field||field.input.matches(':disabled')||(field.options&&!field.options.some(([id])=>id===args.value)))throw new Error(t('invalid_arguments'));
       field.input.value=args.value;invalidate();break;
     }
     case 'card_edit_sketch':sketchChange(args.value,args.id);break;

@@ -4,11 +4,17 @@ use serde_json::Value;
 use std::collections::BTreeMap;
 
 #[derive(serde::Deserialize, serde::Serialize)]
-#[serde(deny_unknown_fields)]
-pub struct Edit {
-    pub path: Vec<String>,
-    #[serde(deserialize_with = "required_value")]
-    pub value: Value,
+#[serde(untagged, deny_unknown_fields)]
+pub enum Edit {
+    Set {
+        path: Vec<String>,
+        #[serde(deserialize_with = "required_value")]
+        value: Value,
+    },
+    Remove {
+        path: Vec<String>,
+        remove: bool,
+    },
 }
 fn required_value<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Value, D::Error> {
     serde::Deserialize::deserialize(deserializer)
@@ -40,8 +46,22 @@ pub fn apply(request: Request) -> Result<Value, String> {
     let mut files = request.files;
     let mut modules = BTreeMap::new();
     for edit in request.edits {
-        let path: Vec<&str> = edit.path.iter().map(String::as_str).collect();
-        files = set_cached(&files, &path, &edit.value, &mut modules, false)?;
+        match edit {
+            Edit::Set { path, value } => {
+                let path: Vec<&str> = path.iter().map(String::as_str).collect();
+                files = set_cached(&files, &path, &value, &mut modules, false)?;
+            }
+            Edit::Remove { path, remove: true } => {
+                let path: Vec<&str> = path.iter().map(String::as_str).collect();
+                if !sketch_path(&path) {
+                    return Err("edit_target".into());
+                }
+                files = remove(&files, &path)?;
+                // Deletion shifts source positions used by subsequent edits.
+                modules.clear();
+            }
+            Edit::Remove { remove: false, .. } => return Err("edit_target".into()),
+        }
     }
     // Validation builds its own AST; release edit-only trees before that work.
     drop(modules);
@@ -421,6 +441,13 @@ fn locate_removal(
     Ok(())
 }
 
+fn sketch_path(path: &[&str]) -> bool {
+    matches!(
+        path,
+        ["nodes", _, "sketch"] | ["scenarios", _, "steps", _, "sketch"]
+    )
+}
+
 pub(crate) fn remove(
     files: &BTreeMap<String, String>,
     path: &[&str],
@@ -428,7 +455,8 @@ pub(crate) fn remove(
     if !matches!(
         path,
         ["nodes" | "links", _] | ["scenarios", _, "steps" | "transitions", _]
-    ) {
+    ) && !sketch_path(path)
+    {
         return Err("edit_target".into());
     }
     let _guard = crate::model::EVALUATOR
@@ -492,6 +520,58 @@ mod tests {
     use super::*;
     use serde_json::json;
     use std::collections::BTreeMap;
+    #[test]
+    fn sketch_removal_is_explicit_and_preserves_required_set_values() {
+        for invalid in [
+            json!({"path":["nodes","board","sketch"]}),
+            json!({"path":["nodes","board","sketch"],"remove":true,"value":null}),
+            json!({"path":["nodes","board","sketch"],"remove":"true"}),
+        ] {
+            assert!(serde_json::from_value::<Edit>(invalid).is_err());
+        }
+        assert!(matches!(
+            serde_json::from_value::<Edit>(json!({"path":["name"],"value":null})).unwrap(),
+            Edit::Set {
+                value: Value::Null,
+                ..
+            }
+        ));
+        for (path, flag) in [
+            (json!(["nodes", "board"]), true),
+            (json!(["nodes", "board", "sketch"]), false),
+        ] {
+            let edit = serde_json::from_value(json!({"path":path,"remove":flag})).unwrap();
+            assert_eq!(
+                apply(Request {
+                    files: BTreeMap::new(),
+                    edits: vec![edit]
+                })
+                .unwrap_err(),
+                "edit_target"
+            );
+        }
+    }
+
+    #[test]
+    fn sketch_removal_preserves_neighbors_and_rejects_ambiguous_ownership() {
+        let source = "# Keep\nmodel: Project {nodes: {screen: {name: {en: \"Screen\"}, sketch: {title: {en: \"Before\"}, elements: []}, properties: {note: \"Keep\"}}}}\n";
+        let files = BTreeMap::from([
+            ("screen.k".into(), source.into()),
+            ("notes.k".into(), "# Unrelated\n".into()),
+        ]);
+        let path = ["nodes", "screen", "sketch"];
+        let removed = remove(&files, &path).unwrap();
+        assert_eq!(
+            removed["screen.k"],
+            source.replace("sketch: {title: {en: \"Before\"}, elements: []},", "")
+        );
+        assert_eq!(removed["notes.k"], files["notes.k"]);
+        assert_eq!(remove(&removed, &path).unwrap_err(), "edit_target");
+        let mut ambiguous = files.clone();
+        ambiguous.insert("duplicate.k".into(), source.into());
+        assert_eq!(remove(&ambiguous, &path).unwrap_err(), "edit_ambiguous");
+    }
+
     fn files() -> BTreeMap<String, String> {
         BTreeMap::from([
             ("schema.k".into(),include_str!("../models/schema.k").into()),
@@ -553,7 +633,7 @@ mod tests {
         for index in 0..32 {
             for key in ["label", "value"] {
                 for lang in ["en", "ja"] {
-                    edits.push(Edit {
+                    edits.push(Edit::Set {
                         path: vec![
                             "nodes".into(),
                             "board".into(),
@@ -587,7 +667,7 @@ mod tests {
         }
         for count in [0, 257] {
             let edits = (0..count)
-                .map(|_| Edit {
+                .map(|_| Edit::Set {
                     path: vec!["name".into(), "en".into()],
                     value: json!("No"),
                 })

@@ -203,8 +203,8 @@ pub fn catalog() -> Vec<Value> {
     for (name, read) in [("model_edits_preview", true), ("model_edits_save", false)] {
         add(
             name,
-            "Edit authored KCL fields by model path. Preview returns validated source changes; save rechecks revision and publishes atomically with backup. Ambiguous or computed ownership is rejected.",
-            json!({"revision":string,"edits":{"type":"array","minItems":1,"maxItems":256,"items":{"type":"object","properties":{"path":{"type":"array","minItems":1,"items":{"type":"string"}},"value":{}},"required":["path","value"],"additionalProperties":false}}}),
+            "Edit authored KCL fields by model path using value, or remove:true for an optional node/occurrence sketch. Preview returns validated source changes; save rechecks revision and publishes atomically with backup. Ambiguous or computed ownership is rejected.",
+            json!({"revision":string,"edits":{"type":"array","minItems":1,"maxItems":256,"items":{"oneOf":[{"type":"object","properties":{"path":{"type":"array","minItems":1,"items":{"type":"string"}},"value":{}},"required":["path","value"],"additionalProperties":false},{"type":"object","properties":{"path":{"type":"array","minItems":1,"items":{"type":"string"}},"remove":{"type":"boolean","enum":[true]}},"required":["path","remove"],"additionalProperties":false}]}}}),
             vec!["revision", "edits"],
             read,
         );
@@ -720,7 +720,7 @@ pub fn catalog() -> Vec<Value> {
                 vec!["id", "value"],
             ),
             "card_edit_sketch" => (
-                "Change the open screen sketch: value is create, add, remove, up or down. For add, id is an optional new element ID; remove/up/down require the existing element id. Changes require card_edit_validate and card_edit_save. Creating an occurrence override copies its inherited sketch.",
+                "Change the open screen sketch: value is create, add, remove, up, down, remove_sketch or keep_sketch. remove_sketch stages removal of the optional sketch; keep_sketch undoes it before saving. For add, id is an optional new element ID; remove/up/down require the existing element id. Changes require card_edit_validate and card_edit_save. Creating an occurrence override copies its inherited sketch.",
                 vec!["value"],
             ),
             "card_edit_property" => (
@@ -987,11 +987,25 @@ pub fn catalog() -> Vec<Value> {
 }
 
 fn valid_value(schema: &Value, value: &Value) -> bool {
+    if let Some(alternatives) = schema["oneOf"].as_array() {
+        if alternatives
+            .iter()
+            .filter(|rule| valid_value(rule, value))
+            .count()
+            != 1
+        {
+            return false;
+        }
+        if schema.get("type").is_none() {
+            return true;
+        }
+    }
     if schema.as_object().is_some_and(|object| object.is_empty()) {
         return true;
     }
     let matches = |kind: &Value| match kind.as_str() {
         Some("string") => value.is_string(),
+        Some("boolean") => value.is_boolean(),
         Some("number") => value.is_number(),
         Some("integer") => value.as_f64().is_some_and(|number| number.fract() == 0.0),
         Some("array") => value.is_array(),
@@ -2210,6 +2224,19 @@ mod tests {
                 )
                 .is_err()
             );
+        }
+    }
+    #[test]
+    fn direct_edit_tools_accept_only_explicit_exclusive_removal() {
+        for name in ["model_edits_preview", "model_edits_save"] {
+            assert!(validate(name, &json!({"revision":"base","edits":[{"path":["nodes","screen","sketch"],"remove":true}]})).is_ok());
+            for edit in [
+                json!({"path":["nodes","screen","sketch"],"remove":false}),
+                json!({"path":["nodes","screen","sketch"],"remove":true,"value":null}),
+                json!({"path":["nodes","screen","sketch"],"remove":"true"}),
+            ] {
+                assert!(validate(name, &json!({"revision":"base","edits":[edit]})).is_err());
+            }
         }
     }
     #[test]

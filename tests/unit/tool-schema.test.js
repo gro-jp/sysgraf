@@ -25,3 +25,13 @@ test('scenario orders accept bounded whole numbers and reject fractional or nonn
   for(const value of [1,1.0,100000])assert.equal(validArguments(order,value),true);
   for(const value of [0,-1,1.5,100001,NaN,Infinity,'1',null])assert.equal(validArguments(order,value),false);
 });
+test('exclusive set or removal edits validate consistently with the server catalog',()=>{
+ const path={type:'array',minItems:1,items:{type:'string'}};
+ const edit={oneOf:[
+  {type:'object',properties:{path,value:{}},required:['path','value'],additionalProperties:false},
+  {type:'object',properties:{path,remove:{type:'boolean',enum:[true]}},required:['path','remove'],additionalProperties:false}
+ ]};
+ for(const value of [{path:['nodes','screen','sketch'],remove:true},{path:['name'],value:null},{path:['name'],value:'Name'}])assert.equal(validArguments(edit,value),true);
+ for(const value of [{path:['name']},{path:['name'],remove:false},{path:['name'],remove:'true'},{path:['name'],remove:true,value:null},{path:[],remove:true}])assert.equal(validArguments(edit,value),false);
+ assert.equal(validArguments({oneOf:[{type:'string'},{type:'string'}]},'both'),false);
+});

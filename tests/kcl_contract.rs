@@ -275,7 +275,7 @@ fn explicit_records_compile_and_allow_source_preserving_sketch_edits() {
     assert!(!indexed.modules["workspace.k"].opaque);
     let result = sysgraf::source_edits::apply(sysgraf::source_edits::Request {
         files,
-        edits: vec![sysgraf::source_edits::Edit {
+        edits: vec![sysgraf::source_edits::Edit::Set {
             path: ["nodes", "screen", "sketch", "elements", "0", "value", "ja"]
                 .into_iter()
                 .map(str::to_string)
