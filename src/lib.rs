@@ -698,6 +698,10 @@ fn router(app: App) -> Router {
             post(context_actions::create_save),
         )
         .route(
+            "/api/concepts/references",
+            post(concept_removal_actions::references),
+        )
+        .route(
             "/api/concepts/remove/preview",
             post(concept_removal_actions::preview),
         )

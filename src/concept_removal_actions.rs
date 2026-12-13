@@ -6,6 +6,46 @@ pub(crate) struct Input {
     revision: String,
     id: String,
 }
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct ReferenceInput {
+    revision: String,
+    id: String,
+    #[serde(default)]
+    offset: usize,
+    #[serde(default = "reference_page_limit")]
+    limit: usize,
+}
+fn reference_page_limit() -> usize {
+    50
+}
+pub(crate) async fn references(
+    State(app): State<App>,
+    Json(input): Json<ReferenceInput>,
+) -> Result<Json<Value>> {
+    if input.limit == 0 || input.limit > 100 {
+        return Err(fail("invalid_arguments", ""));
+    }
+    let files = read_files(&app).await?;
+    check_revision(&files, &input.revision)?;
+    let model = compile(&app, &files).await?;
+    if model["nodes"].get(&input.id).is_none() {
+        return Err(fail("concept_missing", ""));
+    }
+    let paths = concept_removal::references(&model, &input.id);
+    let total = paths.len();
+    if input.offset > total {
+        return Err(fail("invalid_arguments", ""));
+    }
+    let page: Vec<_> = paths
+        .into_iter()
+        .skip(input.offset)
+        .take(input.limit)
+        .collect();
+    Ok(Json(
+        json!({"revision":input.revision,"id":input.id,"offset":input.offset,"limit":input.limit,"total":total,"paths":page}),
+    ))
+}
 fn command_error(error: ApiError) -> ApiError {
     if error.1 != "invalid_kcl" {
         return error;
@@ -24,7 +64,10 @@ async fn prepare(app: &App, input: Input) -> Result<(BatchEdit, Value)> {
     let refs = concept_removal::references(&baseline, &input.id);
     let expected = concept_removal::expected(baseline, &input.id).map_err(|code| {
         if code == "concept_referenced" {
-            fail("concept_referenced", json!(refs))
+            fail(
+                "concept_referenced",
+                concept_removal::reference_diagnostic(&refs),
+            )
         } else {
             command_error(fail("invalid_kcl", code))
         }

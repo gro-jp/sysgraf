@@ -217,8 +217,10 @@ To show a different screen state at one point in a flow, edit that scenario occu
 
 ## Remove an unused concept
 
-Select a card, choose **Remove concept**, then **Validate changes**. Review the exact source change before selecting **Remove concept** in the dialog. Canceling leaves the model unchanged; saved changes retain source history.
+Select a card, choose **Remove concept**, then **Review removal**. Review the exact source change before selecting **Remove concept** in the dialog. Canceling leaves the model unchanged; saved changes retain source history.
 
 If the concept is still used, the dialog lists its relationships, owned concepts, scenarios or behavior cases. Resolve those references first. For coupled changes—for example, removing an event handler together with its required subscription—use the source editor to review the changes together. Computed or multiply declared concepts also require source editing.
+
+Large reference reports show 50 paths per page with a total count. Use **Next references** and **Previous references** to inspect every blocker. If the saved model changes, reopen the dialog from the refreshed model before continuing.
 
 ![Bilingual concept-removal dialog showing blocking references](screenshots/concept-removal-blockers.png)

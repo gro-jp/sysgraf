@@ -3,7 +3,7 @@ import {changeSketch} from './sketch-edit.js';
 import {conceptPosition} from './concept-position.js';
 const $=selector=>document.querySelector(selector);
 let ctx,base,nodeId,scenarioId='',kind='node',fields=[],candidate=null,busy=false,initialized=false;
-let sketchDraft=null,fieldSequence=0,referencePaths=[];
+let sketchDraft=null,fieldSequence=0,referencePaths=[],referencePage=null,referenceError=null;
 const scenarioKind=value=>value.startsWith('step')?'step':value.startsWith('transition')?'transition':null;
 const creates=value=>['context_create','node_create','link_create','step_create','transition_create'].includes(value);
 const removes=value=>['node_remove','link_remove','step_remove','transition_remove'].includes(value);
@@ -50,7 +50,7 @@ function blocked() {
   return null;
 }
 function invalidate() {
-  candidate=null;referencePaths=[];$('#concept-remove-references')?.replaceChildren();
+  candidate=null;referencePaths=[];referencePage=null;referenceError=null;$('#concept-remove-references')?.replaceChildren();referenceControls();
   $('#model-edit-save').disabled=true;
   $('#model-edit-review').hidden=true;
   $('#model-edit-status').textContent='';
@@ -129,6 +129,31 @@ function setBusy(value) {
   $('#model-edit-fields').disabled=value;
   $('#model-edit-validate').disabled=value;
   $('#model-edit-save').disabled=value||!candidate;
+  referenceControls();
+}
+function referenceControls(){
+  const pager=$('#concept-reference-pages');if(!pager)return;
+  pager.hidden=!referencePage;
+  $('#concept-reference-previous').disabled=busy||!referencePage||referencePage.offset===0;
+  $('#concept-reference-next').disabled=busy||!referencePage||referencePage.offset+referencePage.paths.length>=referencePage.total;
+}
+async function loadReferences(offset){
+  referenceError=null;
+  try{
+    referencePage=await ctx.api('/api/concepts/references',{revision:base.revision,id:nodeId,offset,limit:50});
+    referencePaths=referencePage.paths;
+  }catch(error){referencePage=null;referencePaths=[];referenceError=error;throw error;}
+  finally{localize();referenceControls();}
+}
+async function referenceTurn(direction){
+  if(busy||kind!=='node_remove'||!referencePage||!['next','previous'].includes(direction))throw new Error(t('invalid_arguments'));
+  const offset=referencePage.offset+(direction==='next'?referencePage.limit:-referencePage.limit);
+  if(offset<0||offset>=referencePage.total)throw new Error(t('invalid_arguments'));
+  const reason=blocked();if(reason){status(t(reason));throw new Error(t(reason));}
+  setBusy(true);
+  try{await loadReferences(offset);}catch(error){status(error.message);throw error;}
+  finally{setBusy(false);}
+  if($('#model-edit-dialog').open)$('#concept-reference-summary').focus();
 }
 function status(message) {$('#model-edit-status').textContent=message;}
 function edits() {
@@ -169,8 +194,7 @@ async function validate(event) {
     status(t('model_edits_ready'));
   } catch(error){candidate=null;
     if(kind==='node_remove'&&error.code==='concept_referenced'){
-      try{const paths=JSON.parse(error.detail);referencePaths=Array.isArray(paths)?paths.filter(path=>Array.isArray(path)&&path.every(value=>typeof value==='string')&&['nodes','links','scenarios','behaviors'].includes(path[0])):[];}catch{referencePaths=[];}
-      status(t('concept_referenced'));localize();
+      try{await loadReferences(0);}catch(referenceFailure){status(referenceFailure.message);}
     }else status(error.message);
   }
   finally{setBusy(false);}
@@ -309,7 +333,13 @@ export function open(context,id,targetKind='node',scope='') {
   if(kind==='node_remove'){
     const summary=document.createElement('p');summary.id='concept-remove-summary';
     const help=document.createElement('p');help.dataset.i18n='concept_remove_help';help.textContent=t('concept_remove_help');
-    const refs=document.createElement('ul');refs.id='concept-remove-references';values.append(summary,help,refs);
+    const pager=document.createElement('div');pager.id='concept-reference-pages';pager.hidden=true;
+    const count=document.createElement('p');count.id='concept-reference-summary';count.tabIndex=-1;count.setAttribute('role','status');pager.append(count);
+    for(const direction of ['previous','next']){
+      const button=document.createElement('button');button.type='button';button.id='concept-reference-'+direction;button.dataset.i18n='concept_references_'+direction;
+      button.addEventListener('click',()=>{referenceTurn(direction).catch(()=>{});});pager.append(button);
+    }
+    const refs=document.createElement('ul');refs.id='concept-remove-references';values.append(summary,help,pager,refs);
   }
   if(kind==='link_remove'){
     const summary=document.createElement('p');summary.id='relationship-remove-summary';
@@ -328,6 +358,7 @@ export function open(context,id,targetKind='node',scope='') {
 
 export function formState() {
   return {open:$('#model-edit-dialog').open,node:kind==='node'?nodeId??null:null,target:{kind,id:creates(kind)?(fields.find(field=>field.path.length===1&&field.path[0]==='id')?.input.value??nodeId):nodeId??null,...(scenarioId?{scenario:scenarioId}:{})},revision:base?.revision??null,busy,ready:$('#model-edit-dialog').open&&Boolean(candidate),status:$('#model-edit-status').textContent,
+    references:referencePage?structuredClone(referencePage):null,
     sketch:sketchDraft?{path:sketchDraft.path,value:readSketch(),structural:sketchDraft.structural}:null,
     fields:fields.map(({path,input,options})=>({id:input.id,path,value:input.value,...(options?{options:[...input.options].map(option=>({value:option.value,label:option.textContent}))}:{})}))};
 }
@@ -341,6 +372,7 @@ export async function control(context,action,args) {
   }
   if(!$('#model-edit-dialog').open)throw new Error(t('invalid_arguments'));
   switch(action){
+    case 'concept_references_page':await referenceTurn(args.value);break;
     case 'card_edit_close':$('#model-edit-dialog').close();break;
     case 'card_edit_set':{
       const field=fields.find(field=>field.input.id===args.id);
@@ -376,13 +408,14 @@ export function localize() {
   for(const legend of document.querySelectorAll('[data-sketch-index]'))legend.textContent=t('sketch_element_number',{n:legend.dataset.sketchIndex});
   if(kind==='node_remove'){
     $('#concept-remove-summary').textContent=`${label(base.model.nodes[nodeId].name)} · ${nodeId}`;
-    const list=$('#concept-remove-references');list.replaceChildren();const seen=new Set();
-    for(const [section,id] of referencePaths){
-      const key=JSON.stringify([section,id]);if(seen.has(key))continue;seen.add(key);
+    const list=$('#concept-remove-references');list.replaceChildren();
+    for(const [section,id,...path] of referencePaths){
       const owner=base.model[section]?.[id];const item=document.createElement('li');
-      item.textContent=`${t('concept_reference_'+section)}: ${label(owner?.name??owner?.label)} · ${id}`;list.append(item);
+      item.textContent=`${t('concept_reference_'+section)}: ${label(owner?.name??owner?.label)} · ${id} / ${path.join(' / ')}`;list.append(item);
     }
-    if(referencePaths.length)status(t('concept_referenced'));
+    if(referencePage){$('#concept-reference-summary').textContent=t('concept_references_summary',{start:referencePage.total?referencePage.offset+1:0,end:referencePage.offset+referencePaths.length,total:referencePage.total});status(t('concept_referenced'));}
+    if(referenceError)status(referenceError.code?t(referenceError.code):referenceError.message);
+    referenceControls();
   }
   if(kind==='link_remove'){
     const link=base.model.links[nodeId];
